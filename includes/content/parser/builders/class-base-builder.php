@@ -55,7 +55,7 @@ abstract class Base_Builder {
 	protected function record_extracted_string( int $post_id, string $lang, string $name, string $key, string $value, array &$extracted, string $builder = '' ): array {
 		$filtered_value = $this->filter_dom_content( $value );
 
-		if ( false === $filtered_value || ! $this->has_text_content( (string) $filtered_value ) ) {
+		if ( false === $filtered_value || ! Dom_Filter::has_text_content( (string) $filtered_value ) ) {
 			return array();
 		}
 
@@ -92,54 +92,6 @@ abstract class Base_Builder {
 	 */
 	public function is_email_or_url( string $str ): bool {
 		return Utils::is_email_or_url( $str );
-	}
-
-	/**
-	 * Decode unicode escape sequences (e.g. \u003C, \u003E) and backslash-escaped characters into readable HTML.
-	 *
-	 * @param string $str String.
-	 * @return string
-	 */
-	protected function decode_html_string( string $str ): string {
-		if ( '' === trim( $str ) ) {
-			return $str;
-		}
-
-		// Unescape unicode escape sequences like \u003c, \u003e, \u0022, etc.
-		if ( false !== strpos( $str, '\u' ) || false !== strpos( $str, '\U' ) ) {
-			$str = preg_replace_callback(
-				'/\\\\u([0-9a-fA-F]{4})/i',
-				function ( $unicode_match ) {
-					return mb_convert_encoding( pack( 'H*', $unicode_match[1] ), 'UTF-8', 'UCS-2BE' );
-				},
-				$str
-			);
-		}
-
-		// Unescape standard backslash-escaped characters like \" or \'.
-		$str = stripslashes( $str );
-
-		return $str;
-	}
-
-	/**
-	 * Check if a string contains actual readable text characters (not just tags, whitespace, or empty entities).
-	 *
-	 * @param string $text Text value.
-	 * @return bool
-	 */
-	protected function has_text_content( string $text ): bool {
-		$text = $this->decode_html_string( $text );
-		if ( '' === trim( $text ) ) {
-			return false;
-		}
-
-		// Decode HTML entities (including &nbsp;, &#160;, etc.).
-		$decoded = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		// Strip all whitespace including unicode non-breaking spaces and zero-width spaces.
-		$clean = preg_replace( '/[\s\x{00a0}\x{200b}\x{200e}\x{200f}]+/u', '', $decoded );
-
-		return '' !== $clean;
 	}
 
 	/**
