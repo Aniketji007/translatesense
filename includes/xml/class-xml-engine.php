@@ -107,35 +107,12 @@ class Xml_Engine {
 	}
 
 	/**
-	 * Get custom XML file path for a specific builder.
-	 *
-	 * @param string $builder 'gutenberg', 'elementor', 'classic', 'all', or 'core'.
-	 * @return string
-	 */
-	public static function get_builder_xml_path( $builder = 'all' ) {
-		$builder    = ( 'core' === $builder ) ? 'all' : $builder;
-		$upload_dir = wp_upload_dir();
-		$dir        = trailingslashit( $upload_dir['basedir'] ) . 'translatesense-configs';
-
-		return $dir . '/' . sanitize_key( (string) $builder ) . '-config.xml';
-	}
-
-	/**
 	 * Get master XML file path.
 	 *
 	 * @return string
 	 */
 	public static function get_master_xml_path() {
 		return TRANSLATESENSE_PLUGIN_DIR . 'core-config.xml';
-	}
-
-	/**
-	 * Get master XML file path (Backward Compatibility Alias).
-	 *
-	 * @return string
-	 */
-	public static function get_core_xml_path() {
-		return self::get_master_xml_path();
 	}
 
 	/**
@@ -168,15 +145,6 @@ class Xml_Engine {
 			'plugins' => $plugins,
 			'theme'   => $theme,
 		);
-	}
-
-	/**
-	 * Generate hash fingerprint of current active plugins and theme.
-	 *
-	 * @return string
-	 */
-	public static function get_active_plugins_fingerprint(): string {
-		return md5( wp_json_encode( self::get_active_plugins_list() ) );
 	}
 
 	/**
@@ -568,24 +536,6 @@ class Xml_Engine {
 	}
 
 	/**
-	 * Get all XML raw string from database option table (Backward Compatibility Alias).
-	 *
-	 * @return string
-	 */
-	public static function get_core_xml_raw() {
-		return self::get_config( 'all' );
-	}
-
-	/**
-	 * Get custom XML raw string (Backward Compatibility Alias).
-	 *
-	 * @return string
-	 */
-	public static function get_custom_xml_raw() {
-		return self::get_config( 'all' );
-	}
-
-	/**
 	 * Default XML skeleton per builder.
 	 *
 	 * @param string $builder Builder name.
@@ -688,26 +638,6 @@ class Xml_Engine {
 	 */
 	public static function save_builder_xml( $builder, $xml_string ) {
 		return self::save_config( (string) $builder, $xml_string );
-	}
-
-	/**
-	 * Save generic custom XML (Backward Compatibility Alias).
-	 *
-	 * @param string $xml_string XML string.
-	 * @return bool|WP_Error
-	 */
-	public static function save_custom_xml( $xml_string ) {
-		return self::save_config( 'all', $xml_string );
-	}
-
-	/**
-	 * Save core XML string into database option table and sync to file (Backward Compatibility Alias).
-	 *
-	 * @param string $xml_string XML string.
-	 * @return bool|WP_Error
-	 */
-	public static function save_core_xml( $xml_string ) {
-		return self::save_config( 'all', $xml_string );
 	}
 
 	/**

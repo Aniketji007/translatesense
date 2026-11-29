@@ -168,20 +168,6 @@ class Taxonomy_Parser {
 	}
 
 	/**
-	 * Return all registered taxonomies supported by Polylang for translation.
-	 *
-	 * @return string[]
-	 */
-	public static function get_supported_taxonomies(): array {
-		return array_values(
-			array_filter(
-				(array) get_taxonomies( array(), 'names' ),
-				array( __CLASS__, 'is_translatable_taxonomy' )
-			)
-		);
-	}
-
-	/**
 	 * Order taxonomy terms or term IDs parent-first within `$terms`, guarded against cycles.
 	 *
 	 * @param array<int|WP_Term> $terms    Term objects or term IDs.

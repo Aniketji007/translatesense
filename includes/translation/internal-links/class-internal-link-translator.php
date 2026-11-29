@@ -135,41 +135,4 @@ class Internal_Link_Translator {
 		// 3. Apply replacement maps across all content items
 		return $this->replacer->replace_batch( $content_batch, $maps, $target_language );
 	}
-
-	/**
-	 * Clean all in-memory caches and stored replacement maps on this object.
-	 */
-	public function clean_cache(): void {
-		if ( $this->cache instanceof Reference_Cache ) {
-			$this->cache->clear();
-		} else {
-			$this->cache = new Reference_Cache();
-		}
-		$this->last_replacement_maps = array();
-	}
-
-	/**
-	 * Get the active runtime cache instance.
-	 *
-	 * @return Reference_Cache
-	 */
-	public function get_cache(): Reference_Cache {
-		if ( ! $this->cache instanceof Reference_Cache ) {
-			$this->cache = new Reference_Cache();
-		}
-		return $this->cache;
-	}
-
-	/**
-	 * Get the replacement maps generated during the last batch translation.
-	 *
-	 * @return array {
-	 *     @type array<string, string> $url_map
-	 *     @type array<int, int>       $media_id_map
-	 *     @type array<string, string> $media_url_map
-	 * }
-	 */
-	public function get_last_replacement_maps(): array {
-		return $this->last_replacement_maps;
-	}
 }

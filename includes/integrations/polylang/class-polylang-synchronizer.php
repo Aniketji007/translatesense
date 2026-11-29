@@ -10,12 +10,9 @@ declare(strict_types=1);
 namespace TranslateSense\Includes\Integrations\Polylang;
 
 use TranslateSense\Includes\Content\Parser\Taxonomy\Taxonomy_Parser;
-use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
-use TranslateSense\Includes\Translation\InternalLinks\Internal_Link_Translator;
 use TranslateSense\Includes\Translation\Taxonomy\Taxonomy_Translator;
 use TranslateSense\Includes\Helper\Utils;
 
-use WP_Error;
 use WP_Post;
 use WP_Term;
 

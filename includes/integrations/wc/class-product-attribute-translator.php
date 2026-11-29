@@ -448,18 +448,6 @@ class Product_Attribute_Translator extends WC_Base {
 	}
 
 	/**
-	 * Alias for extract_translatable_product_strings().
-	 *
-	 * @param int    $post_id Source post ID.
-	 * @param string $lang    Source language slug.
-	 * @param string $builder Builder slug.
-	 * @return array Extracted package array items.
-	 */
-	public static function extract_product_strings( int $post_id, string $lang = '', string $builder = '' ): array {
-		return self::extract_translatable_product_strings( $post_id, $lang, $builder );
-	}
-
-	/**
 	 * Ensure WooCommerce product strings are extracted and persisted to the package table.
 	 *
 	 * @param int    $post_id     Source post ID.
@@ -1044,33 +1032,6 @@ class Product_Attribute_Translator extends WC_Base {
 		$target_product->set_downloads( $downloads_to_save );
 
 		return true;
-	}
-
-	/**
-	 * Backward-compatible method name retained for existing internal callers.
-	 * This method now translates names only; it does not synchronize configuration.
-	 *
-	 * @param WC_Product $source_product Source WooCommerce product.
-	 * @param WC_Product $target_product Target WooCommerce product.
-	 * @param string     $source_lang    Source language slug.
-	 * @param string     $target_lang    Target language slug.
-	 * @param array      $context        Translation execution context.
-	 * @return bool True when at least one target download name changed.
-	 */
-	public static function synchronize_downloadable_files(
-		WC_Product $source_product,
-		WC_Product $target_product,
-		string $source_lang,
-		string $target_lang,
-		array $context = array()
-	): bool {
-		return self::translate_downloadable_file_names(
-			$source_product,
-			$target_product,
-			$source_lang,
-			$target_lang,
-			$context
-		);
 	}
 
 	/**

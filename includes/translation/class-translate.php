@@ -748,7 +748,6 @@ class Translate {
 		foreach ( $to_translate as $idx => $str ) {
 			$hash         = $hashes[ $idx ];
 			$original_str = (string) $strings_array[ $idx ];
-			$valid        = true;
 
 			$trans = isset( $translated_batch[ $idx ] ) && '' !== trim( (string) $translated_batch[ $idx ] )
 			? (string) $translated_batch[ $idx ]

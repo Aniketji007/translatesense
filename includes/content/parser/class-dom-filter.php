@@ -46,19 +46,19 @@ class Dom_Filter {
 	private const VOID_ELEMENTS_PATTERN = 'area|base|br|col|embed|hr|img|input|link|meta|param|source|track|wbr';
 
 	/**
-	 * Clear in-memory cache.
-	 */
-	public static function clear_cache(): void {
-		self::$cache = array();
-	}
-
-	/**
 	 * Check whether a string contains meaningful text.
 	 *
 	 * @param string $text Input text.
 	 * @return bool
 	 */
 	public static function has_text_content( string $text ): bool {
+
+		$text = self::decode_html_string( $text );
+
+		if ( '' === trim( $text ) ) {
+			return false;
+		}
+
 		$decoded = html_entity_decode(
 			wp_strip_all_tags( $text ),
 			ENT_QUOTES | ENT_HTML5,
@@ -124,10 +124,10 @@ class Dom_Filter {
 			return $text;
 		}
 
-		$decoded = self::decode_unicode_escapes( $string );
+		$decoded = self::decode_unicode_escapes( $text );
 
 		$decoded = html_entity_decode(
-			$decoded,
+			wp_strip_all_tags( $decoded ),
 			ENT_QUOTES | ENT_HTML5,
 			'UTF-8'
 		);

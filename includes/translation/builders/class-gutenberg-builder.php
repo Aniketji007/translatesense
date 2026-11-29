@@ -424,68 +424,6 @@ class Gutenberg_Builder extends Base_Builder {
 	}
 
 	/**
-	 * Set inner html.
-	 *
-	 * @param DOMElement $node DOM node.
-	 * @param string     $html HTML markup.
-	 * @return bool
-	 */
-	private static function set_inner_html(
-		DOMElement $node,
-		string $html
-	): bool {
-		$dom = $node->ownerDocument;
-
-		if ( ! $dom ) {
-			return false;
-		}
-
-		// Parse HTML in a temporary document.
-		$temp_dom = new DOMDocument( '1.0', 'UTF-8' );
-
-		$previous = libxml_use_internal_errors( true );
-
-		$loaded = $temp_dom->loadHTML(
-			'<?xml encoding="UTF-8"><div id="ts-fragment-root">' .
-			$html .
-			'</div>',
-			LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET
-		);
-
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous );
-
-		if ( ! $loaded ) {
-			return false;
-		}
-
-		$root = $temp_dom->getElementById( 'ts-fragment-root' );
-
-		if ( ! $root ) {
-			return false;
-		}
-
-		// Import all parsed child nodes before changing the target.
-		$new_nodes = array();
-
-		foreach ( $root->childNodes as $child ) {
-			$new_nodes[] = $dom->importNode( $child, true );
-		}
-
-		// Remove existing children.
-		while ( $node->firstChild ) {
-			$node->removeChild( $node->firstChild );
-		}
-
-		// Append new HTML nodes.
-		foreach ( $new_nodes as $child ) {
-			$node->appendChild( $child );
-		}
-
-		return true;
-	}
-
-	/**
 	 * Replace a translated DOM value in the original source without serializing the
 	 * processed DOM. This preserves incomplete opening/closing tag boundaries in
 	 * Gutenberg innerContent fragments.
@@ -834,30 +772,6 @@ class Gutenberg_Builder extends Base_Builder {
 				return (string) $node->nodeValue;
 			}
 
-			$inner_html = '';
-			if ( $node->hasChildNodes() ) {
-				foreach ( $node->childNodes as $child ) {
-					$inner_html .= $dom->saveHTML( $child );
-				}
-			}
-			return trim( $inner_html );
-		} catch ( \Throwable $e ) {
-			return '';
-		}
-	}
-
-	/**
-	 * Get inner HTML of a DOMNode.
-	 *
-	 * @param DOMNode     $node DOM node.
-	 * @param DOMDocument $dom DOM document.
-	 * @return string
-	 */
-	public static function get_node_inner_html( DOMNode $node, DOMDocument $dom ): string {
-		try {
-			if ( ! $node || ! ( $node instanceof DOMNode ) ) {
-				return '';
-			}
 			$inner_html = '';
 			if ( $node->hasChildNodes() ) {
 				foreach ( $node->childNodes as $child ) {

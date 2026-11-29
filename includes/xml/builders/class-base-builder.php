@@ -37,15 +37,6 @@ abstract class Base_Builder {
 	protected $section_name = '';
 
 	/**
-	 * Get builder slug.
-	 *
-	 * @return string
-	 */
-	public function get_slug(): string {
-		return $this->builder_slug;
-	}
-
-	/**
 	 * Get section tag name.
 	 *
 	 * @return string

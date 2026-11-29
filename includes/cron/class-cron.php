@@ -101,18 +101,4 @@ class Cron {
 		// Clean orphaned strings in translatesense_strings.
 		Hashing_Db::cleanup_unused_strings();
 	}
-
-	/**
-	 * Manual purge of all cached strings.
-	 */
-	public static function purge_all_cache() {
-		if ( ( is_admin() || is_user_logged_in() ) && ! current_user_can( 'manage_options' ) ) {
-			return false;
-		}
-
-		global $wpdb;
-		$table_translations = Hashing_Db::get_translations_table();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		return $wpdb->query( "TRUNCATE TABLE {$table_translations}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
-	}
 }
