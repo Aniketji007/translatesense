@@ -1390,10 +1390,16 @@ button.ts-error-detail-btn:hover {
   max-width: 95vw !important;
 }
 
+.ts-bulk-unified-modal .ts-modal-body{
+  padding-block: 24px;
+  padding-inline: 0px;
+}
+
 .ts-bulk-unified-body {
   display: inline-flex;
   flex-direction: column;
   overflow: hidden;
+  padding-inline: 24px;
 }
 
 .ts-bulk-columns {
@@ -1403,19 +1409,23 @@ button.ts-error-detail-btn:hover {
   align-items: stretch;
   overflow: visible;
   position: relative;
-  margin-top: 11px;
+  margin-top: 10px;
 }
 
 .ts-bulk-panel {
   background: #ffffff;
-  border: 1px solid var(--wp-admin-theme-color,var(--ts-primary,#3858e9));
+  box-shadow: 0px 0px 6px rgb(115 156 255 / 24%);
   border-radius: 0 12px 12px;
   padding: 22px 18px 16px;
   display: flex;
   flex-direction: column;
-  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.03);
   position: relative;
   overflow: visible;
+  transition: all 0.2s ease;
+}
+
+.ts-bulk-panel:hover{
+  box-shadow: 0px 0px 10px rgba(115, 157, 255, 0.321);
 }
 
 .ts-bulk-step-badge {
@@ -1426,8 +1436,8 @@ button.ts-error-detail-btn:hover {
   height: 16px;
   padding: 3px 12px 3px 4px;
   position: absolute;
-  left: -1px;
-  top: -11px;
+  left: 0px;
+  top: -10px;
   user-select: none;
 }
 
@@ -1469,6 +1479,8 @@ button.ts-error-detail-btn:hover {
   right: -29px;
   pointer-events: none;
   top: calc(50% - 14px);
+  box-shadow: 0px 0px 6px rgb(115 156 255 / 38%);
+  border-radius: 50%;
   z-index: 5;
 }
 
