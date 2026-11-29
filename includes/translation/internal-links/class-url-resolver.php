@@ -78,7 +78,7 @@ class URL_Resolver {
 			return true;
 		}
 
-		return ltrim( $url_host, 'w.' ) === ltrim( $home_host, 'w.' );
+		return preg_replace( '/^www\./i', '', $url_host ) === preg_replace( '/^www\./i', '', $home_host );
 	}
 
 	/**
