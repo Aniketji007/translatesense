@@ -136,6 +136,11 @@ abstract class Base_Builder {
 		}
 
 		$source_lang = Polylang_Bridge::get_post_language( $post_id );
+
+		if ( ! $source_lang ) {
+			return new WP_Error( 'no_language', __( 'The post does not have a language.', 'translatesense' ), array( 'status' => 400 ) );
+		}
+
 		$custom_opts = array();
 
 		if ( ! empty( $provider ) ) {
