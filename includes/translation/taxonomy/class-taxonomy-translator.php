@@ -290,9 +290,9 @@ class Taxonomy_Translator {
 		$term_texts = array();
 
 		foreach ( $items as $item ) {
-			$taxonomy = (string) ( $item['taxonomy'] ?? '' );
-			$term_id  = absint( $item['term_id'] ?? 0 );
-			if ( ! isset( $authorized_tree[ $taxonomy ][ $term_id ] ) ) {
+			$taxonomy     = (string) ( $item['taxonomy'] ?? '' );
+			$item_term_id = absint( $item['term_id'] ?? 0 );
+			if ( ! isset( $authorized_tree[ $taxonomy ][ $item_term_id ] ) ) {
 				continue;
 			}
 
