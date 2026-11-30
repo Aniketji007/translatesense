@@ -500,7 +500,7 @@ class Content_Parser {
 				return self::clean_pending_meta_key( false, $post_id );
 			}
 			$pending_memory_translations = isset( $pending['in_memory_translation'] ) && is_array( $pending['in_memory_translation'] ) ? $pending['in_memory_translation'] : array();
-		} elseif ( ! is_int( $pending ) || $post_id !== (int) $pending ) {
+		} elseif ( ! is_numeric( $pending ) || $post_id !== (int) $pending ) {
 			return self::clean_pending_meta_key( false, $post_id );
 		}
 
