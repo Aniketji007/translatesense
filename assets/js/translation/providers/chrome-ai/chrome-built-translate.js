@@ -268,8 +268,8 @@
     const browserType = context.browserType || browserInfo.type;
     const browserName = context.browserName || (browserType === 'Edge' ? 'Microsoft Edge' : (browserType === 'Chrome' ? 'Google Chrome' : browserInfo.name));
     const scheme = context.scheme || browserInfo.scheme || (browserType === 'Edge' ? 'edge' : 'chrome');
-    const sourceDisplay = getLanguageDisplayName(context.sourceLanguage || context.sourceLang || 'en');
-    const targetDisplay = getLanguageDisplayName(context.targetLanguage || context.targetLang || '');
+    const sourceDisplay = escapeHtml(getLanguageDisplayName(context.sourceLanguage || context.sourceLang || 'en'));
+    const targetDisplay = escapeHtml(getLanguageDisplayName(context.targetLanguage || context.targetLang || ''));
     const currentOrigin = escapeHtml(context.currentOrigin || (window.location && window.location.origin ? window.location.origin : 'http://your-site.local'));
     const rawError = escapeHtml(context.error || context.reason || '');
 

@@ -466,7 +466,7 @@
       '<button type="button" class="ts-btn ts-btn-secondary" id="ts-editor-modal-skip-btn">Close</button>' +
       '<button type="button" class="ts-btn ts-btn-primary" id="ts-editor-modal-translate-btn">' +
       '<span class="dashicons dashicons-translation"></span>' +
-      '<span>Translate in ' + sourceEditorName + ' &rarr;</span>' +
+      '<span>Translate in ' + safeEditorName + ' &rarr;</span>' +
       '</button>' +
       '</div>' +
       '</div>';
