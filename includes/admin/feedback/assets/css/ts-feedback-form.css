@@ -3,741 +3,570 @@
  * ========================================================= */
 
 .ts-deactivate-feedback-form-wrapper {
-	position: fixed;
-	inset: 0;
-	z-index: 99999;
-
-	display: flex;
-	align-items: center;
-	justify-content: center;
-
-	padding: 20px;
-	box-sizing: border-box;
-
-	background: rgba(29, 35, 39, 0.45);
-
-	opacity: 1;
-	visibility: visible;
-
-	transition:
-		opacity 0.18s ease,
-		visibility 0.18s ease;
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+  background: rgba(29, 35, 39, 0.45);
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 0.18s ease,
+    visibility 0.18s ease;
 }
 
 .ts-deactivate-feedback-form-wrapper.ts-form-hide {
-	opacity: 0;
-	visibility: hidden;
-	pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
-
 
 /* =========================================================
  * Modal
  * ========================================================= */
 
-.ts-deactivate-feedback-form-wrapper
-.ts-deactivate-feedback-form {
-	position: relative;
-
-	width: min(680px, 100%);
-	max-height: calc(100vh - 40px);
-
-	display: flex;
-	flex-direction: column;
-
-	overflow: hidden;
-
-	background: #fff;
-
-	border: 1px solid #dcdcde;
-	border-radius: 8px;
-
-	box-shadow:
-		0 12px 35px rgba(0, 0, 0, 0.16),
-		0 3px 8px rgba(0, 0, 0, 0.08);
+.ts-deactivate-feedback-form-wrapper .ts-deactivate-feedback-form {
+  position: relative;
+  width: min(680px, 100%);
+  max-height: calc(100vh - 40px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid #dcdcde;
+  border-radius: 8px;
+  box-shadow:
+    0 12px 35px rgba(0, 0, 0, 0.16),
+    0 3px 8px rgba(0, 0, 0, 0.08);
 }
-
 
 /* =========================================================
  * Header
  * ========================================================= */
 
 .ts-feedback-header {
-	position: relative;
-
-	display: flex;
-	align-items: flex-start;
-	justify-content: space-between;
-
-	padding: 16px 19px 13px;
-
-	border-bottom: 1px solid #e2e4e7;
-
-	background: #fff;
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 19px 13px;
+  border-bottom: 1px solid #e2e4e7;
+  background: #fff;
 }
 
 .ts-feedback-header-content {
-	min-width: 0;
-	padding-right: 35px;
+  min-width: 0;
+  padding-right: 35px;
 }
 
 .ts-feedback-header h2 {
-	margin: 0 0 4px;
-
-	color: #1d2327;
-
-	font-size: 18px;
-	line-height: 1.35;
-	font-weight: 600;
+  margin: 0 0 4px;
+  color: #1d2327;
+  font-size: 18px;
+  line-height: 1.35;
+  font-weight: 600;
 }
 
 .ts-feedback-header p {
-	margin: 0;
-
-	color: #646970;
-
-	font-size: 13px;
-	line-height: 1.45;
+  margin: 0;
+  color: #646970;
+  font-size: 13px;
+  line-height: 1.45;
 }
-
 
 /* =========================================================
  * Close Button
  * ========================================================= */
 
 .ts-deactivate-close {
-	position: absolute;
-	top: 11px;
-	right: 13px;
-
-	width: 30px;
-	height: 30px;
-
-	display: flex;
-	align-items: center;
-	justify-content: center;
-
-	padding: 0;
-
-	border: 0;
-	border-radius: 5px;
-
-	background: transparent;
-	color: #646970;
-
-	cursor: pointer;
-
-	transition:
-		background-color 0.15s ease,
-		color 0.15s ease;
+  position: absolute;
+  top: 11px;
+  right: 13px;
+  width: 30px;
+  height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: #646970;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .ts-deactivate-close:hover {
-	background: #f0f0f1;
-	color: #1d2327;
+  background: #f0f0f1;
+  color: #1d2327;
 }
 
 .ts-deactivate-close:focus-visible {
-	outline: 2px solid #2271b1;
-	outline-offset: 2px;
+  outline: 2px solid #2271b1;
+  outline-offset: 2px;
 }
 
 .ts-deactivate-close .dashicons {
-	font-size: 20px;
-	width: 20px;
-	height: 20px;
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
 }
-
 
 /* =========================================================
  * Form
  * ========================================================= */
 
 .ts-feedback-form {
-	display: flex;
-	flex-direction: column;
-
-	min-height: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 .ts-feedback-body {
-	padding: 15px 19px 14px;
-
-	overflow-y: auto;
+  padding: 15px 19px 14px;
+  overflow-y: auto;
 }
-
 
 /* =========================================================
  * Section Label
  * ========================================================= */
 
 .ts-section-label {
-	margin-bottom: 8px;
-
-	color: #2c3338;
-
-	font-size: 13px;
-	line-height: 1.4;
-	font-weight: 600;
+  margin-bottom: 8px;
+  color: #2c3338;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
 }
 
 .ts-optional {
-	color: #646970;
-	font-size: 12px;
-	font-weight: 400;
+  color: #646970;
+  font-size: 12px;
+  font-weight: 400;
 }
-
 
 /* =========================================================
  * Validation
  * ========================================================= */
 
 .ts-message {
-	display: none;
-
-	margin: 0 0 9px;
-	padding: 8px 10px;
-
-	border-left: 3px solid #d63638;
-	border-radius: 4px;
-
-	background: #fcf0f1;
-
-	color: #8a2424;
-
-	font-size: 12px;
-	line-height: 1.45;
+  display: none;
+  margin: 0 0 9px;
+  padding: 8px 10px;
+  border-left: 3px solid #d63638;
+  border-radius: 4px;
+  background: #fcf0f1;
+  color: #8a2424;
+  font-size: 12px;
+  line-height: 1.45;
 }
 
 .ts-reasons.ts-has-error {
-	animation: ts-shake 0.25s ease;
+  animation: ts-shake 0.25s ease;
 }
 
 .ts-reasons.ts-has-error .ts-reason {
-	border-color: #d63638;
+  border-color: #d63638;
 }
 
 @keyframes ts-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
 
-	0%,
-	100% {
-		transform: translateX(0);
-	}
+  25% {
+    transform: translateX(-3px);
+  }
 
-	25% {
-		transform: translateX(-3px);
-	}
-
-	75% {
-		transform: translateX(3px);
-	}
+  75% {
+    transform: translateX(3px);
+  }
 }
-
 
 /* =========================================================
  * Reasons
  * ========================================================= */
 
 .ts-reasons {
-	display: grid;
-
-	grid-template-columns: repeat(2, minmax(0, 1fr));
-
-	gap: 7px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
 }
 
 .ts-reason {
-	position: relative;
-
-	min-height: 42px;
-
-	display: flex;
-	align-items: center;
-
-	padding: 8px 10px;
-
-	box-sizing: border-box;
-
-	border: 1px solid #c3c4c7;
-	border-radius: 6px;
-
-	background: #fff;
-
-	cursor: pointer;
-
-	transition:
-		border-color 0.15s ease,
-		background-color 0.15s ease,
-		box-shadow 0.15s ease;
+  position: relative;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  padding: 8px 10px;
+  box-sizing: border-box;
+  border: 1px solid #c3c4c7;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .ts-reason:hover {
-	border-color: #787c82;
-	background: #f6f7f7;
+  border-color: #787c82;
+  background: #f6f7f7;
 }
 
 .ts-reason input {
-	position: absolute;
-
-	width: 1px;
-	height: 1px;
-
-	margin: -1px;
-
-	opacity: 0;
-	pointer-events: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  opacity: 0;
+  pointer-events: none;
 }
-
 
 /* =========================================================
  * Radio
  * ========================================================= */
 
 .ts-radio-ui {
-	position: relative;
-
-	flex: 0 0 auto;
-
-	width: 17px;
-	height: 17px;
-
-	margin-right: 9px;
-
-	box-sizing: border-box;
-
-	border: 1.5px solid #8c8f94;
-	border-radius: 50%;
-
-	background: #fff;
-
-	transition:
-		border-color 0.15s ease,
-		background-color 0.15s ease;
+  position: relative;
+  flex: 0 0 auto;
+  width: 17px;
+  height: 17px;
+  margin-right: 9px;
+  box-sizing: border-box;
+  border: 1.5px solid #8c8f94;
+  border-radius: 50%;
+  background: #fff;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .ts-reason input:checked + .ts-radio-ui {
-	border-color: #2271b1;
-
-	box-shadow: inset 0 0 0 3.5px #fff;
-
-	background: #2271b1;
+  border-color: #2271b1;
+  box-shadow: inset 0 0 0 3.5px #fff;
+  background: #2271b1;
 }
 
 .ts-reason:has(input:checked) {
-	border-color: #2271b1;
-
-	background: #f5faff;
-
-	box-shadow:
-		0 0 0 1px rgba(34, 113, 177, 0.08);
+  border-color: #2271b1;
+  background: #f5faff;
+  box-shadow: 0 0 0 1px rgba(34, 113, 177, 0.08);
 }
 
 .ts-reason:has(input:focus-visible) {
-	border-color: #2271b1;
-
-	box-shadow:
-		0 0 0 1px #2271b1;
+  border-color: #2271b1;
+  box-shadow: 0 0 0 1px #2271b1;
 }
-
 
 /* =========================================================
  * Reason Text
  * ========================================================= */
 
 .ts-reason-label {
-	color: #1d2327;
-
-	font-size: 13px;
-	line-height: 1.4;
-	font-weight: 400;
+  color: #1d2327;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 400;
 }
-
 
 /* =========================================================
  * Tell Us More
  * ========================================================= */
 
 .ts-message-section {
-	margin-top: 12px;
+  margin-top: 12px;
 }
 
 .ts-message-section[hidden] {
-	display: none;
+  display: none;
 }
 
 .ts-message-section .ts-section-label {
-	margin-bottom: 7px;
+  margin-bottom: 7px;
 }
 
 .ts-feedback-form textarea {
-	display: block;
-
-	width: 100%;
-	height: 78px;
-	min-height: 78px;
-	max-height: 130px;
-
-	margin: 0;
-
-	padding: 9px 10px;
-
-	box-sizing: border-box;
-
-	border: 1px solid #8c8f94;
-	border-radius: 6px;
-
-	background: #fff;
-	color: #2c3338;
-
-	font-family: inherit;
-	font-size: 13px;
-	line-height: 1.5;
-
-	resize: vertical;
-
-	outline: none;
-
-	transition:
-		border-color 0.15s ease,
-		box-shadow 0.15s ease;
+  display: block;
+  width: 100%;
+  height: 78px;
+  min-height: 78px;
+  max-height: 130px;
+  margin: 0;
+  padding: 9px 10px;
+  box-sizing: border-box;
+  border: 1px solid #8c8f94;
+  border-radius: 6px;
+  background: #fff;
+  color: #2c3338;
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
 }
 
 .ts-feedback-form textarea::placeholder {
-	color: #6b7075;
-	opacity: 1;
+  color: #6b7075;
+  opacity: 1;
 }
 
 .ts-feedback-form textarea:focus {
-	border-color: #2271b1;
-
-	box-shadow:
-		0 0 0 1px #2271b1;
+  border-color: #2271b1;
+  box-shadow: 0 0 0 1px #2271b1;
 }
 
 .ts-character-count {
-	margin-top: 3px;
-
-	text-align: right;
-
-	color: #646970;
-
-	font-size: 11px;
-	line-height: 1.3;
+  margin-top: 3px;
+  text-align: right;
+  color: #646970;
+  font-size: 11px;
+  line-height: 1.3;
 }
-
 
 /* =========================================================
  * Technical Details
  * ========================================================= */
 
 .ts-diagnostics {
-	margin-top: 12px;
-
-	padding: 10px 11px;
-
-	border: 1px solid #c3c4c7;
-	border-radius: 7px;
-
-	background: #f6f7f7;
+  margin-top: 12px;
+  padding: 10px 11px;
+  border: 1px solid #c3c4c7;
+  border-radius: 7px;
+  background: #f6f7f7;
 }
 
 .ts-diagnostics-label {
-	display: flex;
-	align-items: flex-start;
-
-	gap: 9px;
-
-	cursor: pointer;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  cursor: pointer;
 }
-
 
 /* =========================================================
  * Hidden Checkbox
  * ========================================================= */
 
 .ts-diagnostics-label input {
-	position: absolute;
-
-	width: 1px;
-	height: 1px;
-
-	margin: -1px;
-
-	opacity: 0;
-
-	pointer-events: none;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  opacity: 0;
+  pointer-events: none;
 }
-
 
 /* =========================================================
  * Custom Checkbox
  * ========================================================= */
 
 .ts-checkbox-ui {
-	position: relative;
-
-	flex: 0 0 auto;
-
-	width: 18px;
-	height: 18px;
-
-	margin-top: 1px;
-
-	box-sizing: border-box;
-
-	border: 1.5px solid #8c8f94;
-	border-radius: 4px;
-
-	background: #fff;
-
-	transition:
-		border-color 0.15s ease,
-		background-color 0.15s ease;
+  position: relative;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  box-sizing: border-box;
+  border: 1.5px solid #8c8f94;
+  border-radius: 4px;
+  background: #fff;
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .ts-diagnostics-label:hover .ts-checkbox-ui {
-	border-color: #2271b1;
+  border-color: #2271b1;
 }
 
-.ts-diagnostics-label
-input:checked
-+ .ts-checkbox-ui {
-	border-color: #2271b1;
-
-	background: #2271b1;
+.ts-diagnostics-label input:checked + .ts-checkbox-ui {
+  border-color: #2271b1;
+  background: #2271b1;
 }
 
-.ts-diagnostics-label
-input:checked
-+ .ts-checkbox-ui::after {
-	content: "";
-
-	position: absolute;
-
-	left: 5px;
-	top: 1px;
-
-	width: 5px;
-	height: 10px;
-
-	border: solid #fff;
-	border-width: 0 2px 2px 0;
-
-	transform: rotate(45deg);
+.ts-diagnostics-label input:checked + .ts-checkbox-ui::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 10px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
 }
 
-.ts-diagnostics-label
-input:focus-visible
-+ .ts-checkbox-ui {
-	box-shadow:
-		0 0 0 2px rgba(34, 113, 177, 0.25);
+.ts-diagnostics-label input:focus-visible + .ts-checkbox-ui {
+  box-shadow: 0 0 0 2px rgba(34, 113, 177, 0.25);
 }
-
 
 /* =========================================================
  * Technical Details Content
  * ========================================================= */
 
 .ts-diagnostics-content {
-	display: flex;
-	flex-direction: column;
-
-	gap: 3px;
-
-	min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 
 .ts-diagnostics-content strong {
-	display: block;
-
-	color: #2c3338;
-
-	font-size: 13px;
-	line-height: 1.4;
-	font-weight: 600;
+  display: block;
+  color: #2c3338;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 600;
 }
 
 .ts-diagnostics-content strong .ts-optional {
-	margin-left: 2px;
-
-	color: #646970;
-
-	font-size: 12px;
-	font-weight: 400;
+  margin-left: 2px;
+  color: #646970;
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .ts-diagnostics-content small {
-	display: block;
-
-	color: #50575e;
-
-	font-size: 12px;
-	line-height: 1.5;
-	font-weight: 400;
+  display: block;
+  color: #50575e;
+  font-size: 12px;
+  line-height: 1.5;
+  font-weight: 400;
 }
 
 .ts-diagnostics-content a {
-	display: inline-block;
-
-	margin-left: 3px;
-
-	color: #2271b1;
-
-	font-size: 12px;
-	font-weight: 600;
-
-	text-decoration: none;
+  display: inline-block;
+  margin-left: 3px;
+  color: #2271b1;
+  font-size: 12px;
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .ts-diagnostics-content a:hover {
-	color: #135e96;
-	text-decoration: underline;
+  color: #135e96;
+  text-decoration: underline;
 }
-
 
 /* =========================================================
  * Footer
  * ========================================================= */
 
 .ts-feedback-footer {
-	display: flex;
-	align-items: center;
-	justify-content: flex-end;
-
-	gap: 8px;
-
-	flex: 0 0 auto;
-
-	padding: 10px 19px;
-
-	border-top: 1px solid #e2e4e7;
-
-	background: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 10px 19px;
+  border-top: 1px solid #e2e4e7;
+  background: #fff;
 }
 
 .ts-feedback-footer .button {
-	min-height: 34px;
-
-	padding: 0 13px;
-
-	border-radius: 5px;
-
-	font-size: 13px;
-	line-height: 1.4;
-	font-weight: 500;
-
-	cursor: pointer;
+  min-height: 34px;
+  padding: 0 13px;
+  border-radius: 5px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 500;
+  cursor: pointer;
 }
-
 
 /* =========================================================
  * Skip Button
  * ========================================================= */
 
 .ts-button-skip {
-	color: #50575e !important;
-
-	background: #fff !important;
-
-	border-color: #8c8f94 !important;
+  color: #74797e !important;
+  background: #fff !important;
+  border-color: #8c8f94 !important;
+  border-width: 0px !important;
 }
 
 .ts-button-skip:hover {
-	color: #1d2327 !important;
-
-	background: #f6f7f7 !important;
-
-	border-color: #646970 !important;
+  color: #1d2327 !important;
+  background: #f6f7f7 !important;
+  border-color: #646970 !important;
 }
-
 
 /* =========================================================
  * Submit Button
  * ========================================================= */
 
 .ts-button-feedback {
-	position: relative;
-
-	display: inline-flex !important;
-	align-items: center;
-	justify-content: center;
-
-	min-width: 122px;
-
-	border-color: #2271b1 !important;
-
-	background: #2271b1 !important;
-
-	color: #fff !important;
-
-	transition:
-		background-color 0.15s ease,
-		border-color 0.15s ease,
-		transform 0.1s ease;
+  position: relative;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  min-width: 122px;
+  border-color: #2271b1 !important;
+  background: #2271b1 !important;
+  color: #fff !important;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.1s ease;
 }
 
 .ts-button-feedback:hover {
-	border-color: #135e96 !important;
-
-	background: #135e96 !important;
+  border-color: #135e96 !important;
+  background: #135e96 !important;
 }
 
 .ts-button-feedback:active {
-	transform: translateY(1px);
+  transform: translateY(1px);
 }
 
 .ts-button-feedback:focus-visible {
-	outline: 2px solid #2271b1;
-
-	outline-offset: 2px;
+  outline: 2px solid #2271b1;
+  outline-offset: 2px;
 }
-
 
 /* =========================================================
  * Submit Loading Animation
  * ========================================================= */
 
 .ts-button-feedback.is-loading {
-	pointer-events: none;
-
-	opacity: 0.85;
+  pointer-events: none;
+  opacity: 0.85;
 }
 
-.ts-button-feedback.is-loading
-.ts-button-text {
-	opacity: 0.75;
+.ts-button-feedback.is-loading .ts-button-text {
+  opacity: 0.75;
 }
 
 .ts-button-spinner {
-	display: none;
-
-	width: 13px;
-	height: 13px;
-
-	margin-left: 7px;
-
-	border: 2px solid rgba(255, 255, 255, 0.35);
-
-	border-top-color: #fff;
-
-	border-radius: 50%;
-
-	animation:
-		ts-spinner 0.65s linear infinite;
+  display: none;
+  width: 13px;
+  height: 13px;
+  margin-left: 7px;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: ts-spinner 0.65s linear infinite;
 }
 
-.ts-button-feedback.is-loading
-.ts-button-spinner {
-	display: inline-block;
+.ts-button-feedback.is-loading .ts-button-spinner {
+  display: inline-block;
 }
 
 @keyframes ts-spinner {
-
-	to {
-		transform: rotate(360deg);
-	}
+  to {
+    transform: rotate(360deg);
+  }
 }
-
 
 /* =========================================================
  * Admin Compatibility
@@ -746,108 +575,102 @@ input:focus-visible
 .ts-deactivate-feedback-form button,
 .ts-deactivate-feedback-form input,
 .ts-deactivate-feedback-form textarea {
-	font-family: inherit;
+  font-family: inherit;
 }
-
 
 /* =========================================================
  * Prevent Admin Page Interaction
  * ========================================================= */
 
 body.ts-feedback-open #wpwrap {
-	pointer-events: none;
+  pointer-events: none;
 }
 
-body.ts-feedback-open
-.ts-deactivate-feedback-form-wrapper {
-	pointer-events: auto;
+body.ts-feedback-open .ts-deactivate-feedback-form-wrapper {
+  pointer-events: auto;
 }
-
 
 /* =========================================================
  * Mobile
  * ========================================================= */
 
 @media (max-width: 600px) {
+  .ts-deactivate-feedback-form-wrapper {
+    padding: 10px;
+  }
 
-	.ts-deactivate-feedback-form-wrapper {
-		padding: 10px;
-	}
+  .ts-deactivate-feedback-form {
+    width: 100%;
+    max-height: calc(100vh - 20px);
+  }
 
-	.ts-deactivate-feedback-form {
-		width: 100%;
-		max-height: calc(100vh - 20px);
-	}
+  .ts-feedback-header {
+    padding: 14px 15px 12px;
+  }
 
-	.ts-feedback-header {
-		padding: 14px 15px 12px;
-	}
+  .ts-feedback-header h2 {
+    font-size: 17px;
+  }
 
-	.ts-feedback-header h2 {
-		font-size: 17px;
-	}
+  .ts-feedback-header p {
+    font-size: 12.5px;
+  }
 
-	.ts-feedback-header p {
-		font-size: 12.5px;
-	}
+  .ts-feedback-body {
+    padding: 14px 15px 12px;
+  }
 
-	.ts-feedback-body {
-		padding: 14px 15px 12px;
-	}
+  .ts-reasons {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
 
-	.ts-reasons {
-		grid-template-columns: 1fr;
-		gap: 6px;
-	}
+  .ts-reason {
+    min-height: 41px;
+    padding: 8px 10px;
+  }
 
-	.ts-reason {
-		min-height: 41px;
-		padding: 8px 10px;
-	}
+  .ts-reason-label {
+    font-size: 13px;
+  }
 
-	.ts-reason-label {
-		font-size: 13px;
-	}
+  .ts-feedback-form textarea {
+    height: 78px;
+    min-height: 78px;
+  }
 
-	.ts-feedback-form textarea {
-		height: 78px;
-		min-height: 78px;
-	}
+  .ts-diagnostics {
+    padding: 10px;
+  }
 
-	.ts-diagnostics {
-		padding: 10px;
-	}
+  .ts-diagnostics-content strong {
+    font-size: 12.5px;
+  }
 
-	.ts-diagnostics-content strong {
-		font-size: 12.5px;
-	}
+  .ts-diagnostics-content small {
+    font-size: 11.5px;
+  }
 
-	.ts-diagnostics-content small {
-		font-size: 11.5px;
-	}
+  .ts-feedback-footer {
+    padding: 10px 15px;
+  }
 
-	.ts-feedback-footer {
-		padding: 10px 15px;
-	}
-
-	.ts-feedback-footer .button {
-		flex: 1;
-		justify-content: center;
-	}
+  .ts-feedback-footer .button {
+    flex: 1;
+    justify-content: center;
+  }
 }
-
 
 /* =========================================================
  * Reduced Motion
  * ========================================================= */
 
 @media (prefers-reduced-motion: reduce) {
-
-	.ts-deactivate-feedback-form,
-	.ts-reason,
-	.ts-button-feedback,
-	.ts-button-spinner {
-		animation: none !important;
-		transition: none !important;
-	}
+  .ts-deactivate-feedback-form,
+  .ts-reason,
+  .ts-button-feedback,
+  .ts-button-spinner {
+    animation: none !important;
+    transition: none !important;
+  }
 }
