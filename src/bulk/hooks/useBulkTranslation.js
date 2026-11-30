@@ -7,7 +7,12 @@ import { parseHideReviewNotice } from '../../services/api/reviewService';
 import { getPostProgress, getOverallProgress, calculateBatchStats } from '../utils/bulkCalculations';
 import { useElapsedTimer } from './useElapsedTimer';
 import { runBulkTranslationWorkflow } from '../workflows/bulkTranslationWorkflow';
-import CapitalizeText from '../../components/CapitalizedText';
+import capitalizeText from '../../utils/capitalizedText';
+
+const capitalizeStatus = (str, ID) => {
+  const status = capitalizeText(str);
+  return status ? `${status} #${ID}` : 'Processing...'
+}
 
 export function useBulkTranslation(initialPostIds = [], options = {}) {
   const isPreviouslyRunning = Boolean(options.isPreviouslyRunning);
@@ -202,7 +207,7 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
             item.target_post_title ||
             (item.status === 'already_exists' || item.status === 'completed'
               ? item.target_post_title || item.post_title
-              : CapitalizeText({ text: item.status }) + ` #${pId}` || 'Processing...'),
+              : capitalizeStatus(item.status, pId)),
           editorType: item.editor_type,
           status: item.status,
           completedStrings: item.completed_strings,

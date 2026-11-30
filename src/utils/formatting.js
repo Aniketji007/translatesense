@@ -42,11 +42,15 @@ export function formatDuration(seconds, humanReadable = false) {
  * @returns {string}
  */
 export function formatMs(ms) {
-  if (ms >= 60000) {
-    const m = Math.floor(ms / 60000);
-    const s = Math.round((ms % 60000) / 1000);
+  const value = Number(ms);
+  if (!Number.isFinite(value) || value < 0) {
+    return '0s';
+  }
+  if (value >= 60000) {
+    const m = Math.floor(value / 60000);
+    const s = Math.round((value % 60000) / 1000);
     return `${m}m ${s}s`;
   }
-  return `${(ms / 1000).toFixed(1)}s`;
+  return `${(value / 1000).toFixed(1)}s`;
 }
 

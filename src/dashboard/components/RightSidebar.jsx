@@ -14,7 +14,7 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
   const totalCharacters = stats.total_characters
     ? (stats.total_characters >= 1000 ? (stats.total_characters / 1000).toFixed(1) + 'K' : stats.total_characters)
     : 0;
-  const timeTaken = formatMs(stats.time_take) || '';
+  const timeTaken = formatMs(stats.time_take || 0);
   const cachedCount = stats.cached_results ? `${Number(stats.cached_results).toLocaleString()} Strings` : 0;
   const packagesCount = stats.total_packages ? Number(stats.total_packages).toLocaleString() : 0;
   const providers = stats.providers && Object.keys(stats.providers).length > 0 ? Object.keys(stats.providers) : [];

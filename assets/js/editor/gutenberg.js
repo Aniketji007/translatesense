@@ -488,8 +488,7 @@
             let result = updateAttributeTree(attrs, rule.keys, blockType, missingStrings, {});
 
             if (blockOriginalContent && typeof blockOriginalContent === 'string' && '' !== blockOriginalContent && this.getHtmlInnerText(blockOriginalContent) && missingStrings.length > 0) {
-              const regex = new RegExp(missingStrings.join('|'));
-              const stringsExist = regex.test(blockOriginalContent);
+              const stringsExist = missingStrings.some((str) => typeof str === 'string' && '' !== str && blockOriginalContent.includes(str));
 
               let transRecord = {};
 
