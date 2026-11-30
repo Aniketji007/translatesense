@@ -192,16 +192,17 @@ class Product_Variation_Synchronizer extends WC_Base {
 		add_filter( 'wc_product_pre_has_unique_sku', '__return_true' );
 		add_filter( 'wc_product_has_unique_sku', '__return_false' );
 
+		$preserve_variations_filter = function ( $delete, $product ) use ( $target_post_id ) {
+			if ( $product instanceof WC_Product && $product->get_id() === $target_post_id ) {
+				return false;
+			}
+
+			return $delete;
+		};
+
 		add_filter(
 			'woocommerce_delete_variations_on_product_type_change',
-			function ( $delete, $product ) use ( $target_post_id ) {
-
-				if ( $product instanceof WC_Product && $product->get_id() === $target_post_id ) {
-					return false;
-				}
-
-				return $delete;
-			},
+			$preserve_variations_filter,
 			10,
 			2
 		);
@@ -357,6 +358,7 @@ class Product_Variation_Synchronizer extends WC_Base {
 		} finally {
 			remove_filter( 'wc_product_pre_has_unique_sku', '__return_true' );
 			remove_filter( 'wc_product_has_unique_sku', '__return_false' );
+			remove_filter( 'woocommerce_delete_variations_on_product_type_change', $preserve_variations_filter, 10 );
 		}
 
 		// Preserve default attributes on target product.

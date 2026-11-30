@@ -64,6 +64,8 @@
                 '#ts-empty-field-msg'
             );
 
+            this.errorHideTimer = null;
+
             this.init();
         }
 
@@ -417,6 +419,11 @@
          */
         showValidationError() {
 
+            if (this.errorHideTimer) {
+                clearTimeout(this.errorHideTimer);
+                this.errorHideTimer = null;
+            }
+
             this.emptyFieldMessage
                 .stop(true, true)
                 .fadeIn(150);
@@ -427,8 +434,10 @@
                     'ts-has-error'
                 );
 
-            setTimeout(
+            this.errorHideTimer = setTimeout(
                 () => {
+
+                    this.errorHideTimer = null;
 
                     this.form
                         .find('.ts-reasons')
@@ -448,6 +457,11 @@
          * Hide validation error.
          */
         hideValidationError() {
+
+            if (this.errorHideTimer) {
+                clearTimeout(this.errorHideTimer);
+                this.errorHideTimer = null;
+            }
 
             this.emptyFieldMessage.hide();
 
@@ -469,13 +483,20 @@
                     'Unable to send feedback. Please try again.';
             }
 
+            if (this.errorHideTimer) {
+                clearTimeout(this.errorHideTimer);
+                this.errorHideTimer = null;
+            }
+
             this.emptyFieldMessage
                 .text(message)
                 .stop(true, true)
                 .fadeIn(150);
 
-            setTimeout(
+            this.errorHideTimer = setTimeout(
                 () => {
+
+                    this.errorHideTimer = null;
 
                     this.emptyFieldMessage
                         .fadeOut(200);
