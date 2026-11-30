@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 import { getEvaluatedProviders } from '../../services/providers/providerService';
 import { startBulkTranslation, skipBulkPost, retryFailedBatch } from '../services/bulkService';
 import { getActiveBatches, getBatchStatus } from '../services/batchService';
@@ -264,9 +265,9 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
             ? Math.round(getOverallProgress(data.items))
             : Math.round(data.progress_percent || 0);
 
-        setProgressPercent(pct);
+        setProgressPercent(percentage);
         setTotalJobsCount(data.total_jobs || (data.items ? data.items.length : 1));
-        setStatusText(data.current_status || sprintf( /* translators: %s: Progress percentage. */ __( 'Translating content in background... (%s%%)', 'translatesense' ), percentage ));
+        setStatusText(data.current_status || sprintf( /* translators: %s: Progress percentage. */ __('Translating content in background... (%s%%)', 'translatesense'), percentage));
 
         populateMapFromBatch(data, false);
 
@@ -366,7 +367,7 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
             setIsCompleted(false);
             setStatsSummary(null);
             stopTimer();
-            setStatusText(__( 'No active translation batches.', 'translatesense' ));
+            setStatusText(__('No active translation batches.', 'translatesense'));
             setEmptyBatchesState(true);
             return;
           }
@@ -378,7 +379,7 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
           setEndpointLoading(null);
           setIsTranslating(false);
           stopTimer();
-          setStatusText(__( 'Failed to load active translation batches.', 'translatesense' ));
+          setStatusText(__('Failed to load active translation batches.', 'translatesense'));
           return;
         } finally {
           setEndpointLoading(null);
@@ -419,10 +420,10 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
               ? Math.round(getOverallProgress(data.items))
               : Math.round(data.progress_percent || 0);
 
-          setProgressPercent(pct);
+          setProgressPercent(percentage);
           setTotalJobsCount(data.total_jobs || (data.items ? data.items.length : 1));
           setStatusText(
-            data.current_status || sprintf( /* translators: %s: Progress percentage. */ __( 'Translating content in background... (%s%%)', 'translatesense' ), percentage )
+            data.current_status || sprintf( /* translators: %s: Progress percentage. */ __('Translating content in background... (%s%%)', 'translatesense'), percentage)
           );
         } else {
           setIsTranslating(true);
@@ -595,8 +596,8 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
         setStatusText(`Error: No job found`);
         setErrorModal({
           isOpen: true,
-          title: 'No job found',
-          message: `No job found to translate ${TranslateSenseBulkData?.itemSingular} in selected languages.`,
+          title: __('No job found', 'translatesense'),
+          message: sprintf(/* translators: %s: Item type. */ __('No job found to translate %s in selected languages.'), bulkConfig.itemSingular || rawSingular),
         });
         return;
       }
@@ -623,17 +624,17 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
           setIsTranslating(false);
           setIsCompleted(true);
           stopTimer();
-          setStatusText(__( 'Translation completed!', 'translatesense' ));
+          setStatusText(__('Translation completed!', 'translatesense'));
         }
       }
     } catch (err) {
       setEndpointLoading(null);
       setHideReviewNotice(true);
       setIsTranslating(false);
-      setStatusText(sprintf( /* translators: %s: Error message. */ __( 'Error: %s', 'translatesense' ), err.message ));
+      setStatusText(sprintf( /* translators: %s: Error message. */ __('Error: %s', 'translatesense'), err.message));
       setErrorModal({
         isOpen: true,
-        title: __( 'Batch Creation Error', 'translatesense' ),
+        title: __('Batch Creation Error', 'translatesense'),
         message: err.message,
       });
     }
@@ -661,8 +662,8 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
       } catch (err) {
         setErrorModal({
           isOpen: true,
-          title: __( 'Skip Failed', 'translatesense' ),
-          message: err.message || __( 'Could not skip translations.', 'translatesense' ),
+          title: __('Skip Failed', 'translatesense'),
+          message: err.message || __('Could not skip translations.', 'translatesense'),
         });
       }
     },
@@ -677,7 +678,7 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
     try {
       setIsTranslating(true);
       setIsCompleted(false);
-      setStatusText(__( 'Restarting failed translations...', 'translatesense' ));
+      setStatusText(__('Restarting failed translations...', 'translatesense'));
       startTimer(); // Resumes and merges elapsed timer from where it left off
 
       const res = await retryFailedBatch(bId);
@@ -698,9 +699,9 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
             ? Math.round(getOverallProgress(res.batch.items))
             : Math.round(res.batch.progress_percent || 0);
 
-        setProgressPercent(pct);
+        setProgressPercent(percentage);
         setTotalJobsCount(res.batch.total_jobs || (res.batch.items ? res.batch.items.length : 1));
-        setStatusText(sprintf( /* translators: %s: Retried count. */ __( 'Restarted %s translation job(s)...', 'translatesense' ), res.retried_count ));
+        setStatusText(sprintf( /* translators: %s: Retried count. */ __('Restarted %s translation job(s)...', 'translatesense'), res.retried_count));
       }
 
       // If Chrome AI, taxonomy, or media runtime, execute retried jobs sequentially in browser
@@ -715,7 +716,7 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
       console.error('[TranslateSense] Retry failed batch error:', err);
       setIsTranslating(false);
       stopTimer();
-      setStatusText(sprintf( /* translators: %s: Error message. */ __( 'Retry failed: %s', 'translatesense' ), err.message ));
+      setStatusText(sprintf( /* translators: %s: Error message. */ __('Retry failed: %s', 'translatesense'), err.message));
     }
   }, [
     currentBatchId,
