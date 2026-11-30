@@ -253,7 +253,7 @@ class Gutenberg_Builder extends Base_Builder {
 						unset( $inner_content );
 					}
 				}
-			} else {
+			} elseif ( isset( $block['innerContent'] ) && is_array( $block['innerContent'] ) ) {
 				$inner_content_modified = false;
 				foreach ( $block['innerContent'] as &$inner_content ) {
 					if ( is_string( $inner_content ) && '' !== trim( $inner_content ) ) {
