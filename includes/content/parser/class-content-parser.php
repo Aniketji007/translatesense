@@ -389,6 +389,9 @@ class Content_Parser {
 			if ( isset( $data['settings']['post_title'] ) && is_string( $data['settings']['post_title'] ) ) {
 				$override_meta['post_title'] = $data['settings']['post_title'];
 			}
+			if ( isset( $data['settings']['post_excerpt'] ) && is_string( $data['settings']['post_excerpt'] ) ) {
+				$override_meta['post_excerpt'] = $data['settings']['post_excerpt'];
+			}
 			self::check_and_delete_changed_metadata_packages( $post_id, null, $override_meta );
 			return;
 		}
@@ -420,6 +423,9 @@ class Content_Parser {
 			$override_meta = array();
 			if ( isset( $data['settings']['post_title'] ) && is_string( $data['settings']['post_title'] ) ) {
 				$override_meta['post_title'] = $data['settings']['post_title'];
+			}
+			if ( isset( $data['settings']['post_excerpt'] ) && is_string( $data['settings']['post_excerpt'] ) ) {
+				$override_meta['post_excerpt'] = $data['settings']['post_excerpt'];
 			}
 			self::check_and_delete_changed_metadata_packages( $post_id, null, $override_meta );
 		}
@@ -627,7 +633,7 @@ class Content_Parser {
 	}
 
 	/**
-	 * Check if post_title or post_name have changed compared to saved packages,
+	 * Check if post_title, post_name, or post_excerpt have changed compared to saved packages,
 	 * and simply delete the changed package record(s) so they are automatically
 	 * re-extracted during translation without deleting any content block packages.
 	 *
@@ -650,21 +656,22 @@ class Content_Parser {
 			return false;
 		}
 
-		$current_title = isset( $override_metadata['post_title'] ) ? trim( (string) $override_metadata['post_title'] ) : trim( (string) $post->post_title );
-		$current_slug  = isset( $override_metadata['post_name'] ) ? trim( (string) $override_metadata['post_name'] ) : trim( (string) $post->post_name );
+		$current_title   = isset( $override_metadata['post_title'] ) ? trim( (string) $override_metadata['post_title'] ) : trim( (string) $post->post_title );
+		$current_slug    = isset( $override_metadata['post_name'] ) ? trim( (string) $override_metadata['post_name'] ) : trim( (string) $post->post_name );
+		$current_excerpt = isset( $override_metadata['post_excerpt'] ) ? trim( (string) $override_metadata['post_excerpt'] ) : trim( (string) $post->post_excerpt );
 
 		global $wpdb;
 		$packages_table = Hashing_Db::get_packages_table();
 		$strings_table  = Hashing_Db::get_strings_table();
 
-		// Fetch currently saved post_title and post_name packages for this post.
+		// Fetch currently saved post_title, post_name, and post_excerpt packages for this post.
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$saved_rows = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT p.widget_name, s.source_string
 				FROM {$packages_table} p
 				INNER JOIN {$strings_table} s ON p.string_hash = s.string_hash
-				WHERE p.post_id = %d AND p.widget_name IN ('post_title', 'post_name')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				WHERE p.post_id = %d AND p.widget_name IN ('post_title', 'post_name', 'post_excerpt')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				$post_id
 			),
 			ARRAY_A
@@ -681,6 +688,8 @@ class Content_Parser {
 				$delete_keys[] = 'post_title';
 			} elseif ( 'post_name' === $row['widget_name'] && '' !== $current_slug && $current_slug !== (string) $row['source_string'] ) {
 				$delete_keys[] = 'post_name';
+			} elseif ( 'post_excerpt' === $row['widget_name'] && $current_excerpt !== trim( (string) $row['source_string'] ) ) {
+				$delete_keys[] = 'post_excerpt';
 			}
 		}
 
