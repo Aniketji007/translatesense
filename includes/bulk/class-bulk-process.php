@@ -615,7 +615,7 @@ class Bulk_Process {
 				$source_term = get_term( $post_id );
 				if ( $source_term instanceof \WP_Term ) {
 					$term_state = Taxonomy_Translator::term_has_completed_translation( $post_id, $source_term->taxonomy, $target_lang );
-					if ( $term_state['exists'] && ! $term_state['is_same_lang'] && ! empty( $term_state['target_term_id'] ) ) {
+					if ( $term_state['exists'] && ! $term_state['is_same_lang'] && ! $term_state['needs_update'] && ! empty( $term_state['target_term_id'] ) ) {
 						$is_already_exists = true;
 						$target_id         = (int) $term_state['target_term_id'];
 						$progress_status   = 'Already exists';
