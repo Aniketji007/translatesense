@@ -163,6 +163,8 @@
         while (batchIndex < batches.length && !stopProcessing) {
           if (signal && signal.aborted) {
             console.error('Translation cancelled');
+            stopProcessing = true;
+            break;
           }
 
           const currentIdx = batchIndex++;
