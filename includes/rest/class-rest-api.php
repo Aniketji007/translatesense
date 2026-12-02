@@ -3166,11 +3166,7 @@ class Rest_Api {
 		$polylang_active = Polylang_Bridge::is_polylang_active();
 
 		$table_translations = Hashing_Db::get_translations_table();
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.DirectQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$packages_count = (int) $wpdb->get_var(
-			"SELECT COUNT(id) FROM {$wpdb->prefix}translatesense_packages" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		);
+		$cache_counts       = Hashing_Db::get_cache_counts();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.DirectQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$results_count = (int) $wpdb->get_var(
@@ -3212,10 +3208,10 @@ class Rest_Api {
 				'connectors_url'   => esc_url_raw(
 					admin_url( 'options-connectors.php' )
 				),
-				'cache_counts'     => Hashing_Db::get_cache_counts(),
+				'cache_counts'     => $cache_counts,
 				'stats'            => array_merge(
 					array(
-						'total_packages' => $packages_count,
+						'total_packages' => (int) ( $cache_counts['packages'] ?? 0 ),
 						'cached_results' => $results_count,
 					),
 					Statics::get_translation_statistics()

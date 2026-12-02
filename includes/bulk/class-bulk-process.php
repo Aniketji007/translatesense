@@ -1062,11 +1062,6 @@ class Bulk_Process {
 		global $wpdb;
 		$table = self::get_table_name();
 
-		// Fail any queue post more than 1 day old so it is not translated.
-		self::cleanup_expired_jobs();
-
-		// Do not reset stale running jobs solely by age: an AI request may legitimately take longer than 10 minutes.
-
 		// Clean up any stale cancelling jobs older than 10 minutes.
 		$stale_cancelling_cutoff = gmdate( 'Y-m-d H:i:s', time() - ( 10 * MINUTE_IN_SECONDS ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
