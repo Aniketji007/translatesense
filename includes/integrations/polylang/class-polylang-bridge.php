@@ -40,8 +40,11 @@ class Polylang_Bridge {
 			return false;
 		}
 
-		if ( function_exists( 'PLL' ) && isset( PLL()->options['sync'] ) && is_array( PLL()->options['sync'] ) ) {
-			return in_array( 'post_meta', PLL()->options['sync'], true );
+		if ( function_exists( 'PLL' ) ) {
+			$polylang = PLL();
+			if ( is_object( $polylang ) && isset( $polylang->options['sync'] ) && is_array( $polylang->options['sync'] ) ) {
+				return in_array( 'post_meta', $polylang->options['sync'], true );
+			}
 		}
 
 		$pll_options = get_option( 'polylang' );
@@ -128,7 +131,7 @@ class Polylang_Bridge {
 	 * Returns array of languages: [ [ 'slug' => 'en', 'name' => 'English', 'locale' => 'en_US', 'is_default' => true ], ... ]
 	 */
 	public static function get_languages() {
-		if ( ! self::is_polylang_active() ) {
+		if ( ! self::is_polylang_active() || ! function_exists( 'pll_languages_list' ) ) {
 			return array();
 		}
 
