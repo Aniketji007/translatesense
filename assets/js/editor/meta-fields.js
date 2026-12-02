@@ -662,6 +662,7 @@
         this.allowedFields = options.sourcePageData.allowedFields;
       }
 
+      this.updatedFields = [];
       this.currentStrings = strings;
 
       // 2. Update ACF fields and repeater fields.

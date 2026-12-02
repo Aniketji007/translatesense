@@ -279,7 +279,7 @@
         });
 
         if (removeEle && removeEle !== '') {
-          const removeWidget = elementor.getContainer(removeEle);
+          const removeWidget = 'function' === typeof el.getContainer ? el.getContainer(removeEle) : null;
 
           if (removeWidget) {
             $e.run('document/elements/delete', {
