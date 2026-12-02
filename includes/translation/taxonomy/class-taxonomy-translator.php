@@ -720,6 +720,8 @@ class Taxonomy_Translator {
 
 		if ( ! empty( self::$last_taxonomy_warnings ) ) {
 			update_post_meta( $source_post_id, '_translatesense_taxonomy_warnings', self::$last_taxonomy_warnings );
+		} else {
+			delete_post_meta( $source_post_id, '_translatesense_taxonomy_warnings' );
 		}
 
 		$map = array();
@@ -1004,8 +1006,9 @@ class Taxonomy_Translator {
 					continue;
 				}
 
-				$res = Translate::translate_string( $source_value, $source_lang, $target_lang, 'taxonomy_term_meta', $custom_opts );
-				add_term_meta( $target_term_id, $meta_key, wp_slash( (string) ( $res['translated'] ?? $source_value ) ), false );
+				$res            = Translate::translate_string( $source_value, $source_lang, $target_lang, 'taxonomy_term_meta', $custom_opts );
+				$translated_val = (string) ( $res['translated'] ?? $source_value );
+				add_term_meta( $target_term_id, $meta_key, wp_slash( Utils::sanitize_translated_text( $translated_val, strpos( $source_value, "\n" ) !== false ) ), false );
 			}
 		}
 	}
