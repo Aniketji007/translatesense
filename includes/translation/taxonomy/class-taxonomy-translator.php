@@ -345,7 +345,11 @@ class Taxonomy_Translator {
 				$valid_job_id,
 				array(
 					'total_strings'   => $total_str,
-					'progress_status' => sprintf( 'Translating strings (%d found)...', $total_str ),
+					'progress_status' => sprintf(
+						/* translators: %d: Number of strings found. */
+						__( 'Translating strings (%d found)...', 'translatesense' ),
+						$total_str
+					),
 					'sent_data'       => wp_json_encode( $sent_data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
 					'receive_data'    => wp_json_encode( $receive_data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
 					'updated_at'      => gmdate( 'Y-m-d H:i:s' ),

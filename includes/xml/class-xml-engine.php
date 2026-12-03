@@ -573,7 +573,12 @@ class Xml_Engine {
 		if ( false === $xml || ! empty( $errors ) ) {
 			$error_msgs = array();
 			foreach ( $errors as $err ) {
-				$error_msgs[] = sprintf( 'Line %d: %s', $err->line, trim( $err->message ) );
+				$error_msgs[] = sprintf(
+					/* translators: 1: Line number, 2: XML parser error message. */
+					__( 'Line %1$d: %2$s', 'translatesense' ),
+					$err->line,
+					trim( $err->message )
+				);
 			}
 			return new WP_Error( 'xml_parse_error', implode( '; ', $error_msgs ) );
 		}
