@@ -118,7 +118,7 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
               {providers.map(provider => {
                 const providerData = providerBadge(provider);
                 return (
-                  <div className="ts-provider-pill">
+                  <div key={provider} className="ts-provider-pill">
                     <span className={`ts-dot ${providerData.class}`} />
                     {providerData.name}
                   </div>
