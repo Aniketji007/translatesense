@@ -81,7 +81,7 @@ export function ProgressSummary({
           </div>
           <div className="ts-stat-info">
             <div className="ts-stat-label">{ __( 'Total Characters', 'translatesense' ) }</div>
-            <div className="ts-stat-val" title={`${totalCharacters.toLocaleString()} characters`}>
+            <div className="ts-stat-val" title={sprintf( /* translators: %s: Formatted number of characters. */ __( '%s characters', 'translatesense' ), totalCharacters.toLocaleString() )}>
               {formatNumber(totalCharacters)}
             </div>
           </div>

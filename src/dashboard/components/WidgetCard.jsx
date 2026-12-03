@@ -48,7 +48,7 @@ export function WidgetCard({ widget, activeTab, onEdit, onGenerate }) {
                 : `XPath: ${widget.xpath}`
             }
           >
-            {widget.xpaths && widget.xpaths.length > 0 && `${widget.xpaths.length} XPaths`}
+            {widget.xpaths && widget.xpaths.length > 0 && sprintf( /* translators: %s: Number of XPaths. */ _n( '%s XPath', '%s XPaths', widget.xpaths.length, 'translatesense' ), widget.xpaths.length )}
           </span>
         )}
       </div>

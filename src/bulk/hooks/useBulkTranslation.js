@@ -11,8 +11,8 @@ import capitalizeText from '../../utils/capitalizedText';
 
 const capitalizeStatus = (str, ID) => {
   const status = capitalizeText(str);
-  return status ? `${status} #${ID}` : 'Processing...'
-}
+  return status ? `${status} #${ID}` : __('Processing...', 'translatesense');
+};
 
 export function useBulkTranslation(initialPostIds = [], options = {}) {
   const isPreviouslyRunning = Boolean(options.isPreviouslyRunning);
@@ -29,7 +29,7 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
   const isMedia = itemType === 'media';
   const isStandaloneRuntime = isTaxonomy || isMedia;
   const rawSingular =
-    bulkConfig.itemSingular || (isTaxonomy ? 'term' : isMedia ? 'media item' : 'post');
+    bulkConfig.itemSingular || (isTaxonomy ? __('term', 'translatesense') : isMedia ? __('media item', 'translatesense') : __('post', 'translatesense'));
   const itemTitlePrefix = rawSingular.charAt(0).toUpperCase() + rawSingular.slice(1);
 
   const [currentStep, setCurrentStep] = useState(isPreviouslyRunning ? 3 : 1);
@@ -54,7 +54,7 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
   const [isTranslating, setIsTranslating] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
   const [progressPercent, setProgressPercent] = useState(0);
-  const [statusText, setStatusText] = useState('Initializing...');
+  const [statusText, setStatusText] = useState(__('Initializing...', 'translatesense'));
   const [totalJobsCount, setTotalJobsCount] = useState(0);
 
   const [statsSummary, setStatsSummary] = useState(null);
@@ -177,7 +177,7 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
     const prefix =
       batchIsTaxonomy === isTaxonomy && batchIsMedia === isMedia
         ? itemTitlePrefix
-        : (batchIsTaxonomy ? 'Term' : batchIsMedia ? 'Media' : 'Post');
+        : (batchIsTaxonomy ? __('Term', 'translatesense') : batchIsMedia ? __('Media', 'translatesense') : __('Post', 'translatesense'));
 
     setPostResultsMap((prev) => {
       const updated = replace ? {} : { ...prev };
@@ -598,11 +598,11 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
         setHideReviewNotice(true);
         setIsTranslating(false);
         setPostResultsMap({})
-        setStatusText(`Error: No job found`);
+        setStatusText(__('Error: No job found', 'translatesense'));
         setErrorModal({
           isOpen: true,
           title: __('No job found', 'translatesense'),
-          message: sprintf(/* translators: %s: Item type. */ __('No job found to translate %s in selected languages.'), bulkConfig.itemSingular || rawSingular),
+          message: sprintf(/* translators: %s: Item type. */ __('No job found to translate %s in selected languages.', 'translatesense'), bulkConfig.itemSingular || rawSingular),
         });
         return;
       }
@@ -691,7 +691,7 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
       if (!res.success) {
         setIsTranslating(false);
         stopTimer();
-        setStatusText(res.message || 'Failed to retry translations.');
+        setStatusText(res.message || __('Failed to retry translations.', 'translatesense'));
         return;
       }
 

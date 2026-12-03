@@ -47,14 +47,14 @@ export function SettingsTab({
   const geminiStatus = getProviderStatus('gemini');
 
   const defaultOpenAiModels = [
-    { id: 'gpt-4o-mini', name: 'gpt-4o-mini ( Fast & Cost-Effective )' },
-    { id: 'gpt-4o', name: 'gpt-4o ( Flagship Reasoning )' },
-    { id: 'gpt-3.5-turbo', name: 'gpt-3.5-turbo ( Legacy )' },
+    { id: 'gpt-4o-mini', name: sprintf( '%s ( %s )', 'gpt-4o-mini', __( 'Fast & Cost-Effective', 'translatesense' ) ) },
+    { id: 'gpt-4o', name: sprintf( '%s ( %s )', 'gpt-4o', __( 'Flagship Reasoning', 'translatesense' ) ) },
+    { id: 'gpt-3.5-turbo', name: sprintf( '%s ( %s )', 'gpt-3.5-turbo', __( 'Legacy', 'translatesense' ) ) },
   ];
   const defaultGeminiModels = [
-    { id: 'gemini-2.0-flash', name: 'gemini-2.0-flash ( High Speed & Quality )' },
-    { id: 'gemini-1.5-flash', name: 'gemini-1.5-flash ( Fast & Efficient )' },
-    { id: 'gemini-1.5-pro', name: 'gemini-1.5-pro ( Deep Context )' },
+    { id: 'gemini-2.0-flash', name: sprintf( '%s ( %s )', 'gemini-2.0-flash', __( 'High Speed & Quality', 'translatesense' ) ) },
+    { id: 'gemini-1.5-flash', name: sprintf( '%s ( %s )', 'gemini-1.5-flash', __( 'Fast & Efficient', 'translatesense' ) ) },
+    { id: 'gemini-1.5-pro', name: sprintf( '%s ( %s )', 'gemini-1.5-pro', __( 'Deep Context', 'translatesense' ) ) },
   ];
 
   const openAiModels =
@@ -212,14 +212,14 @@ export function SettingsTab({
 
   const tokenTitle = token => {
     const tokens = {
-      '{source_lang}': 'The language code of the original text (e.g. English: en).',
-      '{target_lang}': 'The language code of the target language (e.g. Hindi: hi).',
-      '{count}': 'The total number of text items to translate.',
-      '{json_strings}': 'The text content to translate, provided in JSON format.',
-      '[TS_HYPEN_PROTECTED]': '(Optional) Replace this token with a hyphen (-) in the translated content. This prevents hyphens from being removed or changed by the AI, ensuring proper formatting in your website content. Use it for any text that requires hyphens in the final output.',
+      '{source_lang}': __( 'The language code of the original text (e.g. English: en).', 'translatesense' ),
+      '{target_lang}': __( 'The language code of the target language (e.g. Hindi: hi).', 'translatesense' ),
+      '{count}': __( 'The total number of text items to translate.', 'translatesense' ),
+      '{json_strings}': __( 'The text content to translate, provided in JSON format.', 'translatesense' ),
+      '[TS_HYPEN_PROTECTED]': __( '(Optional) Replace this token with a hyphen (-) in the translated content. This prevents hyphens from being removed or changed by the AI, ensuring proper formatting in your website content. Use it for any text that requires hyphens in the final output.', 'translatesense' ),
     };
 
-    return tokens[token] || `Insert ${token} into prompt template`;
+    return tokens[token] || sprintf( /* translators: %s: Placeholder token name. */ __( 'Insert %s into prompt template', 'translatesense' ), token );
   };
 
   return (
@@ -613,13 +613,13 @@ export function SettingsTab({
       <div className="ts-settings-card">
         <div className="ts-settings-card-header">
           <div className="ts-settings-card-title-group">
-            <h3>AI Prompt</h3>
-            <p>Customize system instructions, tone, and HTML formatting constraints delivered to OpenAI and Gemini.</p>
+            <h3>{ __( 'AI Prompt', 'translatesense' ) }</h3>
+            <p>{ sprintf( /* translators: 1: First provider name, 2: Second provider name. */ __( 'Customize system instructions, tone, and HTML formatting constraints delivered to %1$s and %2$s.', 'translatesense' ), 'OpenAI', 'Gemini' ) }</p>
           </div>
         </div>
         <div className="ts-prompt-studio">
           <div className="ts-chips-container">
-            <span className="ts-chips-title">Click to insert token:</span>
+            <span className="ts-chips-title">{ __( 'Click to insert token:', 'translatesense' ) }</span>
             {['{source_lang}', '{target_lang}', '{count}', '{json_strings}', '[TS_HYPEN_PROTECTED]'].map((token) => (
               <button
                 key={token}
@@ -637,14 +637,19 @@ export function SettingsTab({
               id="ts-custom-prompt-editor"
               className="ts-prompt-textarea"
               value={currentPromptVal}
-              placeholder="Enter custom prompt instructions..."
+              placeholder={ __( 'Enter custom prompt instructions...', 'translatesense' ) }
               onChange={(e) => setSettings({ ...settings, custom_prompt: e.target.value })}
               spellCheck="false"
             />
           </div>
           <div className="ts-prompt-footer">
             <span>
-              {`${currentPromptVal.length} characters • ${currentPromptVal.split('\n').length} lines`}
+              {sprintf(
+                /* translators: 1: Character count, 2: Line count. */
+                __( '%1$s characters • %2$s lines', 'translatesense' ),
+                currentPromptVal.length,
+                currentPromptVal.split('\n').length
+              )}
             </span>
             <div className="ts-prompt-actions">
               <button
@@ -652,14 +657,14 @@ export function SettingsTab({
                 className="ts-btn ts-btn-secondary ts-btn-md"
                 onClick={copyPromptToClipboard}
               >
-                Copy Prompt
+                { __( 'Copy Prompt', 'translatesense' ) }
               </button>
               <button
                 type="button"
                 className="ts-btn ts-btn-primary ts-btn-sm"
                 onClick={() => setSettings({ ...settings, custom_prompt: settings?.default_prompt })}
               >
-                Reset to Default
+                { __( 'Reset to Default', 'translatesense' ) }
               </button>
             </div>
           </div>

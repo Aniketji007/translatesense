@@ -1,3 +1,4 @@
+import { __, sprintf } from '@wordpress/i18n';
 import { translateBulkTerm, translateBulkMedia, updateBulkJob } from '../services/bulkService';
 import { getBatchStatus } from '../services/batchService';
 import { extractStrings, translatePost } from '../../services/core/translationService';
@@ -37,7 +38,7 @@ async function validateTranslationProvider(core, providerName, sourceLanguage, t
   }
   const provider = typeof core.getProvider === 'function' ? core.getProvider(providerName) : null;
   if (!provider) {
-    throw new Error('Built-in AI translation provider is not registered.');
+    throw new Error(__( 'Built-in AI translation provider is not registered.', 'translatesense' ));
   }
 
   if (
@@ -45,7 +46,13 @@ async function validateTranslationProvider(core, providerName, sourceLanguage, t
     !provider.isLanguageSupported(sourceLanguage, targetLang)
   ) {
     const err = new Error(
-      `Language pair (${sourceLanguage.toUpperCase()} → ${targetLang.toUpperCase()}) is not supported by ${provider.title || 'Built-in AI'}.`
+      sprintf(
+        /* translators: 1: Source language code, 2: Target language code, 3: Provider title. */
+        __( 'Language pair (%1$s → %2$s) is not supported by %3$s.', 'translatesense' ),
+        sourceLanguage.toUpperCase(),
+        targetLang.toUpperCase(),
+        provider.title || __( 'Built-in AI', 'translatesense' )
+      )
     );
     err.errorObj = { reason: err.message };
     throw err;
@@ -56,7 +63,13 @@ async function validateTranslationProvider(core, providerName, sourceLanguage, t
     if (availability && availability.available === false) {
       const reasonMsg =
         availability.reason ||
-        `Language pair (${sourceLanguage.toUpperCase()} → ${targetLang.toUpperCase()}) is not supported by ${provider.title || 'Built-in AI'}.`;
+        sprintf(
+          /* translators: 1: Source language code, 2: Target language code, 3: Provider title. */
+          __( 'Language pair (%1$s → %2$s) is not supported by %3$s.', 'translatesense' ),
+          sourceLanguage.toUpperCase(),
+          targetLang.toUpperCase(),
+          provider.title || __( 'Built-in AI', 'translatesense' )
+        );
       const err = new Error(reasonMsg);
       err.errorObj = availability;
       throw err;
@@ -180,8 +193,8 @@ function createBulkRunState(jobsList = []) {
 async function handleExpiredBulkJob(job, index, state, context) {
   const postId = String(job.post_id);
   const targetLang = String(job.target_language);
-  const errorMessage = 'Translation job expired: queued for more than 1 day.';
-  const progressStatus = 'Failed: Job expired (more than 1 day old)';
+  const errorMessage = __( 'Translation job expired: queued for more than 1 day.', 'translatesense' );
+  const progressStatus = __( 'Failed: Job expired (more than 1 day old)', 'translatesense' );
 
   state.failedCount += 1;
   state.runningJobs[index].status = 'failed';
@@ -205,7 +218,7 @@ async function handleExpiredBulkJob(job, index, state, context) {
     error: errorMessage,
     progressPercent: 100,
     progressStatus,
-    targetTitle: `Failed #${postId}`,
+    targetTitle: sprintf( /* translators: %s: Post ID. */ __( 'Failed #%s', 'translatesense' ), postId ),
   });
 }
 
@@ -216,7 +229,13 @@ async function executeServerItemJob(job, jobContext) {
   const { postId, targetLang, postTitle, activeProvider, context, startJobPct } = jobContext;
 
   context.setStatusText(
-    `Translating ${postTitle} (${targetLang.toUpperCase()})... (${startJobPct}%)`
+    sprintf(
+      /* translators: 1: Post title, 2: Target language code, 3: Progress percentage. */
+      __( 'Translating %1$s (%2$s)... (%3$s%%)', 'translatesense' ),
+      postTitle,
+      targetLang.toUpperCase(),
+      startJobPct
+    )
   );
 
   const response = context.isMedia
@@ -265,11 +284,17 @@ async function executeBrowserTranslation(job, jobContext) {
   } = jobContext;
 
   context.setStatusText(
-    `Extracting strings for ${postTitle} (${targetLang.toUpperCase()})... (${startJobPct}%)`
+    sprintf(
+      /* translators: 1: Post title, 2: Target language code, 3: Progress percentage. */
+      __( 'Extracting strings for %1$s (%2$s)... (%3$s%%)', 'translatesense' ),
+      postTitle,
+      targetLang.toUpperCase(),
+      startJobPct
+    )
   );
 
   if (!core) {
-    throw new Error('Built-in AI translation is unavailable in this browser session.');
+    throw new Error(__( 'Built-in AI translation is unavailable in this browser session.', 'translatesense' ));
   }
 
   const extracted = await extractTranslationStrings(
@@ -315,7 +340,14 @@ async function executeBrowserTranslation(job, jobContext) {
   const extractDonePct = Math.round(getOverallProgress(state.runningJobs));
   context.setProgressPercent(extractDonePct);
   context.setStatusText(
-    `Translating ${totalStrings} strings on-device for ${postTitle} (${targetLang.toUpperCase()})... (${extractDonePct}%)`
+    sprintf(
+      /* translators: 1: Total strings count, 2: Post title, 3: Target language code, 4: Progress percentage. */
+      __( 'Translating %1$s strings on-device for %2$s (%3$s)... (%4$s%%)', 'translatesense' ),
+      totalStrings,
+      postTitle,
+      targetLang.toUpperCase(),
+      extractDonePct
+    )
   );
 
   context.updatePostTranslation(postId, targetLang, {
@@ -325,8 +357,8 @@ async function executeBrowserTranslation(job, jobContext) {
     totalCharacters,
     completedCharacters: 0,
     progressPercent: getPostProgress(state.runningJobs[index]),
-    progressStatus: `0/${totalStrings} strings translated`,
-    targetTitle: `Translating 0/${totalStrings} strings...`,
+    progressStatus: sprintf( /* translators: %s: Total strings count. */ __( '0/%s strings translated', 'translatesense' ), totalStrings ),
+    targetTitle: sprintf( /* translators: %s: Total strings count. */ __( 'Translating 0/%s strings...', 'translatesense' ), totalStrings ),
   });
 
   const inMemoryTranslations = {};
@@ -374,7 +406,15 @@ async function executeBrowserTranslation(job, jobContext) {
 
         context.setProgressPercent(overallPercent);
         context.setStatusText(
-          `Translating on-device: ${postTitle} (${targetLang.toUpperCase()}) - string ${completedStrings} of ${totalStrings} (${overallPercent}%)`
+          sprintf(
+            /* translators: 1: Post title, 2: Target language code, 3: Completed string count, 4: Total strings count, 5: Overall percentage. */
+            __( 'Translating on-device: %1$s (%2$s) - string %3$s of %4$s (%5$s%%)', 'translatesense' ),
+            postTitle,
+            targetLang.toUpperCase(),
+            completedStrings,
+            totalStrings,
+            overallPercent
+          )
         );
 
         context.updatePostTranslation(postId, targetLang, {
@@ -384,8 +424,20 @@ async function executeBrowserTranslation(job, jobContext) {
           completedCharacters,
           totalCharacters,
           progressPercent: postPercent,
-          progressStatus: `Translating string ${completedStrings} of ${totalStrings} (${postPercent}%)`,
-          targetTitle: `Translating string ${completedStrings} of ${totalStrings} (${postPercent}%)...`,
+          progressStatus: sprintf(
+            /* translators: 1: Completed string count, 2: Total strings count, 3: Post percentage. */
+            __( 'Translating string %1$s of %2$s (%3$s%%)', 'translatesense' ),
+            completedStrings,
+            totalStrings,
+            postPercent
+          ),
+          targetTitle: sprintf(
+            /* translators: 1: Completed string count, 2: Total strings count, 3: Post percentage. */
+            __( 'Translating string %1$s of %2$s (%3$s%%)...', 'translatesense' ),
+            completedStrings,
+            totalStrings,
+            postPercent
+          ),
         });
       }
     );
@@ -394,12 +446,19 @@ async function executeBrowserTranslation(job, jobContext) {
   }
 
   const saveStatus = itemIsTaxonomy
-    ? 'Saving translated term to WordPress...'
+    ? __( 'Saving translated term to WordPress...', 'translatesense' )
     : itemIsMedia
-      ? 'Saving translated media to WordPress...'
-      : 'Saving translated post to WordPress...';
+      ? __( 'Saving translated media to WordPress...', 'translatesense' )
+      : __( 'Saving translated post to WordPress...', 'translatesense' );
 
-  context.setStatusText(`Saving ${postTitle} (${targetLang.toUpperCase()}) to WordPress...`);
+  context.setStatusText(
+    sprintf(
+      /* translators: 1: Post title, 2: Target language code. */
+      __( 'Saving %1$s (%2$s) to WordPress...', 'translatesense' ),
+      postTitle,
+      targetLang.toUpperCase()
+    )
+  );
   context.updatePostTranslation(postId, targetLang, {
     progressStatus: saveStatus,
     targetTitle: saveStatus,
@@ -438,7 +497,7 @@ async function executeBrowserTranslation(job, jobContext) {
     totalCharacters,
     updateBulkJobData: {
       status: 'completed',
-      progress_status: 'Completed successfully',
+      progress_status: __( 'Completed successfully', 'translatesense' ),
       total_strings: rawStrings.length,
       completed_strings: rawStrings.length,
       total_characters: totalCharacters,
@@ -469,8 +528,8 @@ async function processBulkTranslationJob(job, index, state, runOptions, context)
 
   const initialProgressStatus =
     (context.isTaxonomy || context.isMedia) && !useBrowserAi
-      ? `Translating ${postTitle}...`
-      : `Extracting strings for ${postTitle}...`;
+      ? sprintf( /* translators: %s: Item title. */ __( 'Translating %s...', 'translatesense' ), postTitle )
+      : sprintf( /* translators: %s: Item title. */ __( 'Extracting strings for %s...', 'translatesense' ), postTitle );
 
   context.updatePostTranslation(postId, targetLang, {
     status: 'running',
@@ -534,16 +593,16 @@ async function processBulkTranslationJob(job, index, state, runOptions, context)
     updatedPostResult.completedCharacters = totalCharacters;
     updatedPostResult.totalCharacters = totalCharacters;
     updatedPostResult.progressPercent = 100;
-    updatedPostResult.progressStatus = 'Completed successfully';
+    updatedPostResult.progressStatus = __( 'Completed successfully', 'translatesense' );
   } catch (error) {
     state.failedCount += 1;
     state.runningJobs[index].status = 'failed';
 
-    const errorMessage = error?.message || 'Translation failed.';
+    const errorMessage = error?.message || __( 'Translation failed.', 'translatesense' );
 
     updateBulkJobData = {
       status: 'failed',
-      progress_status: `Failed: ${errorMessage}`,
+      progress_status: sprintf( /* translators: %s: Error message. */ __( 'Failed: %s', 'translatesense' ), errorMessage ),
       error_message: errorMessage,
       total_strings: rawStrings.length || 0,
       time_take: Math.round(performance.now() - jobStartTime),
@@ -553,8 +612,8 @@ async function processBulkTranslationJob(job, index, state, runOptions, context)
     updatedPostResult.error = errorMessage;
     updatedPostResult.errorObj = error.errorObj || null;
     updatedPostResult.progressPercent = 100;
-    updatedPostResult.progressStatus = `Failed: ${errorMessage}`;
-    updatedPostResult.targetTitle = `Failed #${postId}`;
+    updatedPostResult.progressStatus = sprintf( /* translators: %s: Error message. */ __( 'Failed: %s', 'translatesense' ), errorMessage );
+    updatedPostResult.targetTitle = sprintf( /* translators: %s: Post ID. */ __( 'Failed #%s', 'translatesense' ), postId );
   }
 
   // Keep the original behavior: browser-AI jobs are synchronized to the queue;
@@ -583,10 +642,10 @@ async function finalizeBulkTranslation(state, batchId, context) {
   context.setProgressPercent(100);
   context.setStatusText(
     state.failedCount > 0
-      ? `Completed with ${state.failedCount} errors.`
+      ? sprintf( /* translators: %s: Failed job count. */ __( 'Completed with %s errors.', 'translatesense' ), state.failedCount )
       : hasRunnableJobs
-        ? 'All translations completed successfully!'
-        : 'All selected translations already exist.'
+        ? __( 'All translations completed successfully!', 'translatesense' )
+        : __( 'All selected translations already exist.', 'translatesense' )
   );
   context.setIsTranslating(false);
   context.stopTimer();
@@ -621,13 +680,13 @@ export async function runBulkTranslationWorkflow(jobsList = [], batchId, activeP
   context.setTotalJobsCount(totalJobs);
 
   const initialPercent = Math.round(getOverallProgress(state.runningJobs));
-  const runtimeLabel = useBrowserAi ? 'on-device translation' : 'translation';
+  const runtimeLabel = useBrowserAi ? __( 'on-device translation', 'translatesense' ) : __( 'translation', 'translatesense' );
 
   context.setProgressPercent(initialPercent);
   context.setStatusText(
     initialPercent > 0
-      ? `Starting ${runtimeLabel}... (${initialPercent}%)`
-      : `Starting ${runtimeLabel}...`
+      ? sprintf( /* translators: 1: Runtime label, 2: Initial percentage. */ __( 'Starting %1$s... (%2$s%%)', 'translatesense' ), runtimeLabel, initialPercent )
+      : sprintf( /* translators: %s: Runtime label. */ __( 'Starting %s...', 'translatesense' ), runtimeLabel )
   );
 
   for (let index = 0; index < normalizedJobs.length; index += 1) {

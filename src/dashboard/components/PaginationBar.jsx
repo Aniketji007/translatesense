@@ -8,7 +8,7 @@ export function PaginationBar({ currentPage, totalPages, totalItems, pageSize, a
 
   const startIdx = (currentPage - 1) * pageSize + 1;
   const endIdx = Math.min(currentPage * pageSize, totalItems);
-  const unit = activeTab === 'gutenberg' ? 'blocks' : 'widgets';
+  const unit = activeTab === 'gutenberg' ? __( 'blocks', 'translatesense' ) : __( 'widgets', 'translatesense' );
 
   const getRange = () => {
     if (totalPages <= 7) {

@@ -1,6 +1,8 @@
 (function ($) {
     'use strict';
 
+    const { __ } = (window.wp && window.wp.i18n) ? window.wp.i18n : { __: (str) => str };
+
     class TS_Feedback_Form {
 
         constructor() {
@@ -175,7 +177,7 @@
                     this.messageField.attr(
                         'placeholder',
                         placeholder ||
-                        'Tell us more about your experience...'
+                        __('Tell us more about your experience...', 'translatesense')
                     );
 
                     /*
@@ -367,7 +369,7 @@
                             response.data &&
                             response.data.message
                             ? response.data.message
-                            : 'Unable to send feedback. Please try again.';
+                            : __('Unable to send feedback. Please try again.', 'translatesense');
 
                     this.showAjaxError(
                         message
@@ -379,7 +381,7 @@
                     this.setLoading(false);
 
                     let message =
-                        'Unable to send feedback. Please try again.';
+                        __('Unable to send feedback. Please try again.', 'translatesense');
 
                     if (
                         xhr.responseJSON &&
@@ -480,7 +482,7 @@
             if (!message) {
 
                 message =
-                    'Unable to send feedback. Please try again.';
+                    __('Unable to send feedback. Please try again.', 'translatesense');
             }
 
             if (this.errorHideTimer) {

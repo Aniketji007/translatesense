@@ -1,4 +1,4 @@
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 /**
  * Get status badge CSS class and dashicon for a translation status
  * @param {string} status
@@ -11,31 +11,31 @@ export function getStatusBadgeInfo(status) {
       return {
         className: "completed",
         icon: "dashicons-yes-alt",
-        label: "Completed",
+        label: __("Completed", "translatesense"),
       };
     case "already_exists":
       return {
         className: "completed already-exists",
         icon: "dashicons-yes-alt",
-        label: "Already exists",
+        label: __("Already exists", "translatesense"),
       };
     case "skipped":
       return {
         className: "skipped",
         icon: "dashicons-controls-skipforward",
-        label: "Skipped",
+        label: __("Skipped", "translatesense"),
       };
     case "cancelling":
       return {
         className: "cancelling",
         icon: "ts-spinner-circle",
-        label: "Cancelling...",
+        label: __("Cancelling...", "translatesense"),
       };
     case "failed":
       return {
         className: "failed",
         icon: "dashicons-dismiss",
-        label: "Failed",
+        label: __("Failed", "translatesense"),
       };
     case "running":
     case "processing":
@@ -43,14 +43,14 @@ export function getStatusBadgeInfo(status) {
       return {
         className: "translating",
         icon: "ts-spinner-circle",
-        label: "Translating",
+        label: __("Translating", "translatesense"),
       };
     case "pending":
     default:
       return {
         className: "pending",
         icon: "dashicons-clock",
-        label: "Pending...",
+        label: __("Pending...", "translatesense"),
       };
   }
 }
@@ -75,11 +75,11 @@ export function getBulkItemLabels(itemMeta = {}) {
   const singular =
     itemMeta.itemSingular ||
     bulkData.itemSingular ||
-    (isTaxonomy ? "term" : isMedia ? "media item" : "post");
+    (isTaxonomy ? __("term", "translatesense") : isMedia ? __("media item", "translatesense") : __("post", "translatesense"));
   const plural =
     itemMeta.itemPlural ||
     bulkData.itemPlural ||
-    (isTaxonomy ? "terms" : isMedia ? "media items" : "posts");
+    (isTaxonomy ? __("terms", "translatesense") : isMedia ? __("media items", "translatesense") : __("posts", "translatesense"));
   const capitalize = (str) =>
     str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
   const itemLabel =
@@ -111,14 +111,14 @@ export function getDisplayTitle(
     typeof isTaxonomyOrPrefix === "string" && isTaxonomyOrPrefix
       ? isTaxonomyOrPrefix
       : isTaxonomyOrPrefix
-        ? "Term"
-        : "Post";
+        ? __("Term", "translatesense")
+        : __("Post", "translatesense");
   if (trans.targetTitle) return trans.targetTitle;
   if (trans.status === "already_exists" || trans.status === "completed") {
-    return postTitle || `${prefix} #${postId}`;
+    return postTitle || sprintf(/* translators: 1: Item type label, 2: Item ID. */ __("%1$s #%2$s", "translatesense"), prefix, postId);
   }
-  if (trans.status === "failed") return `${prefix} #${postId}`;
+  if (trans.status === "failed") return sprintf(/* translators: 1: Item type label, 2: Item ID. */ __("%1$s #%2$s", "translatesense"), prefix, postId);
   if (trans.status === "running" || trans.status === "processing")
-    return "Translating content...";
-  return "Waiting in queue";
+    return __("Translating content...", "translatesense");
+  return __("Waiting in queue", "translatesense");
 }

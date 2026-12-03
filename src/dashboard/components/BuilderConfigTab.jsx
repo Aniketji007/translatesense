@@ -106,7 +106,7 @@ export function BuilderConfigTab({
     sortBy !== 'status';
 
   const builderName = activeTab === 'gutenberg' ? 'Gutenberg' : 'Elementor';
-  const unitName = activeTab === 'gutenberg' ? 'blocks' : 'widgets';
+  const unitName = activeTab === 'gutenberg' ? __( 'blocks', 'translatesense' ) : __( 'widgets', 'translatesense' );
 
   return (
     <div>
@@ -265,7 +265,7 @@ export function BuilderConfigTab({
           <table className="ts-list-table">
             <thead>
               <tr>
-                <th style={{ width: '28%' }}>{builderName.toUpperCase()} {unitName.toUpperCase()}</th>
+                <th style={{ width: '28%' }}>{sprintf( /* translators: 1: Builder name, 2: Unit name. */ __( '%1$s %2$s', 'translatesense' ), builderName.toUpperCase(), unitName.toUpperCase() )}</th>
                 <th style={{ width: '15%' }}>{ __( 'CATEGORY', 'translatesense' ) }</th>
                 <th style={{ width: '28%' }}>{ __( 'MAPPED FIELDS', 'translatesense' ) }</th>
                 <th style={{ width: '14%' }}>{ __( 'STATUS', 'translatesense' ) }</th>

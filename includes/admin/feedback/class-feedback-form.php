@@ -454,10 +454,18 @@ if ( ! class_exists( 'Feedback_Form' ) ) {
 			wp_enqueue_script(
 				'ts-deactivate-scripts',
 				plugin_dir_url( __FILE__ ) . 'assets/js/ts-feedback-form.min.js',
-				array( 'jquery' ),
+				array( 'jquery', 'wp-i18n' ),
 				$this->plugin_version,
 				true
 			);
+
+			if ( function_exists( 'wp_set_script_translations' ) ) {
+				wp_set_script_translations(
+					'ts-deactivate-scripts',
+					'translatesense',
+					defined( 'TRANSLATESENSE_PLUGIN_DIR' ) ? TRANSLATESENSE_PLUGIN_DIR . 'languages' : dirname( __DIR__, 3 ) . '/languages'
+				);
+			}
 
 			wp_localize_script(
 				'ts-deactivate-scripts',

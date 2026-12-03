@@ -6,7 +6,7 @@ import { __ } from '@wordpress/i18n';
 export function SearchInput({
   value = '',
   onChange,
-  placeholder = 'Search...',
+  placeholder = __( 'Search...', 'translatesense' ),
   disabled = false,
   className = '',
   autoFocus = false,

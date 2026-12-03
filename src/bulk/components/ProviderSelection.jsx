@@ -33,13 +33,13 @@ export function ProviderSelection({
 
   const getDisableBtnTitle = () => {
     if (!selectedProvider) {
-      return 'Please select a translation provider';
+      return __( 'Please select a translation provider', 'translatesense' );
     }
     if (!isProviderAvailable) {
-      return 'Selected provider is not available';
+      return __( 'Selected provider is not available', 'translatesense' );
     }
     if (isTranslating) {
-      return 'Bulk translation is already in progress';
+      return __( 'Bulk translation is already in progress', 'translatesense' );
     }
     return '';
   }

@@ -20,7 +20,7 @@ export function WidgetTableRow({ widget, onEdit, onGenerate }) {
 
       {/* Column 2: CATEGORY */}
       <td>
-        <span className="ts-category-text">{widget.category || 'standard'}</span>
+        <span className="ts-category-text">{widget.category || __( 'standard', 'translatesense' )}</span>
       </td>
 
       {/* Column 3: MAPPED FIELDS */}
@@ -47,7 +47,7 @@ export function WidgetTableRow({ widget, onEdit, onGenerate }) {
                   : `XPath: ${widget.xpath}`
               }
             >
-              {widget.xpaths && widget.xpaths.length > 0 && `${widget.xpaths.length} XPaths`}
+              {widget.xpaths && widget.xpaths.length > 0 && sprintf( /* translators: %s: Number of XPaths. */ _n( '%s XPath', '%s XPaths', widget.xpaths.length, 'translatesense' ), widget.xpaths.length )}
             </span>
           )}
         </div>

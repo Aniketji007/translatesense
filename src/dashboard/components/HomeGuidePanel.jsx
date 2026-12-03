@@ -86,7 +86,7 @@ export function HomeGuidePanel({
             className="ts-btn ts-btn-secondary"
             onClick={() => onNavigateTab('gutenberg')}
           >
-            Gutenberg Blocks Config
+            {sprintf( /* translators: %s: Builder name. */ __( '%s Blocks Config', 'translatesense' ), 'Gutenberg' )}
           </button>
         )}
 

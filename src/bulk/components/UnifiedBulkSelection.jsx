@@ -273,7 +273,7 @@ export function UnifiedBulkSelection({
     if (p.id === 'chrome_ai' || p.id === 'chrome_local_ai') {
       return (
         <div className="ts-badge-with-info">
-          <span className="ts-provider-badge on-device-badge">On Device</span>
+          <span className="ts-provider-badge on-device-badge">{__('On Device', 'translatesense')}</span>
         </div>
       );
     }
@@ -298,18 +298,18 @@ export function UnifiedBulkSelection({
 
   const getDisableBtnTitle = () => {
     if (targetLangsCount === 0) {
-      return 'Select at least one target language';
+      return __('Select at least one target language', 'translatesense');
     }
 
     if (!selectedProvider) {
-      return 'Please select a translation provider';
+      return __('Please select a translation provider', 'translatesense');
     }
     if (!isProviderAvailable) {
-      return 'Selected provider is not available';
+      return __('Selected provider is not available', 'translatesense');
     }
 
     if (isTranslating) {
-      return 'Bulk translation is already in progress';
+      return __('Bulk translation is already in progress', 'translatesense');
     }
 
     return '';
@@ -413,9 +413,9 @@ export function UnifiedBulkSelection({
         <div className="ts-bulk-columns">
           {/* Left Column: Target Languages */}
           <div className="ts-bulk-panel ts-bulk-languages-panel">
-            <div className="ts-bulk-step-badge ts-bulk-step-1" aria-label="Step 1">
+            <div className="ts-bulk-step-badge ts-bulk-step-1" aria-label={__('Step 1', 'translatesense')}>
               <span className="ts-step-number">1</span>
-              <span className="ts-step-text">Step</span>
+              <span className="ts-step-text">{__('Step', 'translatesense')}</span>
             </div>
 
             <div className="ts-bulk-panel-header">
@@ -532,9 +532,9 @@ export function UnifiedBulkSelection({
 
           {/* Right Column: AI Provider */}
           <div className="ts-bulk-panel ts-bulk-provider-panel">
-            <div className="ts-bulk-step-badge ts-bulk-step-2" aria-label="Step 2">
+            <div className="ts-bulk-step-badge ts-bulk-step-2" aria-label={__('Step 2', 'translatesense')}>
               <span className="ts-step-number">2</span>
-              <span className="ts-step-text">Step</span>
+              <span className="ts-step-text">{__('Step', 'translatesense')}</span>
             </div>
 
             <div className="ts-bulk-panel-header">
@@ -621,7 +621,7 @@ export function UnifiedBulkSelection({
             </span>
             <div className="ts-summary-text">
               <span className="ts-summary-num">{totalJobs}</span>
-              <span className="ts-summary-lbl">Translation Jobs</span>
+              <span className="ts-summary-lbl">{__('Translation Jobs', 'translatesense')}</span>
             </div>
           </div>
         </div>

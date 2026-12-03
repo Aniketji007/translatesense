@@ -234,22 +234,22 @@
     if (isEdge) {
       url = 'https://learn.microsoft.com/en-us/microsoft-edge/web-platform/translator-api';
       if (type === 'languages') {
-        label = 'Supported Languages &#x2197;';
+        label = `${escapeHtml(__( 'Supported Languages', 'translatesense' ))} &#x2197;`;
       } else if (type === 'setup') {
-        label = 'Edge AI Setup Guide &#x2197;';
+        label = `${escapeHtml(__( 'Edge AI Setup Guide', 'translatesense' ))} &#x2197;`;
       } else {
-        label = 'Edge AI Docs &#x2197;';
+        label = `${escapeHtml(__( 'Edge AI Docs', 'translatesense' ))} &#x2197;`;
       }
     } else {
       if (type === 'languages') {
         url = 'https://developer.chrome.com/docs/ai/translator-api#supported_languages';
-        label = 'Supported Languages &#x2197;';
+        label = `${escapeHtml(__( 'Supported Languages', 'translatesense' ))} &#x2197;`;
       } else if (type === 'setup') {
         url = 'https://developer.chrome.com/docs/ai/translator-api';
-        label = isChrome ? 'Chrome AI Setup Guide &#x2197;' : 'Local AI Setup Guide &#x2197;';
+        label = `${escapeHtml(isChrome ? __( 'Chrome AI Setup Guide', 'translatesense' ) : __( 'Local AI Setup Guide', 'translatesense' ))} &#x2197;`;
       } else {
         url = 'https://developer.chrome.com/docs/ai/translator-api';
-        label = isChrome ? 'Chrome AI Docs &#x2197;' : 'Local AI Docs &#x2197;';
+        label = `${escapeHtml(isChrome ? __( 'Chrome AI Docs', 'translatesense' ) : __( 'Local AI Docs', 'translatesense' ))} &#x2197;`;
       }
     }
 
@@ -946,7 +946,7 @@
             }
 
             const errorMessage =
-              error && error.message ? error.message : 'Translation failed.';
+              error && error.message ? error.message : __( 'Translation failed.', 'translatesense' );
 
             const failedResult = {
               hash: item.hash || '',

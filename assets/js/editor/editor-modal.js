@@ -301,7 +301,7 @@
             translateBtn.disabled = false;
             translateBtn.innerHTML =
               '<span class="dashicons dashicons-translation" style="font-size: 16px; width: 16px; height: 16px; line-height: 1; vertical-align: middle; margin-right: 4px;"></span>' +
-              '<span>Translate in Elementor &rarr;</span>';
+              '<span>' + escapeHtml( sprintf( /* translators: %s: Editor name. */ __( 'Translate in %s', 'translatesense' ), sourceEditorName ) ) + ' &rarr;</span>';
           }
 
           console.error('TranslateSense: Autosave failed before Elementor navigation.', errMsg || '');
@@ -409,11 +409,11 @@
         : '<span class="dashicons dashicons-translation" style="font-size: 22px; width: 22px; height: 22px; color: #3858e9;"></span>') +
       '</div>' +
       '<div class="ts-header-text-wrap">' +
-      '<h2 class="ts-modal-title ts-common-title">Translate Page Content</h2>' +
-      '<p class="ts-modal-subtitle ts-common-subtitle">' + safeEditorName + ' Page Translation</p>' +
+      '<h2 class="ts-modal-title ts-common-title">' + escapeHtml( __( 'Translate Page Content', 'translatesense' ) ) + '</h2>' +
+      '<p class="ts-modal-subtitle ts-common-subtitle">' + sprintf( /* translators: %s: Editor name. */ __( '%s Page Translation', 'translatesense' ), safeEditorName ) + '</p>' +
       '</div>' +
       '</div>' +
-      '<button type="button" class="ts-modal-close-btn ts-bulk-close" id="ts-editor-modal-x-btn" aria-label="Close modal" title="Close modal">&times;</button>' +
+      '<button type="button" class="ts-modal-close-btn ts-bulk-close" id="ts-editor-modal-x-btn" aria-label="' + escapeHtml( __( 'Close modal', 'translatesense' ) ) + '" title="' + escapeHtml( __( 'Close modal', 'translatesense' ) ) + '">&times;</button>' +
       '</div>' +
 
       '<!-- Body -->' +
@@ -444,17 +444,17 @@
       '<div class="ts-prompt-steps-list">' +
       '<span class="ts-prompt-step-item">' +
       '<span class="ts-prompt-step-num">1</span>' +
-      '<span>Select Provider</span>' +
+      '<span>' + escapeHtml( __( 'Select Provider', 'translatesense' ) ) + '</span>' +
       '</span>' +
       '<span class="ts-prompt-step-separator">&gt;</span>' +
       '<span class="ts-prompt-step-item">' +
       '<span class="ts-prompt-step-num">2</span>' +
-      '<span>Start Translation</span>' +
+      '<span>' + escapeHtml( __( 'Start Translation', 'translatesense' ) ) + '</span>' +
       '</span>' +
       '<span class="ts-prompt-step-separator">&gt;</span>' +
       '<span class="ts-prompt-step-item">' +
       '<span class="ts-prompt-step-num">3</span>' +
-      '<span>Apply to Page</span>' +
+      '<span>' + escapeHtml( __( 'Apply to Page', 'translatesense' ) ) + '</span>' +
       '</span>' +
       '</div>' +
       '</div>' +
@@ -463,10 +463,10 @@
 
       '<!-- Footer -->' +
       '<div class="ts-modal-footer ts-common-footer" style="display: flex; align-items: center; justify-content: flex-end; gap: 10px;">' +
-      '<button type="button" class="ts-btn ts-btn-secondary" id="ts-editor-modal-skip-btn">Close</button>' +
+      '<button type="button" class="ts-btn ts-btn-secondary" id="ts-editor-modal-skip-btn">' + escapeHtml( __( 'Close', 'translatesense' ) ) + '</button>' +
       '<button type="button" class="ts-btn ts-btn-primary" id="ts-editor-modal-translate-btn">' +
       '<span class="dashicons dashicons-translation"></span>' +
-      '<span>Translate in ' + safeEditorName + ' &rarr;</span>' +
+      '<span>' + sprintf( /* translators: %s: Editor name. */ __( 'Translate in %s', 'translatesense' ), safeEditorName ) + ' &rarr;</span>' +
       '</button>' +
       '</div>' +
       '</div>';
@@ -503,7 +503,7 @@
         if (elementorButton) {
           translateBtn.disabled = true;
           translateBtn.innerHTML =
-            '<span class="ts-spinner-circle" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></span> Opening Elementor...';
+            '<span class="ts-spinner-circle" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></span> ' + escapeHtml( __( 'Opening Elementor...', 'translatesense' ) );
 
           elementorButton.click();
         } else {
@@ -515,7 +515,7 @@
           if ($goToEditLink && $goToEditLink.length) {
             translateBtn.disabled = true;
             translateBtn.innerHTML =
-              '<span class="ts-spinner-circle" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></span> Opening Elementor...';
+              '<span class="ts-spinner-circle" style="width: 14px; height: 14px; display: inline-block; vertical-align: middle;"></span> ' + escapeHtml( __( 'Opening Elementor...', 'translatesense' ) );
 
             $goToEditLink[0].click();
           } else {

@@ -408,7 +408,7 @@ export function usePageTranslation(config = {}) {
             isOpen: true,
             percent: finalPct,
             status: sprintf( /* translators: %1$s: Completed count, %2$s: Total number of strings. */ __( 'Translation Completed (%1$s/%2$s)', 'translatesense' ), completedCount, total ),
-            subText: `${completedCount} translated, ${failedCount} untranslated`,
+            subText: sprintf( /* translators: %1$s: Completed count, %2$s: Failed count. */ __( '%1$s translated, %2$s untranslated', 'translatesense' ), completedCount, failedCount ),
             isExtracting: false,
           });
           lastCompletedProviderRef.current = null;
@@ -469,7 +469,7 @@ export function usePageTranslation(config = {}) {
         _n( 'Re-translating %s untranslated string...', 'Re-translating %s untranslated strings...', totalFailed, 'translatesense' ),
         totalFailed
       ),
-      subText: `0 of ${totalFailed} retried`,
+      subText: sprintf( /* translators: %1$s: Retried count, %2$s: Total failed count. */ __( '%1$s of %2$s retried', 'translatesense' ), 0, totalFailed ),
       isExtracting: false,
     });
 
@@ -525,7 +525,7 @@ export function usePageTranslation(config = {}) {
               ...p,
               isOpen: true,
               percent: percentage,
-              subText: `${retriedCount} of ${totalFailed} retried (${successfulRetryCount} succeeded)`,
+              subText: sprintf( /* translators: %1$s: Retried count, %2$s: Total failed count, %3$s: Succeeded count. */ __( '%1$s of %2$s retried (%3$s succeeded)', 'translatesense' ), retriedCount, totalFailed, successfulRetryCount ),
             }));
           }
         );

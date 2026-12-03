@@ -103,7 +103,7 @@ export function BulkApp() {
       const icon = document.createElement('span');
       icon.className = 'dashicons dashicons-translation';
 
-      const labelText = document.createTextNode(' Bulk Translate ');
+      const labelText = document.createTextNode(` ${__( 'Bulk Translate', 'translatesense' )} `);
 
       const pulseDot = document.createElement('span');
       pulseDot.className = 'ts-active-pulse-dot';
