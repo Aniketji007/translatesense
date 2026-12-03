@@ -26,14 +26,14 @@ export function HomeGuidePanel({
               <span className="ts-guide-pill primary">{ __( 'Documentation & Workflow Guide', 'translatesense' ) }</span>
               <span className={`ts-guide-pill ${polylangActive ? 'success' : 'warning'}`}>
                 {polylangActive
-                  ? sprintf( /* translators: %s: Dynamic value. */ __( 'Polylang Connected (%s Languages)', 'translatesense' ), Object.keys(languages).length )
-                  : __( 'Polylang Inactive', 'translatesense' )}
+                  ? sprintf( /* translators: 1: Plugin brand name, 2: Number of languages. */ __( '%1$s Connected (%2$s Languages)', 'translatesense' ), 'Polylang', Object.keys(languages).length )
+                  : sprintf( /* translators: %s: Plugin brand name. */ __( '%s Inactive', 'translatesense' ), 'Polylang' )}
               </span>
             </div>
 
-            <h2 className="ts-guide-hero-title">{ __( 'Welcome to TranslateSense 👋', 'translatesense' ) }</h2>
+            <h2 className="ts-guide-hero-title">{ sprintf( /* translators: %s: Plugin brand name. */ __( 'Welcome to %s 👋', 'translatesense' ), 'TranslateSense' ) }</h2>
             <p className="ts-guide-hero-desc">
-              { __( 'TranslateSense is a high-performance automated translation suite built for WordPress & Polylang. It preserves your exact layout and styling across Gutenberg, Classic Editor & Elementor while utilizing a 4-tier database cache to eliminate duplicate AI token costs.', 'translatesense' ) }
+              { sprintf( /* translators: 1: Plugin brand name, 2: Multilingual plugin, 3: First editor, 4: Second editor. */ __( '%1$s is a high-performance automated translation suite built for WordPress & %2$s. It preserves your exact layout and styling across %3$s, Classic Editor & %4$s while utilizing a 4-tier database cache to eliminate duplicate AI token costs.', 'translatesense' ), 'TranslateSense', 'Polylang', 'Gutenberg', 'Elementor' ) }
             </p>
           </div>
         </div>
@@ -46,7 +46,7 @@ export function HomeGuidePanel({
       <div className="ts-guide-tips-card">
         <div className="ts-guide-tips-header">
           <span className="ts-tips-icon">{DashboardIcons.bolt()}</span>
-          <h3 className="ts-tips-title">{ __( 'TranslateSense Architecture & Token Savings', 'translatesense' ) }</h3>
+          <h3 className="ts-tips-title">{ sprintf( /* translators: %s: Plugin brand name. */ __( '%s Architecture & Token Savings', 'translatesense' ), 'TranslateSense' ) }</h3>
         </div>
         <div className="ts-guide-tips-grid">
           <div className="ts-tip-box">
@@ -58,7 +58,7 @@ export function HomeGuidePanel({
           <div className="ts-tip-box">
             <h4>{ __( 'Structural Tag Protection', 'translatesense' ) }</h4>
             <p>
-              { __( 'HTML tags, block comments, and shortcodes are shielded before translation, preventing AI from breaking your styling, links, or Elementor widgets.', 'translatesense' ) }
+              { sprintf( /* translators: %s: Page builder brand name. */ __( 'HTML tags, block comments, and shortcodes are shielded before translation, preventing AI from breaking your styling, links, or %s widgets.', 'translatesense' ), 'Elementor' ) }
             </p>
           </div>
           <div className="ts-tip-box">

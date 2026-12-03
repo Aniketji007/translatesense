@@ -133,7 +133,7 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
       <div className="ts-sidebar-card">
         <h3 className="ts-sidebar-title">
           <span className="ts-title-icon">{DashboardIcons.spark()}</span>
-          { __( 'More by Dragwyb', 'translatesense' ) }
+          { sprintf( /* translators: %s: Brand name. */ __( 'More by %s', 'translatesense' ), 'Dragwyb' ) }
         </h3>
 
         <div className="ts-dragwyb-list">

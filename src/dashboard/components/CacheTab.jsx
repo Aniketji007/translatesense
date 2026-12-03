@@ -5,7 +5,7 @@
 import { useState } from '@wordpress/element';
 import { CacheConfirmModal } from './CacheConfirmModal';
 import { DashboardIcons } from './DashboardIcons';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 export function CacheTab({
   cacheCounts = {},
@@ -48,7 +48,7 @@ export function CacheTab({
       warning = __( 'Post-level widget/block mappings will be cleared and regenerated automatically during the next translation..', 'translatesense' );
       count = cacheCounts.packages || 0;
     } else if (type === 'all') {
-      title = __( 'Clear Entire TranslateSense Cache', 'translatesense' );
+      title = sprintf( /* translators: %s: Plugin brand name. */ __( 'Clear Entire %s Cache', 'translatesense' ), 'TranslateSense' );
       warning = __( 'Permanently purges ALL translated sentences, extracted source strings, widget mapping packages, and bulk batch logs.', 'translatesense' );
       count = totalCache;
     }

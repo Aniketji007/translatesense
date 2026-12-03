@@ -6,7 +6,7 @@ import { useEffect } from '@wordpress/element';
 import { Modal, ModalHeader, ModalFooter } from '../Modal';
 import { Button } from '../Button';
 import copyToClipboard from '../CopyToClipbord';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 export function ErrorModal({
   isOpen,
@@ -169,7 +169,7 @@ export function ErrorModal({
             </div>
             <div className="ts-no-lang-banner-text-col">
               <h4 className="ts-no-lang-banner-title">
-                {heading || __( 'This item doesn\'t have a language assigned in Polylang.', 'translatesense' )}
+                {heading || sprintf( /* translators: %s: Plugin brand name. */ __( 'This item doesn\'t have a language assigned in %s.', 'translatesense' ), 'Polylang' )}
               </h4>
               <p className="ts-no-lang-banner-message">
                 {message || __( 'Assign a language before translating it. Open the editor to select the default language or choose another language.', 'translatesense' )}

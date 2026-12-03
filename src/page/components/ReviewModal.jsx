@@ -145,7 +145,7 @@ export function ReviewModal({
               /* translators: %s: Number of skipped custom fields. */
               __( '%s custom fields found:', 'translatesense' ),
               skippedCustomFieldsCount
-            )}</strong> { __( 'Not translated because Polylang Custom Fields Synchronization is enabled.', 'translatesense' ) }
+            )}</strong> { sprintf( /* translators: %s: Plugin brand name. */ __( 'Not translated because %s Custom Fields Synchronization is enabled.', 'translatesense' ), 'Polylang' ) }
           </span>
         </div>
       )}

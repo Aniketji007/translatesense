@@ -145,8 +145,9 @@ class Admin_Menu {
 		if ( Polylang_Bridge::is_polylang_active() ) {
 			self::$page_hook = add_submenu_page(
 				'mlang',
-				__( 'TranslateSense Config', 'translatesense' ),
-				__( 'TranslateSense', 'translatesense' ),
+				/* translators: %s: Plugin brand name. */
+				sprintf( __( '%s Config', 'translatesense' ), 'TranslateSense' ),
+				'TranslateSense',
 				$capability,
 				'translatesense',
 				array( __CLASS__, 'render_admin_root' )
@@ -154,8 +155,9 @@ class Admin_Menu {
 		} else {
 			// Fallback under Options if Polylang is not yet active.
 			self::$page_hook = add_options_page(
-				__( 'TranslateSense Config', 'translatesense' ),
-				__( 'TranslateSense', 'translatesense' ),
+				/* translators: %s: Plugin brand name. */
+				sprintf( __( '%s Config', 'translatesense' ), 'TranslateSense' ),
+				'TranslateSense',
 				$capability,
 				'translatesense',
 				array( __CLASS__, 'render_admin_root' )

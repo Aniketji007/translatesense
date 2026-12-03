@@ -404,7 +404,7 @@ export function UnifiedBulkSelection({
           >
             <span style={{ fontSize: '14px', flexShrink: 0 }}>ℹ️</span>
             <span>
-              <strong>{__('Polylang Synchronization active:', 'translatesense')}</strong> {__('Custom fields are synced automatically and will not be translated.', 'translatesense')}
+              <strong>{sprintf( /* translators: %s: Plugin brand name. */ __('%s Synchronization active:', 'translatesense'), 'Polylang')}</strong> {__('Custom fields are synced automatically and will not be translated.', 'translatesense')}
             </span>
           </div>
         )}

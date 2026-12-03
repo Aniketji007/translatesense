@@ -737,7 +737,7 @@ class Editor_Integration {
 
 		add_meta_box(
 			'translatesense-editor-metabox',
-			__( 'TranslateSense', 'translatesense' ),
+			'TranslateSense',
 			array( __CLASS__, 'render_editor_meta_box' ),
 			$post->post_type,
 			'side',

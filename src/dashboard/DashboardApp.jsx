@@ -324,7 +324,7 @@ export function DashboardApp() {
                 className={`ts-tab-btn ${activeTab === 'gutenberg' ? 'active' : ''}`}
                 onClick={() => changeTab('gutenberg')}
               >
-                { __( 'Gutenberg Blocks', 'translatesense' ) }
+                { sprintf( /* translators: %s: Editor brand name. */ __( '%s Blocks', 'translatesense' ), 'Gutenberg' ) }
                 <span className="ts-tab-count">
                   {widgetsData.gutenberg ? widgetsData.gutenberg.length : 0}
                 </span>
@@ -337,7 +337,7 @@ export function DashboardApp() {
                 className={`ts-tab-btn ${activeTab === 'elementor' ? 'active' : ''}`}
                 onClick={() => changeTab('elementor')}
               >
-                { __( 'Elementor Widgets', 'translatesense' ) }
+                { sprintf( /* translators: %s: Page builder brand name. */ __( '%s Widgets', 'translatesense' ), 'Elementor' ) }
                 <span className="ts-tab-count">
                   {widgetsData.elementor ? widgetsData.elementor.length : 0}
                 </span>

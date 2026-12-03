@@ -291,9 +291,9 @@
     switch (reasonType) {
       case 'browser':
         steps = [
-          __( 'Built-in AI runs locally on your device and requires <strong>Google Chrome</strong> (v131+) or <strong>Microsoft Edge</strong> (v131+).', 'translatesense' ),
-          __( 'To use local AI, please open your WordPress dashboard in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong>.', 'translatesense' ),
-          sprintf( /* translators: %s: Dynamic value */ __( '<strong>Alternative:</strong> If you prefer to stay in %s, choose <strong>OpenAI</strong> or <strong>Google Gemini AI</strong> to translate without any special browser requirements.', 'translatesense' ), escapeHtml(browserName) ),
+          sprintf( /* translators: 1: Google Chrome brand name, 2: Microsoft Edge brand name. */ __( 'Built-in AI runs locally on your device and requires <strong>%1$s</strong> (v131+) or <strong>%2$s</strong> (v131+).', 'translatesense' ), 'Google Chrome', 'Microsoft Edge' ),
+          sprintf( /* translators: 1: Google Chrome brand name, 2: Microsoft Edge brand name. */ __( 'To use local AI, please open your WordPress dashboard in <strong>%1$s</strong> or <strong>%2$s</strong>.', 'translatesense' ), 'Google Chrome', 'Microsoft Edge' ),
+          sprintf( /* translators: 1: Browser name, 2: First AI provider, 3: Second AI provider. */ __( '<strong>Alternative:</strong> If you prefer to stay in %1$s, choose <strong>%2$s</strong> or <strong>%3$s</strong> to translate without any special browser requirements.', 'translatesense' ), escapeHtml(browserName), 'OpenAI', 'Google Gemini AI' ),
           sprintf( /* translators: %s: Link to the reference documentation. */ __( 'Reference: %s', 'translatesense' ), refDocLink )
         ];
         break;
@@ -303,7 +303,7 @@
           __( 'The browser blocks offline AI models on insecure (<code>http://</code>) connections to protect your privacy.', 'translatesense' ),
           __( '<strong>Recommended:</strong> Open your WordPress site using a secure address with an SSL certificate (<strong>HTTPS</strong>).', 'translatesense' ),
           sprintf( /* translators: %1$s: First value, %2$s: Second value */ __( '<strong>For Local Development:</strong>\n            <div style="margin-top:6px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;line-height:1.6;">\n              1. Open this flag in a new tab: %1$s<br/>\n              2. Change it to <strong>Enabled</strong>, add your site origin %2$s, and click <strong>Relaunch</strong>.\n            </div>', 'translatesense' ), makeCode(`${scheme}://flags/#unsafely-treat-insecure-origin-as-secure`), makeCode(currentOrigin) ),
-          __( '<strong>Alternative:</strong> Switch to <strong>OpenAI</strong> or <strong>Gemini AI</strong>, which work on both HTTP and HTTPS.', 'translatesense' )
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __( '<strong>Alternative:</strong> Switch to <strong>%1$s</strong> or <strong>%2$s</strong>, which work on both HTTP and HTTPS.', 'translatesense' ), 'OpenAI', 'Gemini AI' )
         ];
         break;
 
@@ -337,14 +337,14 @@
         steps = [
           sprintf( /* translators: %s: Dynamic value */ __( '%s requires your authorization before downloading the offline translation model.', 'translatesense' ), escapeHtml(browserName) ),
           __( '<strong>To authorize:</strong> Simply click anywhere inside this dialog or press any key on your keyboard.', 'translatesense' ),
-          __( 'TranslateSense is listening and will immediately start the download upon your interaction.', 'translatesense' )
+          sprintf( /* translators: %s: Plugin brand name. */ __( '%s is listening and will immediately start the download upon your interaction.', 'translatesense' ), 'TranslateSense' )
         ];
         break;
 
       case 'languagePairNotSupported':
         steps = [
           sprintf( /* translators: %1$s: source display, %2$s: target display */ __( 'The local model does not currently support translating directly between <strong>%1$s</strong> and <strong>%2$s</strong>.', 'translatesense' ), sourceDisplay, targetDisplay ),
-          __( '<strong>Solution:</strong> Switch to <strong>Google Gemini AI</strong> or <strong>OpenAI (GPT-4o)</strong> in the provider list for 100+ supported languages.', 'translatesense' ),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __( '<strong>Solution:</strong> Switch to <strong>%1$s</strong> or <strong>%2$s</strong> in the provider list for 100+ supported languages.', 'translatesense' ), 'Google Gemini AI', 'OpenAI (GPT-4o)' ),
           sprintf( /* translators: %s: Link to the reference documentation. */ __( 'Reference: %s', 'translatesense' ), langDocLink )
         ];
         break;
@@ -364,7 +364,7 @@
           sprintf( /* translators: %1$s: source display, %2$s: target display */ __( 'The required language pack for <strong>%1$s &rarr; %2$s</strong> is not installed in the browser.', 'translatesense' ), sourceDisplay, targetDisplay ),
           sprintf( /* translators: %1$s: First value, %2$s: Second value */ __( 'Verify that flags at %1$s and %2$s are Enabled.', 'translatesense' ), makeCode(`${scheme}://flags/#translation-api`), makeCode(`${scheme}://flags/#optimization-guide-on-device-model`) ),
           sprintf( /* translators: %s: Dynamic value */ __( 'Open %s and ensure all Translation components are updated.', 'translatesense' ), makeCode(`${scheme}://components`) ),
-          __( '<strong>Alternative:</strong> Use <strong>Gemini AI</strong> or <strong>OpenAI</strong> to translate immediately without downloading files.', 'translatesense' ),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __( '<strong>Alternative:</strong> Use <strong>%1$s</strong> or <strong>%2$s</strong> to translate immediately without downloading files.', 'translatesense' ), 'Gemini AI', 'OpenAI' ),
           sprintf( /* translators: %s: Link to the reference documentation. */ __( 'Reference: %s', 'translatesense' ), refDocLink )
         ];
         break;
@@ -372,7 +372,7 @@
       case 'sourceLangNotSupported':
         steps = [
           sprintf( /* translators: %s: Dynamic value */ __( 'The source language (<code>%s</code>) is not supported by Built-in AI.', 'translatesense' ), escapeHtml(context.sourceLang || context.sourceLanguage) ),
-          __( 'Select <strong>Google Gemini AI</strong> or <strong>OpenAI (GPT-4o)</strong> for full support of this language.', 'translatesense' ),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __( 'Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language.', 'translatesense' ), 'Google Gemini AI', 'OpenAI (GPT-4o)' ),
           sprintf( /* translators: %s: Link to the reference documentation. */ __( 'Reference: %s', 'translatesense' ), langDocLink )
         ];
         break;
@@ -380,7 +380,7 @@
       case 'targetLangNotSupported':
         steps = [
           sprintf( /* translators: %s: Dynamic value */ __( 'The target language (<code>%s</code>) is not supported by Built-in AI.', 'translatesense' ), escapeHtml(context.targetLang || context.targetLanguage) ),
-          __( 'Select <strong>Google Gemini AI</strong> or <strong>OpenAI (GPT-4o)</strong> for full support of this language.', 'translatesense' ),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __( 'Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language.', 'translatesense' ), 'Google Gemini AI', 'OpenAI (GPT-4o)' ),
           sprintf( /* translators: %s: Link to the reference documentation. */ __( 'Reference: %s', 'translatesense' ), langDocLink )
         ];
         break;
@@ -391,7 +391,7 @@
           rawError ? sprintf( /* translators: %s: raw error */ __( 'Error details: <code>%s</code>', 'translatesense' ), rawError ) : __( 'An unexpected error occurred while initializing Built-in AI.', 'translatesense' ),
           sprintf( /* translators: %s: Dynamic value */ __( 'Verify translation flags are enabled at %s.', 'translatesense' ), makeCode(`${scheme}://flags/#translation-api`) ),
           sprintf( /* translators: %s: Dynamic value */ __( 'Restart %s and try again.', 'translatesense' ), escapeHtml(browserName) ),
-          __( '<strong>Alternative:</strong> Switch to <strong>OpenAI</strong> or <strong>Gemini AI</strong> to continue translating without local setup.', 'translatesense' ),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __( '<strong>Alternative:</strong> Switch to <strong>%1$s</strong> or <strong>%2$s</strong> to continue translating without local setup.', 'translatesense' ), 'OpenAI', 'Gemini AI' ),
           sprintf( /* translators: %s: Link to the reference documentation. */ __( 'Reference: %s', 'translatesense' ), refDocLink )
         ];
         break;
@@ -663,7 +663,7 @@
     const browserType = browserInfo.type;
 
     if (browserType === 'Other') {
-      const reason = __( 'TranslateSense Built-in AI translation requires Google Chrome or Microsoft Edge.', 'translatesense' );
+      const reason = sprintf( /* translators: 1: Plugin brand name, 2: Google Chrome brand name, 3: Microsoft Edge brand name. */ __( '%1$s Built-in AI translation requires %2$s or %3$s.', 'translatesense' ), 'TranslateSense', 'Google Chrome', 'Microsoft Edge' );
       return returnWithCache({
         available: false,
         reasonTitle: getTranslateSenseAiReasonTitle('browser'),

@@ -10,7 +10,7 @@ import {
   REVIEW_NOTICE_LINK_TEXT,
   dismissReviewNotice,
 } from '../../services/api/reviewService';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 export function ReviewNotice({ isVisible = false, onDismiss = null, className = '' }) {
   const [isDismissed, setIsDismissed] = useState(false);
@@ -41,7 +41,7 @@ export function ReviewNotice({ isVisible = false, onDismiss = null, className = 
     <div
       className={`ts-review-notice ${className}`.trim()}
       role="region"
-      aria-label={ __( 'TranslateSense Review Notice', 'translatesense' ) }
+      aria-label={ sprintf( /* translators: %s: Plugin brand name. */ __( '%s Review Notice', 'translatesense' ), 'TranslateSense' ) }
     >
       <p className="ts-review-notice-text">
         <span dangerouslySetInnerHTML={{ __html: REVIEW_NOTICE_BODY }} />{' '}
