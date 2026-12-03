@@ -2083,13 +2083,13 @@
     gap: 12px;
   }
 
-  .ts-providers-status-list {
+  .ts-provider-pills {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 12px;
   }
 
-  .ts-dragwyb-ecosystem-list {
+  .ts-dragwyb-list {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
     gap: 12px;
@@ -2300,17 +2300,18 @@
     text-align: center;
   }
 
-  .ts-page-info {
+  .ts-pagination-info {
     font-size: 12px;
   }
 
-  .ts-page-numbers {
+  .ts-pagination-controls {
     justify-content: center;
     flex-wrap: wrap;
     gap: 4px;
   }
 
-  .ts-page-btn {
+  .ts-page-num-btn,
+  .ts-page-nav-btn {
     min-width: 34px;
     height: 34px;
     font-size: 12px;
@@ -2331,13 +2332,13 @@
     gap: 8px;
   }
 
-  .ts-providers-status-list {
+  .ts-provider-pills {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
 
-  .ts-dragwyb-ecosystem-list {
+  .ts-dragwyb-list {
     display: flex;
     flex-direction: column;
     gap: 8px;
