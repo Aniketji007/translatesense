@@ -84,7 +84,12 @@ export function ProviderSelection({
               sprintf(
                 /* translators: 1: Number of items followed by the item type, 2: Number of target languages. */
                 __( 'Targeting <strong>%1$s</strong> across <strong>%2$s</strong>:', 'translatesense' ),
-                `${postsCount} ${postsCount === 1 ? itemSingular : itemPlural}`,
+                sprintf(
+                  /* translators: 1: Number of items, 2: Item type label. */
+                  _n( '%1$s %2$s', '%1$s %2$s', postsCount, 'translatesense' ),
+                  postsCount,
+                  postsCount === 1 ? itemSingular : itemPlural
+                ),
                 sprintf(
                   /* translators: %s: Number of languages. */
                   _n( '%s language', '%s languages', selectedLanguages.length, 'translatesense' ),

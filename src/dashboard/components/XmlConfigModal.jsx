@@ -100,7 +100,7 @@ export function XmlConfigModal({ widget, builder = 'gutenberg', xmlCode = '', on
           <h3>
             {widget
               ? sprintf( /* translators: %1$s: Name, %2$s: Dynamic value. */ __( 'Configure %1$s (%2$s)', 'translatesense' ), 'XML: '+widget.name, builder.toUpperCase() )
-              : sprintf( /* translators: %s: Dynamic value. */ __( 'Edit %1$s Custom %2$s Configuration', 'translatesense' ), builder.toUpperCase(), 'XML' )}
+              : sprintf( /* translators: 1: Builder name, 2: Format name. */ __( 'Edit %1$s Custom %2$s Configuration', 'translatesense' ), builder.toUpperCase(), 'XML' )}
           </h3>
           <button className="ts-modal-close" onClick={onClose} aria-label={ __( 'Close', 'translatesense' ) }>
             {DashboardIcons.close({ size: 16 })}
