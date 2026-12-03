@@ -185,7 +185,7 @@ class Admin_Menu {
 	 * @param mixed $hook Hook name.
 	 */
 	public static function enqueue_admin_assets( $hook ) {
-		if ( self::$page_hook && $hook !== self::$page_hook && false === strpos( $hook, 'translatesense' ) && false === strpos( $hook, 'mlang' ) ) {
+		if ( ( ! self::$page_hook || $hook !== self::$page_hook ) && false === strpos( (string) $hook, 'translatesense' ) ) {
 			return;
 		}
 
