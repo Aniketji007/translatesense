@@ -3074,9 +3074,9 @@ class Rest_Api {
 			$post_id
 		);
 
-		if ( 'elementor' === $editor_type ) {
+		$content = $post->post_content;
 
-			$elementor_data = array();
+		if ( 'elementor' === $editor_type ) {
 
 			if (
 				class_exists( '\Elementor\Plugin' ) &&
@@ -3094,10 +3094,9 @@ class Rest_Api {
 						'get_elements_data'
 					)
 				) {
-					$elementor_data     = $elementor_doc->get_elements_data();
-					$post->post_content = $elementor_data;
+					$content = $elementor_doc->get_elements_data();
 				} else {
-					$post->post_content = '';
+					$content = '';
 				}
 			}
 		}
@@ -3106,7 +3105,7 @@ class Rest_Api {
 			array(
 				'success'          => true,
 				'title'            => $post->post_title,
-				'content'          => $post->post_content,
+				'content'          => $content,
 				'excerpt'          => $post->post_excerpt,
 				'slug'             => $post->post_name,
 				'hideReviewNotice' => Admin_Menu::is_review_notice_hidden(),
