@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-if ( ! class_exists( 'Feedback_Form' ) ) {
+if ( ! class_exists( __NAMESPACE__ . '\Feedback_Form' ) ) {
 
 	/**
 	 * Feedback_Form class.
