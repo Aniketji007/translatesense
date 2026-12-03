@@ -120,7 +120,6 @@ export function ErrorModal({
       isOpen={isOpen}
       onClose={onClose}
       className={`ts-error-container ${type === 'no_language' ? 'ts-no-lang-modal' : ''}`}
-      overlayClassName="ts-error-modal-overlay"
       header={
         <ModalHeader
           icon={icon}

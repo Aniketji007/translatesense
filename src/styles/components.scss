@@ -19,12 +19,6 @@
   animation: tsCommonFadeIn 0.2s ease-out;
 }
 
-.ts-error-modal-overlay {
-  background: unset;
-  backdrop-filter: unset;
-  animation: unset;
-}
-
 @keyframes tsCommonFadeIn {
   from {
     opacity: 0;
