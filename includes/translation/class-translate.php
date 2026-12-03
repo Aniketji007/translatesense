@@ -634,9 +634,6 @@ class Translate {
 	 * @return array|\WP_Error
 	 */
 	public static function translate_batch( $strings_array, $source_lang, $target_lang, $custom_options = array() ) {
-		$results = array();
-		$hashes  = array();
-
 		// Validate provider.
 		$provider = isset( $custom_options['provider'] )
 		? sanitize_key( (string) $custom_options['provider'] )
@@ -654,72 +651,79 @@ class Translate {
 			);
 		}
 
-		// Generate source hashes.
+		$results      = array();
+		$hashes       = array();
+		$pending      = array(); // idx => original string, still unresolved.
+		$is_same_lang = ( (string) $source_lang === (string) $target_lang );
+
+		// PASS 1: hash everything once, short-circuit trivial strings, collect the rest.
 		foreach ( $strings_array as $idx => $str ) {
-			$hashes[ $idx ] = md5( (string) $str );
-		}
+			$str_cast       = (string) $str;
+			$hashes[ $idx ] = $hash = md5( $str_cast );
 
-		// Check in-memory translations.
-		if ( ! empty( $custom_options['in_memory_translations'] ) && is_array( $custom_options['in_memory_translations'] ) ) {
-			$in_memory = $custom_options['in_memory_translations'];
-
-			foreach ( $strings_array as $idx => $str ) {
-				$hash = $hashes[ $idx ];
-
-				if ( isset( $in_memory[ $hash ] ) && '' !== trim( (string) $in_memory[ $hash ] ) ) {
-					$results[ $idx ] = array(
-						'translated' => (string) $in_memory[ $hash ],
-						'cached'     => false,
-						'hash'       => $hash,
-					);
-				} elseif ( isset( $in_memory[ $str ] ) && '' !== trim( (string) $in_memory[ $str ] ) ) {
-					$results[ $idx ] = array(
-						'translated' => (string) $in_memory[ $str ],
-						'cached'     => false,
-						'hash'       => $hash,
-					);
-				}
-			}
-		}
-
-		// Check database cache for remaining strings.
-		$remaining_hashes = array();
-
-		foreach ( $hashes as $idx => $hash ) {
-			if ( ! isset( $results[ $idx ] ) ) {
-				$remaining_hashes[] = $hash;
-			}
-		}
-
-		$cached_map = ! empty( $remaining_hashes )
-		? Hashing_Db::get_cached_translations_batch( $remaining_hashes, $target_lang )
-		: array();
-
-		// Prepare strings for translation.
-		$to_translate = array();
-
-		foreach ( $strings_array as $idx => $str ) {
-			if ( isset( $results[ $idx ] ) ) {
-				continue;
-			}
-
-			$hash = $hashes[ $idx ];
-
-			if ( self::is_email_or_url( (string) $str ) ) {
+			if ( $is_same_lang || '' === trim( $str_cast ) || self::is_email_or_url( $str_cast ) ) {
 				$results[ $idx ] = array(
 					'translated' => $str,
 					'cached'     => true,
 					'hash'       => $hash,
 				);
-			} elseif ( isset( $cached_map[ $hash ] ) ) {
+			} else {
+				$pending[ $idx ] = $str;
+			}
+		}
+
+		if ( empty( $pending ) ) {
+			ksort( $results );
+			return $results;
+		}
+
+		// PASS 2: in-memory translations (only iterates unresolved strings).
+		if ( ! empty( $custom_options['in_memory_translations'] ) && is_array( $custom_options['in_memory_translations'] ) ) {
+			$in_memory = $custom_options['in_memory_translations'];
+
+			foreach ( $pending as $idx => $str ) {
+				$hash  = $hashes[ $idx ];
+				$found = null;
+
+				if ( isset( $in_memory[ $hash ] ) && '' !== trim( (string) $in_memory[ $hash ] ) ) {
+					$found = (string) $in_memory[ $hash ];
+				} elseif ( isset( $in_memory[ $str ] ) && '' !== trim( (string) $in_memory[ $str ] ) ) {
+					$found = (string) $in_memory[ $str ];
+				}
+
+				if ( null !== $found ) {
+					$results[ $idx ] = array(
+						'translated' => $found,
+						'cached'     => false,
+						'hash'       => $hash,
+					);
+					unset( $pending[ $idx ] );
+				}
+			}
+
+			if ( empty( $pending ) ) {
+				ksort( $results );
+				return $results;
+			}
+		}
+
+		// PASS 3: database cache lookup. Hashes are derived straight from $pending.
+		$remaining_hashes = array_values( array_intersect_key( $hashes, $pending ) );
+		$cached_map       = Hashing_Db::get_cached_translations_batch( $remaining_hashes, $target_lang );
+
+		$to_translate = array();
+
+		foreach ( $pending as $idx => $str ) {
+			$hash = $hashes[ $idx ];
+
+			if ( isset( $cached_map[ $hash ] ) ) {
 				$results[ $idx ] = array(
 					'translated' => $cached_map[ $hash ],
 					'cached'     => true,
 					'hash'       => $hash,
 				);
 			} else {
-				$protected = self::protect_hyphenated_value( $str );
-
+				$protected            = self::protect_hyphenated_value( $str );
 				$to_translate[ $idx ] = $protected['text'];
 			}
 		}
@@ -730,42 +734,40 @@ class Translate {
 		}
 
 		// Execute provider batch translation.
-		$settings = get_option( 'translatesense_settings', array() );
-
 		$translated_batch = self::execute_provider_batch_translation(
 			$to_translate,
 			$source_lang,
 			$target_lang,
 			$provider,
-			$settings
+			get_option( 'translatesense_settings', array() )
 		);
 
 		if ( is_wp_error( $translated_batch ) ) {
 			return $translated_batch;
 		}
 
-		// Process translated results.
-		foreach ( $to_translate as $idx => $str ) {
-			$hash         = $hashes[ $idx ];
-			$original_str = (string) $strings_array[ $idx ];
+		// Loop-invariant checks hoisted out of the loop.
+		$can_decode_unicode = class_exists( Dom_Filter::class );
+		$should_cache       = self::should_cache_provider( $provider );
 
+		// PASS 4: process translated results.
+		foreach ( $to_translate as $idx => $unused ) {
+			$hash  = $hashes[ $idx ];
 			$trans = isset( $translated_batch[ $idx ] ) && '' !== trim( (string) $translated_batch[ $idx ] )
 			? (string) $translated_batch[ $idx ]
-			: $original_str;
+			: (string) $strings_array[ $idx ];
 
 			// Decode Unicode escapes.
-			if ( false !== strpos( $trans, '\u' ) && class_exists( Dom_Filter::class ) ) {
+			if ( $can_decode_unicode && false !== strpos( $trans, '\u' ) ) {
 				$trans = Dom_Filter::decode_unicode_escapes( $trans );
 			}
 
 			// Restore protected hyphens.
 			$trans = str_replace( '[TS_HYPEN_PROTECTED]', '-', $trans );
 
-			// Save translations to cache.
-			if ( '' !== trim( $trans ) && self::should_cache_provider( $provider ) ) {
-				if ( md5( $trans ) !== $hash ) {
-					Hashing_Db::save_translation_result( $hash, $target_lang, $trans );
-				}
+			// Save translation to cache.
+			if ( $should_cache && '' !== trim( $trans ) && md5( $trans ) !== $hash ) {
+				Hashing_Db::save_translation_result( $hash, $target_lang, $trans );
 			}
 
 			$results[ $idx ] = array(
