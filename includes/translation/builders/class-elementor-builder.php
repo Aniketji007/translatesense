@@ -25,20 +25,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Elementor_Builder extends Base_Builder {
 
 	/**
-	 * Source post ID.
-	 *
-	 * @var int
-	 */
-	private static int $source_post_id = 0;
-
-	/**
-	 * Source language.
-	 *
-	 * @var string
-	 */
-	private static string $source_lang = '';
-
-	/**
 	 * Target language.
 	 *
 	 * @var string
@@ -70,8 +56,6 @@ class Elementor_Builder extends Base_Builder {
 	 */
 	public function translate_content( WP_Post $source_post, string $source_lang, string $target_lang, array $custom_opts = array() ) {
 		// Reset state first so an invalid/empty source cannot reuse a previous translation.
-		self::$source_post_id     = $source_post->ID;
-		self::$source_lang        = $source_lang;
 		self::$target_lang        = $target_lang;
 		self::$translated_content = array();
 
