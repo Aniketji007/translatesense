@@ -877,9 +877,23 @@ class Gutenberg_Builder extends Base_Builder {
 			return;
 		}
 
-		$children_schema = is_array( $schema_info ) ? ( $schema_info['children'] ?? null ) : null;
-		$has_wildcard    = ! empty( $children_schema ) && isset( $children_schema['*'] );
-		$item_schema     = $has_wildcard ? ( $children_schema['*']['children'] ?? $children_schema['*'] ) : ( $children_schema ?? $schema_info );
+		$is_schema_node = is_array( $schema_info )
+			&& isset( $schema_info['name'], $schema_info['type'] )
+			&& is_string( $schema_info['name'] )
+			&& is_string( $schema_info['type'] );
+
+		if ( $is_schema_node ) {
+			$children_schema = isset( $schema_info['children'] ) && is_array( $schema_info['children'] )
+				? $schema_info['children']
+				: null;
+		} else {
+			$children_schema = is_array( $schema_info ) && ! empty( $schema_info )
+				? $schema_info
+				: null;
+		}
+
+		$has_wildcard = ! empty( $children_schema ) && isset( $children_schema['*'] );
+		$item_schema  = $has_wildcard ? ( $children_schema['*']['children'] ?? $children_schema['*'] ) : $children_schema;
 
 		// 1. Sequential list of items (e.g. repeaters like accordionLists = [ { title: '...' }, ... ])
 		if ( array_keys( $val ) === range( 0, count( $val ) - 1 ) ) {
