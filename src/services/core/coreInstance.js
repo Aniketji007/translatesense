@@ -449,11 +449,6 @@ class TranslateSenseCore {
         const tokenMap = {};
         let counter = 0;
 
-        // Match data URIs first, including SVG and other image formats.
-        // A data URI ends at whitespace or an HTML delimiter.
-        const pattern =
-            /data:image\/[a-z0-9.+-]+(?:;[^,\s<>"'`]*?)?,[^\s<>"'`]*/gi;
-
         const maskedText = text.replace(
             new RegExp(
                 [

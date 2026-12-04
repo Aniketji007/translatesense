@@ -412,12 +412,6 @@
         };
       }
 
-      const repeaters = Array.from(
-        element.querySelectorAll
-          ? []
-          : []
-      );
-
       // Collect repeater ancestors, from inner to outer.
       let repeaterField = element.closest('.acf-field.acf-field-repeater');
 
