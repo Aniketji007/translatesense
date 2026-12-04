@@ -195,7 +195,7 @@ class Translate {
 			$cached = Hashing_Db::get_cached_translation( $filtered_hash, $target_lang );
 			if ( null !== $cached ) {
 				return array(
-					'translated' => Dom_Filter::replace_filtered_content( (string) $source_string, self::sanitize_string( $source_string, $cached ) ),
+					'translated' => Dom_Filter::replace_filtered_content( (string) $source_string, self::sanitize_string( $filtered_string, $cached ) ),
 					'cached'     => true,
 					'hash'       => $filtered_hash,
 				);
