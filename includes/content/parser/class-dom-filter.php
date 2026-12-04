@@ -127,7 +127,7 @@ class Dom_Filter {
 		$decoded = self::decode_unicode_escapes( $text );
 
 		$decoded = html_entity_decode(
-			wp_strip_all_tags( $decoded ),
+			$decoded,
 			ENT_QUOTES | ENT_HTML5,
 			'UTF-8'
 		);
