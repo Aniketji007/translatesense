@@ -317,11 +317,11 @@ class TranslateSenseCore {
     async validateProvider(providerId, sourceLang = 'en', targetLang = 'es', bypassCache = false) {
         const provider = this.getProvider(providerId);
         if (!provider) {
-            return { available: false, reason: sprintf( /* translators: %s: Provider id. */ __( 'Provider "%s" is not registered.', 'translatesense' ), providerId ), noticeType: 'error' };
+            return { available: false, reason: sprintf( /* translators: %s: Provider id. */ __('Provider "%s" is not registered.', 'translatesense'), providerId), noticeType: 'error' };
         }
 
         if (!this.isProviderEnabled(providerId)) {
-            return { available: false, reason: sprintf( /* translators: %s: Title. */ __( 'Provider "%s" is disabled in settings.', 'translatesense' ), provider.title ), noticeType: 'warning' };
+            return { available: false, reason: sprintf( /* translators: %s: Title. */ __('Provider "%s" is disabled in settings.', 'translatesense'), provider.title), noticeType: 'warning' };
         }
 
         // Check language support definition
@@ -331,7 +331,7 @@ class TranslateSenseCore {
             if (supported.available === false) {
                 return {
                     available: false,
-                    reason: supported.reason || sprintf( /* translators: 1: Source language code, 2: Target language code, 3: AI provider name. */ __( 'Language pair (%1$s → %2$s) is not supported by %3$s.', 'translatesense' ), sourceLang.toUpperCase(), targetLang.toUpperCase(), provider.title ),
+                    reason: supported.reason || sprintf( /* translators: 1: Source language code, 2: Target language code, 3: AI provider name. */ __('Language pair (%1$s → %2$s) is not supported by %3$s.', 'translatesense'), sourceLang.toUpperCase(), targetLang.toUpperCase(), provider.title),
                     reasonHTML: supported.reasonHTML || false,
                     reasonTitle: supported.reasonTitle || false,
                     actionHtml: supported.actionHtml || false,
@@ -345,7 +345,7 @@ class TranslateSenseCore {
             const check = await provider.checkAvailability(sourceLang, targetLang, bypassCache);
             return check || { available: true };
         } catch (err) {
-            return { available: false, reason: err.message || __( 'Provider availability check failed.', 'translatesense' ), noticeType: 'error' };
+            return { available: false, reason: err.message || __('Provider availability check failed.', 'translatesense'), noticeType: 'error' };
         }
     }
 
@@ -540,49 +540,63 @@ class TranslateSenseCore {
             return sourceText;
         }
 
-        // Split string into HTML tags/comments and text segments
-        // Matches HTML tags (<...>) and comments (<!--...-->)
-        const tagRegex = /(<!--[\s\S]*?-->|<[^>]+>)/g;
+        // Match HTML tags, HTML comments, and WordPress shortcode tags.
+        const tagRegex = /(<!--[\s\S]*?-->|<[^>]+>|\[(?:[^\[\]]*)\])/g;
         const parts = sourceText.split(tagRegex);
 
         let result = '';
 
         for (let i = 0; i < parts.length; i++) {
             const part = parts[i];
-            if (!part) continue;
 
-            // If this part is an HTML tag or comment, keep it exactly as-is without adding/closing tags
-            if (part.startsWith('<') && part.endsWith('>')) {
-                result += part;
-            } else {
-                // Plain text segment: preserve leading & trailing whitespace
-                const leadingMatch = part.match(/^\s*/);
-                const trailingMatch = part.match(/\s*$/);
-                const leadingSpace = leadingMatch ? leadingMatch[0] : '';
-                const trailingSpace = trailingMatch ? trailingMatch[0] : '';
-                const cleanText = part.trim();
-
-                if (cleanText) {
-                    // If the entire text segment is just a URL or email, preserve it directly
-                    if (TranslateSenseCore.isEmailOrUrl(cleanText)) {
-                        result += leadingSpace + cleanText + trailingSpace;
-                    } else {
-                        // Mask inline URLs and email addresses so they are not altered by translation
-                        const { maskedText, tokenMap } = TranslateSenseCore.maskUrlsAndEmails(cleanText);
-                        let translated = await translateCallback(maskedText);
-
-                        if (translated !== undefined && translated !== null) {
-                            translated = TranslateSenseCore.unmaskUrlsAndEmails(translated, tokenMap);
-                        } else {
-                            translated = cleanText;
-                        }
-
-                        result += leadingSpace + translated + trailingSpace;
-                    }
-                } else {
-                    result += part;
-                }
+            if (!part) {
+                continue;
             }
+
+            // Preserve HTML tags, comments, and shortcode tags.
+            if (
+                (part.startsWith('<') && part.endsWith('>')) ||
+                (part.startsWith('[') && part.endsWith(']'))
+            ) {
+                result += part;
+                continue;
+            }
+
+            // Preserve leading and trailing whitespace.
+            const leadingMatch = part.match(/^\s*/);
+            const trailingMatch = part.match(/\s*$/);
+
+            const leadingSpace = leadingMatch ? leadingMatch[0] : '';
+            const trailingSpace = trailingMatch ? trailingMatch[0] : '';
+            const cleanText = part.trim();
+
+            if (!cleanText) {
+                result += part;
+                continue;
+            }
+
+            // Preserve standalone URLs and email addresses.
+            if (TranslateSenseCore.isEmailOrUrl(cleanText)) {
+                result += leadingSpace + cleanText + trailingSpace;
+                continue;
+            }
+
+            // Mask inline URLs and email addresses.
+            const { maskedText, tokenMap } =
+                TranslateSenseCore.maskUrlsAndEmails(cleanText);
+
+            let translated = await translateCallback(maskedText);
+
+            if (translated !== undefined && translated !== null) {
+                translated = TranslateSenseCore.unmaskUrlsAndEmails(
+                    translated,
+                    tokenMap
+                );
+            } else {
+                translated = cleanText;
+            }
+
+            result += leadingSpace + translated + trailingSpace;
         }
 
         return result;
@@ -706,7 +720,7 @@ class TranslateSenseCore {
         const sourcePageData = params.sourcePageData || options.sourcePageData || null;
 
         if (!Array.isArray(strings) || strings.length === 0) {
-            return { success: false, message: __( 'No strings to apply', 'translatesense' ) };
+            return { success: false, message: __('No strings to apply', 'translatesense') };
         }
 
         let editor = editorId ? this.getPageEditor(editorId) : null;
