@@ -25,8 +25,6 @@ export function ErrorModal({
   onRetry = null,
   retryLabel = __( 'Retry', 'translatesense' ),
 }) {
-  if (!isOpen) return null;
-
   const addToolTip = (toolTip) => {
     if (!toolTip) return;
 
@@ -65,6 +63,8 @@ export function ErrorModal({
   };
 
   useEffect(() => {
+    if (!isOpen) return;
+
     const copyBtns = Array.from(document.querySelectorAll('.ts-copy-clipboard'));
 
     const handleCopyClick = (e) => {
@@ -113,7 +113,9 @@ export function ErrorModal({
         copyBtns.forEach((ele) => ele.removeEventListener('click', handleCopyClick));
       }
     };
-  }, [reasonHTML, message]);
+  }, [isOpen, reasonHTML, message]);
+
+  if (!isOpen) return null;
 
   return (
     <Modal
