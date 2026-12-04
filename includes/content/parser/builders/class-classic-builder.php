@@ -395,8 +395,11 @@ class Classic_Builder extends Base_Builder {
 					continue;
 				}
 
+				$inner_len     = strlen( $raw_inner );
+				$search_offset = min( $inner_len, max( 0, $source_pos - $slice['inner_start'] ) );
+
 				// Locate the unit value inside raw_inner (e.g. text before child blocks).
-				$pos_in_inner = strpos( $raw_inner, $du['value'] );
+				$pos_in_inner = strpos( $raw_inner, $du['value'], $search_offset );
 				if ( false !== $pos_in_inner ) {
 					$start              = $slice['inner_start'] + $pos_in_inner;
 					$len                = strlen( $du['value'] );
@@ -415,7 +418,36 @@ class Classic_Builder extends Base_Builder {
 					continue;
 				}
 
-				// Trimmed whitespace match.
+				// For inline text runs inside containers with child blocks, locate entity-decoded matches strictly within raw_inner.
+				if ( 'block' !== $du['type'] ) {
+					$found_len    = 0;
+					$pos_in_inner = self::find_decoded_offset( $raw_inner, $du['value'], $search_offset, $found_len );
+					if ( false !== $pos_in_inner && $found_len > 0 ) {
+						$matched_slice = substr( $raw_inner, $pos_in_inner, $found_len );
+						$lead_ws       = preg_match( '/^\s+/u', $matched_slice, $ws_m ) ? strlen( $ws_m[0] ) : 0;
+						$trail_ws      = preg_match( '/\s+$/u', $matched_slice, $ws_m ) ? strlen( $ws_m[0] ) : 0;
+						if ( $found_len > $lead_ws + $trail_ws ) {
+							$pos_in_inner += $lead_ws;
+							$found_len    -= ( $lead_ws + $trail_ws );
+						}
+						$start              = $slice['inner_start'] + $pos_in_inner;
+						$units[]            = array(
+							'type'   => $du['type'],
+							'name'   => $du['name'],
+							'key'    => $key,
+							'tag'    => $tag,
+							'offset' => $start,
+							'length' => $found_len,
+							'value'  => $du['value'],
+							'source' => substr( $content, $start, $found_len ),
+						);
+						$extracted_ranges[] = array( $start, $start + $found_len );
+						$source_pos         = $start + $found_len;
+					}
+					continue;
+				}
+
+				// Trimmed whitespace match for leaf block elements.
 				$leading_ws = 0;
 				if ( preg_match( '/^\s+/u', $raw_inner, $ws_match ) ) {
 					$leading_ws = strlen( $ws_match[0] );
@@ -426,7 +458,7 @@ class Classic_Builder extends Base_Builder {
 				}
 
 				$start = $slice['inner_start'] + $leading_ws;
-				$len   = strlen( $raw_inner ) - $leading_ws - $trailing_ws;
+				$len   = $inner_len - $leading_ws - $trailing_ws;
 
 				if ( $len > 0 ) {
 					$units[]            = array(
