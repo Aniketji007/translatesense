@@ -282,32 +282,32 @@ class Rest_Api {
 				'callback'            => array( __CLASS__, 'update_settings' ),
 				'permission_callback' => array( __CLASS__, 'permission_update_settings' ),
 				'args'                => array(
-					'provider'          => array(
+					'provider'            => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
-					'openai_api_key'    => array(
+					'openai_api_key'      => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'gemini_api_key'    => array(
+					'gemini_api_key'      => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'openai_model'      => array(
+					'openai_model'        => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'gemini_model'      => array(
+					'gemini_model'        => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'enabled_providers' => array(
+					'enabled_providers'   => array(
 						'required'          => false,
 						'type'              => 'array',
 						'items'             => array(
@@ -317,44 +317,39 @@ class Rest_Api {
 							return is_array( $value ) ? array_map( 'sanitize_key', $value ) : array();
 						},
 					),
-					'batch_size'        => array(
+					'batch_size'          => array(
 						'required'          => false,
 						'type'              => 'integer',
 						'sanitize_callback' => 'absint',
 					),
-					'response_timeout'  => array(
+					'response_timeout'    => array(
 						'required'          => false,
 						'type'              => 'integer',
 						'sanitize_callback' => 'absint',
 					),
-					'max_tokens'        => array(
+					'max_tokens'          => array(
 						'required'          => false,
 						'type'              => 'integer',
 						'sanitize_callback' => 'absint',
 					),
-					'temperature'       => array(
+					'temperature'         => array(
 						'required'          => false,
 						'type'              => 'number',
 						'validate_callback' => static function ( $value ) {
 							return is_numeric( $value );
 						},
 					),
-					'custom_prompt'     => array(
+					'translation_context' => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_textarea_field',
 					),
-					'default_prompt'    => array(
-						'required'          => false,
-						'type'              => 'string',
-						'sanitize_callback' => 'sanitize_textarea_field',
-					),
-					'slug_translation'  => array(
+					'slug_translation'    => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
-					'post_status'       => array(
+					'post_status'         => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
@@ -3129,22 +3124,23 @@ class Rest_Api {
 		);
 
 		$defaults = array(
-			'provider'          => '',
-			'openai_api_key'    => '',
-			'openai_model'      => 'gpt-4o-mini',
-			'gemini_api_key'    => '',
-			'gemini_model'      => 'gemini-3.5-flash-lite',
-			'enabled_providers' => array(
+			'provider'            => '',
+			'openai_api_key'      => '',
+			'openai_model'        => 'gpt-4o-mini',
+			'gemini_api_key'      => '',
+			'gemini_model'        => 'gemini-3.5-flash-lite',
+			'enabled_providers'   => array(
 				'chrome_ai',
 				'openai',
 				'gemini',
 			),
-			'batch_size'        => 25,
-			'response_timeout'  => 30,
-			'max_tokens'        => 4096,
-			'temperature'       => 0.2,
-			'slug_translation'  => 'slug_translate',
-			'post_status'       => 'draft',
+			'batch_size'          => 25,
+			'response_timeout'    => 30,
+			'max_tokens'          => 4096,
+			'temperature'         => 0.2,
+			'translation_context' => '',
+			'slug_translation'    => 'slug_translate',
+			'post_status'         => 'draft',
 		);
 
 		$settings = wp_parse_args(
@@ -3152,7 +3148,7 @@ class Rest_Api {
 			$defaults
 		);
 
-		$settings['default_prompt'] = Translate::DEFAULT_PROMPT;
+		unset( $settings['custom_prompt'], $settings['default_prompt'] );
 
 		$settings['slug_translation'] = Utils::get_slug_translation( $settings );
 
@@ -3486,8 +3482,10 @@ class Rest_Api {
 			$updated['temperature'] = max( 0, min( 2, (float) $input['temperature'] ) );
 		}
 
-		if ( isset( $input['custom_prompt'] ) ) {
-			$updated['custom_prompt'] = sanitize_textarea_field( $input['custom_prompt'] );
+		unset( $updated['custom_prompt'], $updated['default_prompt'] );
+
+		if ( isset( $input['translation_context'] ) ) {
+			$updated['translation_context'] = sanitize_textarea_field( $input['translation_context'] );
 		}
 
 		if ( isset( $input['slug_translation'] ) ) {

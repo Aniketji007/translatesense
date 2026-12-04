@@ -698,21 +698,7 @@ class Ai_Connector_Bridge {
 	 * @return string
 	 */
 	private function build_default_prompt( array $strings, string $source_lang, string $target_lang, array $settings = array() ): string {
-		$template = ! empty( $settings['custom_prompt'] )
-			? (string) $settings['custom_prompt']
-			: Translate::DEFAULT_PROMPT;
-
-		$values_seq = array_values( $strings );
-		$json_str   = wp_json_encode( array( 'strings' => $values_seq ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-
-		$replacements = array(
-			'{source_lang}'  => $source_lang,
-			'{target_lang}'  => $target_lang,
-			'{count}'        => count( $values_seq ),
-			'{json_strings}' => (string) $json_str,
-		);
-
-		return str_replace( array_keys( $replacements ), array_values( $replacements ), $template );
+		return Translate::build_batch_translation_prompt( $source_lang, $target_lang, array_values( $strings ), $settings );
 	}
 
 	/**

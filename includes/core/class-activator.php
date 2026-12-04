@@ -232,7 +232,7 @@ class Activator {
 			'response_timeout'    => 30,
 			'max_tokens'          => 4096,
 			'temperature'         => 0.2,
-			'custom_prompt'       => '',
+			'translation_context' => '',
 			'slug_translation'    => 'slug_translate',
 			'post_status'         => 'draft',
 		);

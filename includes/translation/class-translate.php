@@ -47,11 +47,6 @@ class Translate {
 	 */
 	private static $initialized = false;
 
-	/**
-	 * Default prompt template for AI batch translation.
-	 */
-	public const DEFAULT_PROMPT = "You are a professional multilingual translator.\n\n### Translation Rules\n\n1. Instruction 1: Translate each provided string semantically from `{source_lang}` to `{target_lang}`. Provide accurate, natural, meaning-based translations without assuming the content type.\n\nInstruction 2: Do not translate or modify content inside square brackets [], including shortcodes and dynamic placeholders. Preserve actual URLs containing recognizable domains or hostnames unchanged. However, translate standalone human-readable paths and slugs such as `hello/word/` and `about-us`. Do not treat every slash-separated or hyphenated string as a URL.\n\nInstruction 3: Preserve all HTML tags, structure and technical attributes such as class, id, data-*, href and src. Translate visible text and user-facing attribute values without altering the HTML structure.\n\nInstruction 4: Return a JSON object containing a `translations` array with the translated strings in the exact same order and count as the input `strings` array. Preserve all entries exactly.\n\nInstruction 5: Do not unnecessarily escape double quotes. Return valid JSON with escaping only where required by JSON syntax.\n\nInstruction 6: Translate every input string, even if its value is already in the target language. Ensure the JSON is complete and well-formed.\n\nInstruction 7: Decode &lt; and &gt; into < and > where they represent encoded HTML markup. Preserve other entities, whitespace and line breaks.\n\nInstruction 8: If a string contains `[TS_HYPEN_PROTECTED]`, translate all surrounding human-readable content naturally while preserving the placeholder exactly in its original position. Never translate, remove, modify, duplicate or generate this placeholder if it is absent from the original string.\n\n### Output Format\n\nReturn ONLY a valid JSON object:\n\n{\"translations\":[\"translated string 1\",\"translated string 2\"]}\n\nThe `translations` array MUST contain exactly {count} items. Return valid JSON only, without explanations or additional text.\n\nStrings to translate:\n\n{json_strings}";
-
 
 	/**
 	 * Initialize builder instances.
@@ -876,6 +871,32 @@ class Translate {
 	}
 
 	/**
+	 * Get the batch translation prompt template, appending context-aware instructions if configured.
+	 *
+	 * @param array $settings Optional settings array.
+	 * @return string
+	 */
+	public static function get_prompt( array $settings = array() ): string {
+		if ( ! array_key_exists( 'translation_context', $settings ) ) {
+			$saved    = get_option( 'translatesense_settings', array() );
+			$settings = is_array( $saved ) ? $saved : array();
+		}
+
+		$context = isset( $settings['translation_context'] )
+			? trim( sanitize_textarea_field( (string) $settings['translation_context'] ) )
+			: '';
+
+		$instruction_9 = '';
+		if ( '' !== $context ) {
+			$instruction_9 = "\n\nInstruction 9: Apply the following translation context and brand/tone guidance where appropriate, while strictly adhering to all formatting, placeholder, HTML, and JSON rules above:\n" . $context;
+		}
+
+		return "You are a professional multilingual translator.\n\n### Translation Rules\n\n1. Instruction 1: Translate each provided string semantically from `{source_lang}` to `{target_lang}`. Provide accurate, natural, meaning-based translations without assuming the content type.\n\nInstruction 2: Do not translate or modify content inside square brackets [], including shortcodes and dynamic placeholders. Preserve actual URLs containing recognizable domains or hostnames unchanged. However, translate standalone human-readable paths and slugs such as `hello/word/` and `about-us`. Do not treat every slash-separated or hyphenated string as a URL.\n\nInstruction 3: Preserve all HTML tags, structure and technical attributes such as class, id, data-*, href and src. Translate visible text and user-facing attribute values without altering the HTML structure.\n\nInstruction 4: Return a JSON object containing a `translations` array with the translated strings in the exact same order and count as the input `strings` array. Preserve all entries exactly.\n\nInstruction 5: Do not unnecessarily escape double quotes. Return valid JSON with escaping only where required by JSON syntax.\n\nInstruction 6: Translate every input string, even if its value is already in the target language. Ensure the JSON is complete and well-formed.\n\nInstruction 7: Decode &lt; and &gt; into < and > where they represent encoded HTML markup. Preserve other entities, whitespace and line breaks.\n\nInstruction 8: If a string contains `[TS_HYPEN_PROTECTED]`, translate all surrounding human-readable content naturally while preserving the placeholder exactly in its original position. Never translate, remove, modify, duplicate or generate this placeholder if it is absent from the original string."
+			. $instruction_9
+			. "\n\n### Output Format\n\nReturn ONLY a valid JSON object:\n\n{\"translations\":[\"translated string 1\",\"translated string 2\"]}\n\nThe `translations` array MUST contain exactly {count} items. Return valid JSON only, without explanations or additional text.\n\nStrings to translate:\n\n{json_strings}";
+	}
+
+	/**
 	 * Build standardized prompt for batch string translation.
 	 *
 	 * @param string $source_lang Source language code.
@@ -885,17 +906,17 @@ class Translate {
 	 * @return string
 	 */
 	public static function build_batch_translation_prompt( string $source_lang, string $target_lang, array $values_seq, array $settings = array() ): string {
-		$template = ! empty( $settings['custom_prompt'] ) ? (string) $settings['custom_prompt'] : self::DEFAULT_PROMPT;
+		$template = self::get_prompt( $settings );
 		$json_str = wp_json_encode( array( 'strings' => $values_seq ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 
 		$replacements = array(
 			'{source_lang}'  => $source_lang,
 			'{target_lang}'  => $target_lang,
-			'{count}'        => count( $values_seq ),
-			'{json_strings}' => $json_str,
+			'{count}'        => (string) count( $values_seq ),
+			'{json_strings}' => (string) $json_str,
 		);
 
-		return str_replace( array_keys( $replacements ), array_values( $replacements ), $template );
+		return strtr( $template, $replacements );
 	}
 
 	/**

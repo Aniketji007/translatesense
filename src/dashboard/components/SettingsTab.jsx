@@ -4,7 +4,6 @@
 
 import { useState, useEffect } from '@wordpress/element';
 import { DashboardIcons } from './DashboardIcons';
-import copyToClipboard from '../../components/CopyToClipbord';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 export function SettingsTab({
@@ -83,43 +82,6 @@ export function SettingsTab({
     setSettings({ ...settings, enabled_providers: updated });
   };
 
-  const insertTag = (tag) => {
-    const textarea = document.getElementById('ts-custom-prompt-editor');
-    const currentVal =
-      settings.custom_prompt !== undefined
-        ? settings.custom_prompt
-        : settings.default_prompt || '';
-
-    if (!textarea) {
-      setSettings({ ...settings, custom_prompt: `${currentVal} ${tag}` });
-      return;
-    }
-
-    const start = textarea.selectionStart || currentVal.length;
-    const end = textarea.selectionEnd || currentVal.length;
-    const newVal = currentVal.substring(0, start) + tag + currentVal.substring(end);
-    setSettings({ ...settings, custom_prompt: newVal });
-
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(start + tag.length, start + tag.length);
-    }, 50);
-  };
-
-  const copyPromptToClipboard = () => {
-    const val =
-      settings.custom_prompt !== undefined
-        ? settings.custom_prompt
-        : settings.default_prompt || '';
-
-    copyToClipboard({
-      value: val,
-      onSuccess: () => {
-        if (showNotice) showNotice(__( 'Prompt template copied to clipboard!', 'translatesense' ));
-      },
-    });
-  };
-
   const getTemperatureLabel = (temp) => {
     const t = parseFloat(temp);
     if (t <= 0.25) return __( '0.0 - 0.25: Highly Precise & Literal (Best for UI & Technical Terms)', 'translatesense' );
@@ -127,10 +89,8 @@ export function SettingsTab({
     return __( '0.7 - 1.0: Creative & Fluid (More expressive variation)', 'translatesense' );
   };
 
-  const currentPromptVal =
-    settings.custom_prompt !== undefined
-      ? settings.custom_prompt
-      : settings.default_prompt || '';
+  const currentContextVal =
+    typeof settings.translation_context === 'string' ? settings.translation_context : '';
 
   const getProviderLogo = (providerId) => {
     const pluginUrl =
@@ -209,18 +169,6 @@ export function SettingsTab({
   const curSlugMode = ['keep_orignal', 'title_based', 'slug_translate'].includes(settings.slug_translation)
     ? settings.slug_translation
     : 'slug_translate';
-
-  const tokenTitle = token => {
-    const tokens = {
-      '{source_lang}': __( 'The language code of the original text (e.g. English: en).', 'translatesense' ),
-      '{target_lang}': __( 'The language code of the target language (e.g. Hindi: hi).', 'translatesense' ),
-      '{count}': __( 'The total number of text items to translate.', 'translatesense' ),
-      '{json_strings}': __( 'The text content to translate, provided in JSON format.', 'translatesense' ),
-      '[TS_HYPEN_PROTECTED]': __( '(Optional) Replace this token with a hyphen (-) in the translated content. This prevents hyphens from being removed or changed by the AI, ensuring proper formatting in your website content. Use it for any text that requires hyphens in the final output.', 'translatesense' ),
-    };
-
-    return tokens[token] || sprintf( /* translators: %s: Placeholder token name. */ __( 'Insert %s into prompt template', 'translatesense' ), token );
-  };
 
   return (
     <div className="ts-settings-panel">
@@ -609,64 +557,44 @@ export function SettingsTab({
         </div>
       </div>
 
-      {/* 3. Custom AI Prompt Engineering*/}
+      {/* 3. Context-Aware Translation Settings */}
       <div className="ts-settings-card">
         <div className="ts-settings-card-header">
           <div className="ts-settings-card-title-group">
-            <h3>{ __( 'AI Prompt', 'translatesense' ) }</h3>
-            <p>{ sprintf( /* translators: 1: First provider name, 2: Second provider name. */ __( 'Customize system instructions, tone, and HTML formatting constraints delivered to %1$s and %2$s.', 'translatesense' ), 'OpenAI', 'Gemini' ) }</p>
+            <h3>{ __( 'Translation Context', 'translatesense' ) }</h3>
+            <p>{ sprintf( /* translators: 1: First provider name, 2: Second provider name. */ __( 'Provide brand details, preferred tone, audience, or terminology instructions to make %1$s and %2$s translations context-aware. Leave empty to use default behavior.', 'translatesense' ), 'OpenAI', 'Gemini' ) }</p>
           </div>
         </div>
-        <div className="ts-prompt-studio">
-          <div className="ts-chips-container">
-            <span className="ts-chips-title">{ __( 'Click to insert token:', 'translatesense' ) }</span>
-            {['{source_lang}', '{target_lang}', '{count}', '{json_strings}', '[TS_HYPEN_PROTECTED]'].map((token) => (
-              <button
-                key={token}
-                type="button"
-                className="ts-chip-btn"
-                title={tokenTitle(token)}
-                onClick={() => insertTag(token)}
-              >
-                {`+ ${token}`}
-              </button>
-            ))}
-          </div>
-          <div className="ts-prompt-editor-wrap">
+        <div className="ts-context-studio">
+          <div className="ts-context-editor-wrap">
             <textarea
-              id="ts-custom-prompt-editor"
-              className="ts-prompt-textarea"
-              value={currentPromptVal}
-              placeholder={ __( 'Enter custom prompt instructions...', 'translatesense' ) }
-              onChange={(e) => setSettings({ ...settings, custom_prompt: e.target.value })}
-              spellCheck="false"
+              id="ts-translation-context-editor"
+              className="ts-context-textarea"
+              rows={5}
+              value={currentContextVal}
+              placeholder={ __( 'Translation tone: Professional and natural.\nBrand details: Mention about your brand, products, or target audience.\nTerminology: Keep brand names or specific terms untranslated.', 'translatesense' ) }
+              onChange={(e) => setSettings({ ...settings, translation_context: e.target.value })}
             />
           </div>
-          <div className="ts-prompt-footer">
+          <div className="ts-context-footer">
             <span>
               {sprintf(
-                /* translators: 1: Character count, 2: Line count. */
-                __( '%1$s characters • %2$s lines', 'translatesense' ),
-                currentPromptVal.length,
-                currentPromptVal.split('\n').length
+                /* translators: %s: Character count. */
+                __( '%s characters', 'translatesense' ),
+                currentContextVal.length
               )}
             </span>
-            <div className="ts-prompt-actions">
-              <button
-                type="button"
-                className="ts-btn ts-btn-secondary ts-btn-md"
-                onClick={copyPromptToClipboard}
-              >
-                { __( 'Copy Prompt', 'translatesense' ) }
-              </button>
-              <button
-                type="button"
-                className="ts-btn ts-btn-primary ts-btn-sm"
-                onClick={() => setSettings({ ...settings, custom_prompt: settings?.default_prompt })}
-              >
-                { __( 'Reset to Default', 'translatesense' ) }
-              </button>
-            </div>
+            {currentContextVal.length > 0 && (
+              <div className="ts-context-actions">
+                <button
+                  type="button"
+                  className="ts-btn ts-btn-secondary ts-btn-sm"
+                  onClick={() => setSettings({ ...settings, translation_context: '' })}
+                >
+                  { __( 'Clear', 'translatesense' ) }
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
