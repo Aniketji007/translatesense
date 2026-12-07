@@ -97,7 +97,8 @@ class Custom_Field_Translator {
 					$target_lang,
 					$is_existing,
 					$resolved_rules,
-					$custom_opts
+					$custom_opts,
+					$user_rules
 				);
 			} else {
 				// Standard custom field application.

@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace TranslateSense\Includes\Translation\Custom_Fields;
 
 use TranslateSense\Includes\XML\Custom_Field_Rule_Resolver;
+use TranslateSense\Includes\XML\Xml_Engine;
 use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
 use TranslateSense\Includes\Translation\Translate;
@@ -39,6 +40,7 @@ class Acf {
 	 * @param bool   $is_existing Is existing.
 	 * @param array  $resolved_rules Resolved rules.
 	 * @param array  $custom_opts Custom options.
+	 * @param array  $user_rules User XML rules.
 	 */
 	public static function apply_field_value(
 		int $source_post_id,
@@ -53,8 +55,12 @@ class Acf {
 		string $target_lang,
 		bool $is_existing,
 		array $resolved_rules,
-		array $custom_opts
+		array $custom_opts,
+		array $user_rules = array()
 	): void {
+		if ( empty( $user_rules ) ) {
+			$user_rules = Xml_Engine::get_user_custom_field_rules();
+		}
 		switch ( $field_type ) {
 			case 'text':
 			case 'textarea':
@@ -110,7 +116,7 @@ class Acf {
 
 				if ( $row_count > 0 && ! empty( $sub_fields ) ) {
 					for ( $i = 0; $i < $row_count; $i++ ) {
-						self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts );
+						self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts, $user_rules );
 					}
 				}
 				break;
@@ -135,7 +141,7 @@ class Acf {
 				if ( is_array( $layout_order ) ) {
 					foreach ( $layout_order as $i => $layout_name ) {
 						$sub_fields = $layout_lookup[ $layout_name ] ?? array();
-						self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts );
+						self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts, $user_rules );
 					}
 				}
 				break;
@@ -145,7 +151,7 @@ class Acf {
 				self::write_reference_key( $target_post_id, $current_path, $field_key );
 
 				if ( is_array( $sub_fields ) ) {
-					self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, $current_path, $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts );
+					self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, $current_path, $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts, $user_rules );
 				}
 				break;
 
@@ -238,6 +244,7 @@ class Acf {
 	 * @param bool   $is_existing Is existing.
 	 * @param array  $resolved_rules Resolved rules.
 	 * @param array  $custom_opts Custom options.
+	 * @param array  $user_rules User XML rules.
 	 */
 	public static function apply_subfields(
 		int $source_post_id,
@@ -249,10 +256,14 @@ class Acf {
 		string $target_lang,
 		bool $is_existing,
 		array $resolved_rules,
-		array $custom_opts
+		array $custom_opts,
+		array $user_rules = array()
 	): void {
 		if ( empty( $sub_fields ) || ! is_array( $sub_fields ) ) {
 			return;
+		}
+		if ( empty( $user_rules ) ) {
+			$user_rules = Xml_Engine::get_user_custom_field_rules();
 		}
 
 		foreach ( $sub_fields as $sub ) {
@@ -264,7 +275,12 @@ class Acf {
 			$sub_path   = "{$prefix}_{$sub_name}";
 			$sub_type   = (string) ( $sub['type'] ?? 'text' );
 			$sub_key    = (string) ( $sub['key'] ?? '' );
-			$sub_rule   = Custom_Field_Rule_Resolver::resolve_field_rule( $sub_path, $resolved_rules, array(), $sub_type );
+			$sub_rule   = Custom_Field_Rule_Resolver::resolve_field_rule(
+				$sub_path,
+				! empty( $user_rules ) ? $user_rules : $resolved_rules,
+				array(),
+				$sub_type
+			);
 			$sub_action = $sub_rule['action'];
 
 			if ( Custom_Field_Rule_Resolver::ACTION_IGNORE === $sub_action ) {
@@ -288,7 +304,8 @@ class Acf {
 				$target_lang,
 				$is_existing,
 				$resolved_rules,
-				$custom_opts
+				$custom_opts,
+				$user_rules
 			);
 		}
 	}

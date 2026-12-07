@@ -57,34 +57,24 @@ class Custom_Field_Parser {
 				foreach ( $post_meta as $meta_key => $values ) {
 					$meta_key = (string) $meta_key;
 
-					// Skip internal ACF reference keys and already discovered ACF fields.
-					if ( isset( $fields[ $meta_key ] ) || ( isset( $meta_key[0] ) && '_' === $meta_key[0] && ! isset( $user_rules[ $meta_key ] ) ) ) {
+					// Skip already-discovered ACF fields and internal underscore keys unless explicitly/wildcard-matched in user rules.
+					if ( isset( $fields[ $meta_key ] ) ) {
 						continue;
 					}
 
-					// Check if this post meta matches any explicit user XML rule (exact or wildcard).
-					$matched = false;
-					if ( isset( $user_rules[ $meta_key ] ) ) {
-						$matched = true;
-					} else {
-						foreach ( array_keys( $user_rules ) as $pattern ) {
-							if ( false !== strpos( (string) $pattern, '*' ) && Custom_Field_Rule_Resolver::is_wildcard_match( (string) $pattern, $meta_key ) ) {
-								$matched = true;
-								break;
-							}
-						}
+					$matched = Custom_Field_Rule_Resolver::matches_user_rule( $meta_key, $user_rules );
+					if ( ! $matched ) {
+						continue;
 					}
 
-					if ( $matched ) {
-						$fields[ $meta_key ] = array(
-							'meta_key'    => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-							'field_key'   => '',
-							'field_type'  => 'text',
-							'parent_key'  => '',
-							'field_def'   => array(),
-							'source_type' => 'custom_field',
-						);
-					}
+					$fields[ $meta_key ] = array(
+						'meta_key'    => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+						'field_key'   => '',
+						'field_type'  => 'text',
+						'parent_key'  => '',
+						'field_def'   => array(),
+						'source_type' => 'custom_field',
+					);
 				}
 			}
 		}
@@ -117,13 +107,34 @@ class Custom_Field_Parser {
 			return '';
 		}
 
-		$values_map = array();
-		foreach ( array_keys( $fields ) as $meta_key ) {
-			$raw_val = get_post_meta( $post_id, (string) $meta_key, true );
+		$all_meta        = get_post_meta( $post_id );
+		$all_meta        = is_array( $all_meta ) ? $all_meta : array();
+		$container_types = array( 'repeater', 'group', 'flexible_content', 'clone' );
+		$values_map      = array();
+
+		foreach ( $fields as $meta_key => $field_info ) {
+			$meta_key_str = (string) $meta_key;
+			$raw_val      = get_post_meta( $post_id, $meta_key_str, true );
 			if ( is_string( $raw_val ) ) {
 				$raw_val = str_replace( "\r\n", "\n", $raw_val );
 			}
-			$values_map[ $meta_key ] = $raw_val;
+			$values_map[ $meta_key_str ] = $raw_val;
+
+			$field_type = strtolower( (string) ( $field_info['field_type'] ?? '' ) );
+			if ( in_array( $field_type, $container_types, true ) && ! empty( $all_meta ) ) {
+				$sub_prefix = $meta_key_str . '_';
+				foreach ( $all_meta as $sub_key => $sub_values ) {
+					$sub_key_str = (string) $sub_key;
+					if ( 0 !== strpos( $sub_key_str, $sub_prefix ) || 0 === strpos( $sub_key_str, '_' ) ) {
+						continue;
+					}
+					$sub_val = is_array( $sub_values ) && array_key_exists( 0, $sub_values ) ? $sub_values[0] : $sub_values;
+					if ( is_string( $sub_val ) ) {
+						$sub_val = str_replace( "\r\n", "\n", $sub_val );
+					}
+					$values_map[ $sub_key_str ] = $sub_val;
+				}
+			}
 		}
 		ksort( $values_map );
 		return md5( (string) wp_json_encode( $values_map ) );
@@ -151,10 +162,15 @@ class Custom_Field_Parser {
 		int $post_id,
 		array $fields,
 		array $resolved_rules,
-		int $max_depth = self::MAX_DEPTH
+		int $max_depth = self::MAX_DEPTH,
+		array $user_rules = array()
 	): array {
 		if ( $post_id <= 0 || empty( $fields ) ) {
 			return array();
+		}
+
+		if ( empty( $user_rules ) ) {
+			$user_rules = Xml_Engine::get_user_custom_field_rules();
 		}
 
 		$strings = array();
@@ -182,7 +198,8 @@ class Custom_Field_Parser {
 					$resolved_rules,
 					$strings,
 					0,
-					$max_depth
+					$max_depth,
+					$user_rules
 				);
 			} else {
 				// Standard custom field string extraction.

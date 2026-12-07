@@ -136,7 +136,7 @@ class Taxonomy_Parser {
 				if ( ! is_string( $meta_key ) || '' === $meta_key ) {
 					continue;
 				}
-				if ( '_' === $meta_key[0] && ! isset( $rules[ $meta_key ] ) ) {
+				if ( '_' === $meta_key[0] && ! Custom_Field_Rule_Resolver::matches_user_rule( $meta_key, $rules ) ) {
 					continue;
 				}
 				$resolved = Custom_Field_Rule_Resolver::resolve_field_rule( $meta_key, $rules );

@@ -119,7 +119,7 @@ class Media_Parser {
 
 		if ( ! empty( $rules ) ) {
 			foreach ( array_keys( (array) get_post_meta( (int) $attachment->ID ) ) as $meta_key ) {
-				if ( ! is_string( $meta_key ) || self::is_protected_meta_key( $meta_key ) || ( '_' === $meta_key[0] && ! isset( $rules[ $meta_key ] ) ) ) {
+				if ( ! is_string( $meta_key ) || self::is_protected_meta_key( $meta_key ) || ( '_' === $meta_key[0] && ! Custom_Field_Rule_Resolver::matches_user_rule( $meta_key, $rules ) ) ) {
 					continue;
 				}
 				if ( Custom_Field_Rule_Resolver::ACTION_TRANSLATE === ( Custom_Field_Rule_Resolver::resolve_field_rule( $meta_key, $rules )['action'] ?? '' ) ) {
