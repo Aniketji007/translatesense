@@ -352,4 +352,21 @@ class Utils {
 			'total_chars' => $total_chars,
 		);
 	}
+
+	/**
+	 * Execute a callback with libxml internal error handling enabled,
+	 * clearing errors and restoring the previous handler state afterward.
+	 *
+	 * @param callable $callback Callback to execute.
+	 * @return mixed
+	 */
+	public static function with_libxml_internal_errors( callable $callback ) {
+		$previous_errors = libxml_use_internal_errors( true );
+		try {
+			return $callback();
+		} finally {
+			libxml_clear_errors();
+			libxml_use_internal_errors( $previous_errors );
+		}
+	}
 }
