@@ -790,9 +790,10 @@
 
     const translatorApi = getTranslateSenseTranslatorApi();
     if (!translatorApi) {
-      console.error(
-        'The TranslateSense Built-in AI translation engine is not available in this browser.'
-      );
+      const errorMessage =
+        'The TranslateSense Built-in AI translation engine is not available in this browser.';
+      console.error(errorMessage);
+      throw new Error(errorMessage);
     }
 
     const translator = await translatorApi.create({
@@ -801,9 +802,10 @@
     });
 
     if (!translator || typeof translator.translate !== 'function') {
-      console.error(
-        'The Built-in AI translation engine could not create a valid translator.'
-      );
+      const errorMessage =
+        'The Built-in AI translation engine could not create a valid translator.';
+      console.error(errorMessage);
+      throw new Error(errorMessage);
     }
 
     activeTranslators.set(key, translator);
@@ -852,6 +854,7 @@
       console.error(
         error && error.message ? error.message : 'The Built-in AI translation failed.'
       );
+      throw error;
     }
   }
 
@@ -1072,9 +1075,14 @@
    */
   async function initChromeAiLanguagePrecheck() {
     const bulkData = window.TranslateSenseBulkData || {};
-    const languages = bulkData.languages || [];
+    const rawLanguages = bulkData.languages || [];
+    const languages = Array.isArray(rawLanguages)
+      ? rawLanguages
+      : rawLanguages && typeof rawLanguages === 'object'
+        ? Object.values(rawLanguages)
+        : [];
 
-    if (!Array.isArray(languages) || languages.length === 0) {
+    if (languages.length === 0) {
       return;
     }
 

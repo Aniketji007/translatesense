@@ -113,10 +113,14 @@ class TranslateSenseCore {
 
         // Composite list linking source with available translations
         const all = sourceList.map((src) => {
-            const trans = this.getTranslatedString(src.id, src.value, null, src.widget_id);
+            const trans = this.getTranslatedString(src.id, src.source, null, src.widget_id);
+            const translatedText =
+                trans && typeof trans === 'object'
+                    ? (trans.translate || '')
+                    : (typeof trans === 'string' ? trans : '');
             return {
                 ...src,
-                translated: trans || '',
+                translated: translatedText,
             };
         });
 
@@ -147,33 +151,35 @@ class TranslateSenseCore {
         const widget = widgetOrBlockName || id || '';
 
         const hash = this.generateHash(widget, sourceValue);
+        const lookupKey = provider ? `${hash}_${provider}` : hash;
 
-        // 1. Check by hash + provider
-        if (provider && this.translatedStrings.has(`${hash}_${provider}`)) {
+        // 1. Check by provider-specific key or generic hash
+        if (this.translatedStrings.has(lookupKey)) {
             return {
                 source: sourceValue,
-                translate: this.translatedStrings.get(`${hash}_${provider}`).translated
+                translate: this.translatedStrings.get(lookupKey).translated
             };
         }
 
         let filterValue;
 
-        for (const [key, data] of this.translatedStrings) {
-            if (data.filterValue && data.source === sourceValue) {
+        for (const [, data] of this.translatedStrings) {
+            if (data.filterValue && data.source === sourceValue && (!provider || data.provider === provider)) {
                 filterValue = data.filterValue;
                 break;
             }
         }
 
         if (filterValue) {
-            const hash = this.generateHash(widget, filterValue);
+            const filterHash = this.generateHash(widget, filterValue);
+            const filterLookupKey = provider ? `${filterHash}_${provider}` : filterHash;
 
-            if (provider && this.translatedStrings.has(`${hash}_${provider}`)) {
-
+            if (this.translatedStrings.has(filterLookupKey)) {
+                const entry = this.translatedStrings.get(filterLookupKey);
                 return {
                     source: sourceValue,
-                    translate: sourceValue.replace(this.translatedStrings.get(`${hash}_${provider}`).filterValue, this.translatedStrings.get(`${hash}_${provider}`).translated)
-                }
+                    translate: sourceValue.replace(entry.filterValue, entry.translated)
+                };
             }
         }
 
@@ -614,7 +620,9 @@ class TranslateSenseCore {
     async translate(providerId, params, onProgressCallback) {
         const provider = this.getProvider(providerId);
         if (!provider) {
-            console.error(`Translation provider "${providerId}" is not registered.`);
+            const err = new Error(`Translation provider "${providerId}" is not registered.`);
+            console.error(err.message);
+            throw err;
         }
 
         const safeCallback = typeof onProgressCallback === 'function' ? onProgressCallback : () => { };
@@ -648,6 +656,7 @@ class TranslateSenseCore {
             return [...skippedResults, ...(Array.isArray(results) ? results : [])];
         } catch (error) {
             console.error(`[TranslateSense] Error translating with provider "${providerId}":`, error);
+            throw error;
         }
     }
     /**
