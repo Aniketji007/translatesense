@@ -246,12 +246,31 @@ final class WC_Integration {
 			$target_product->set_date_created( null );
 		}
 
+		// Clear taxonomy IDs, media IDs (when media translation is enabled), and TranslateSense operational
+		// metadata on the cloned product before save() so synchronizers remain authoritative.
+		$target_product->set_category_ids( array() );
+		$target_product->set_tag_ids( array() );
+
+		if ( Polylang_Bridge::is_media_translation_enabled() ) {
+			$target_product->set_image_id( 0 );
+			$target_product->set_gallery_image_ids( array() );
+		}
+
+		foreach ( $target_product->get_meta_data() as $meta_obj ) {
+			$meta_key = is_object( $meta_obj ) && isset( $meta_obj->key ) ? (string) $meta_obj->key : '';
+			if ( 0 === strpos( $meta_key, '_translatesense_' ) || 0 === strpos( $meta_key, '_pll_' ) ) {
+				$target_product->delete_meta_data( $meta_key );
+			}
+		}
+
 		// Reset statistics that should not be inherited by a translation.
 		$target_product->set_total_sales( 0 );
 		$target_product->set_rating_counts( array() );
 		$target_product->set_average_rating( '0' );
 		$target_product->set_review_count( 0 );
 
+		add_filter( 'wc_product_pre_has_unique_sku', '__return_true' );
+		add_filter( 'wc_product_has_unique_sku', '__return_false' );
 		try {
 			$new_product_id = absint( $target_product->save() );
 		} catch ( \Throwable $exception ) {
@@ -264,6 +283,9 @@ final class WC_Integration {
 					array( 'source' => 'translatesense' )
 				);
 			}
+		} finally {
+			remove_filter( 'wc_product_pre_has_unique_sku', '__return_true' );
+			remove_filter( 'wc_product_has_unique_sku', '__return_false' );
 		}
 
 		if ( $new_product_id <= 0 ) {
