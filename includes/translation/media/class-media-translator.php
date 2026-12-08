@@ -347,11 +347,9 @@ class Media_Translator {
 			? $options['extracted_items']
 			: Media_Parser::extract_attachment_strings( array_keys( $authorized ), $target_lang, $user_id, $enforce_permissions );
 
-		if ( empty( $items ) ) {
+		if ( empty( $items ) && $valid_job_id > 0 ) {
 			$no_text_err = new WP_Error( 'no_text_found', __( 'No text found in the media files', 'translatesense' ), $items );
-			return $valid_job_id > 0
-				? Bulk_Process::fail_job( $valid_job_id, __( 'No text found in the media files', 'translatesense' ), $no_text_err )
-				: $no_text_err;
+			return Bulk_Process::fail_job( $valid_job_id, __( 'No text found in the media files', 'translatesense' ), $no_text_err );
 		}
 
 		$preloaded = self::ensure_items_translated( $items, $authorized, $valid_job_id, $primary_id, $source_lang, $target_lang, $provider, $in_memory_translations );
