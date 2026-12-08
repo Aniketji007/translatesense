@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace TranslateSense\Includes\XML;
 
+use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\XML\Builders\Base_Builder;
 use TranslateSense\Includes\XML\Builders\Gutenberg_Builder;
 use TranslateSense\Includes\XML\Builders\Elementor_Builder;
@@ -295,111 +296,114 @@ class Xml_Engine {
 		$dom->preserveWhiteSpace = false;
 		$dom->formatOutput       = true;
 
-		// Initialize root skeleton.
-		$dom->loadXML( self::get_default_builder_skeleton( 'all' ), LIBXML_NONET );
-		$root = $dom->documentElement;
+		return (string) Utils::with_libxml_internal_errors(
+			static function () use ( $dom, $xml_strings ) {
+				// Initialize root skeleton.
+				$dom->loadXML( self::get_default_builder_skeleton( 'all' ), LIBXML_NONET );
+				$root = $dom->documentElement;
 
-		$gb_builder = self::get_builder( 'gutenberg' );
-		$ew_builder = self::get_builder( 'elementor' );
+				$gb_builder = self::get_builder( 'gutenberg' );
+				$ew_builder = self::get_builder( 'elementor' );
 
-		$gb_section = self::get_or_create_dom_child( $dom, $root, 'gutenberg-blocks' );
-		$ew_section = self::get_or_create_dom_child( $dom, $root, 'elementor-widgets' );
-		$cf_section = self::get_or_create_dom_child( $dom, $root, 'custom-fields' );
+				$gb_section = self::get_or_create_dom_child( $dom, $root, 'gutenberg-blocks' );
+				$ew_section = self::get_or_create_dom_child( $dom, $root, 'elementor-widgets' );
+				$cf_section = self::get_or_create_dom_child( $dom, $root, 'custom-fields' );
 
-		foreach ( $xml_strings as $xml_str ) {
-			libxml_use_internal_errors( true );
-			if ( false !== stripos( $xml_str, '<!DOCTYPE' ) ) {
-				continue;
-			}
-			$sxml = simplexml_load_string( $xml_str, 'SimpleXMLElement', LIBXML_NONET );
-			if ( ! $sxml ) {
-				libxml_clear_errors();
-				continue;
-			}
-
-			foreach ( $sxml->children() as $section ) {
-				$section_name = $section->getName();
-
-				if ( 'gutenberg-blocks' === $section_name && isset( $section->{'gutenberg-block'} ) ) {
-					foreach ( $section->{'gutenberg-block'} as $block ) {
-						$b_type = (string) $block['type'];
-						if ( empty( $b_type ) ) {
-							continue;
-						}
-						$existing = self::find_dom_child_by_attribute( $gb_section, 'gutenberg-block', 'type', $b_type );
-						if ( $existing && $gb_builder ) {
-							$gb_builder->sync_node( $existing, $block );
-						} else {
-							$node_dom = dom_import_simplexml( $block );
-							$gb_section->appendChild( $dom->importNode( $node_dom, true ) );
-						}
+				foreach ( $xml_strings as $xml_str ) {
+					if ( false !== stripos( $xml_str, '<!DOCTYPE' ) ) {
+						continue;
 					}
-				} elseif ( 'elementor-widgets' === $section_name && isset( $section->widget ) ) {
-					foreach ( $section->widget as $widget ) {
-						$w_name = (string) $widget['name'];
-						if ( empty( $w_name ) ) {
-							continue;
-						}
-						$existing = self::find_dom_child_by_attribute( $ew_section, 'widget', 'name', $w_name );
-						if ( $existing && $ew_builder ) {
-							$ew_builder->sync_node( $existing, $widget );
-						} else {
-							$node_dom = dom_import_simplexml( $widget );
-							$ew_section->appendChild( $dom->importNode( $node_dom, true ) );
-						}
+					$sxml = simplexml_load_string( $xml_str, 'SimpleXMLElement', LIBXML_NONET );
+					if ( ! $sxml ) {
+						libxml_clear_errors();
+						continue;
 					}
-				} elseif ( 'custom-fields' === $section_name && isset( $section->{'custom-field'} ) ) {
-					foreach ( $section->{'custom-field'} as $cf ) {
-						$cf_name = trim( (string) $cf );
-						if ( empty( $cf_name ) ) {
-							continue;
-						}
-						$existing = self::find_dom_child_by_text( $cf_section, 'custom-field', $cf_name );
-						if ( $existing ) {
-							// Sync attributes onto existing node.
-							foreach ( $cf->attributes() as $attr_k => $attr_v ) {
-								$existing->setAttribute( (string) $attr_k, (string) $attr_v );
+
+					foreach ( $sxml->children() as $section ) {
+						$section_name = $section->getName();
+
+						if ( 'gutenberg-blocks' === $section_name && isset( $section->{'gutenberg-block'} ) ) {
+							foreach ( $section->{'gutenberg-block'} as $block ) {
+								$b_type = (string) $block['type'];
+								if ( empty( $b_type ) ) {
+									continue;
+								}
+								$existing = self::find_dom_child_by_attribute( $gb_section, 'gutenberg-block', 'type', $b_type );
+								if ( $existing && $gb_builder ) {
+									$gb_builder->sync_node( $existing, $block );
+								} else {
+									$node_dom = dom_import_simplexml( $block );
+									$gb_section->appendChild( $dom->importNode( $node_dom, true ) );
+								}
+							}
+						} elseif ( 'elementor-widgets' === $section_name && isset( $section->widget ) ) {
+							foreach ( $section->widget as $widget ) {
+								$w_name = (string) $widget['name'];
+								if ( empty( $w_name ) ) {
+									continue;
+								}
+								$existing = self::find_dom_child_by_attribute( $ew_section, 'widget', 'name', $w_name );
+								if ( $existing && $ew_builder ) {
+									$ew_builder->sync_node( $existing, $widget );
+								} else {
+									$node_dom = dom_import_simplexml( $widget );
+									$ew_section->appendChild( $dom->importNode( $node_dom, true ) );
+								}
+							}
+						} elseif ( 'custom-fields' === $section_name && isset( $section->{'custom-field'} ) ) {
+							foreach ( $section->{'custom-field'} as $cf ) {
+								$cf_name = trim( (string) $cf );
+								if ( empty( $cf_name ) ) {
+									continue;
+								}
+								$existing = self::find_dom_child_by_text( $cf_section, 'custom-field', $cf_name );
+								if ( $existing ) {
+									// Sync attributes onto existing node.
+									foreach ( $cf->attributes() as $attr_k => $attr_v ) {
+										$existing->setAttribute( (string) $attr_k, (string) $attr_v );
+									}
+								} else {
+									$node_dom = dom_import_simplexml( $cf );
+									$cf_section->appendChild( $dom->importNode( $node_dom, true ) );
+								}
 							}
 						} else {
-							$node_dom = dom_import_simplexml( $cf );
-							$cf_section->appendChild( $dom->importNode( $node_dom, true ) );
-						}
-					}
-				} else {
-					// Generic WPML sections: <admin-texts>, <taxonomies>, <custom-types>, <shortcodes>, etc.
-					$existing_sec = null;
-					$root_nodes   = $root->childNodes;
-					for ( $j = 0; $j < $root_nodes->length; $j++ ) {
-						$r_node = $root_nodes->item( $j );
-						if ( XML_ELEMENT_NODE === $r_node->nodeType && $r_node->nodeName === $section_name ) {
-							$existing_sec = $r_node;
-							break;
-						}
-					}
-					if ( ! $existing_sec ) {
-						$sec_dom = dom_import_simplexml( $section );
-						$root->appendChild( $dom->importNode( $sec_dom, true ) );
-					} else {
-						foreach ( $section->children() as $sub_item ) {
-							$sub_name  = $sub_item->getName();
-							$sub_id    = isset( $sub_item['name'] ) ? (string) $sub_item['name'] : ( isset( $sub_item['type'] ) ? (string) $sub_item['type'] : trim( (string) $sub_item ) );
-							$found_sub = null;
-							if ( $sub_id ) {
-								$found_sub = self::find_dom_child_by_attribute( $existing_sec, $sub_name, 'name', $sub_id )
-									?? self::find_dom_child_by_attribute( $existing_sec, $sub_name, 'type', $sub_id )
-									?? self::find_dom_child_by_text( $existing_sec, $sub_name, $sub_id );
+							// Generic WPML sections: <admin-texts>, <taxonomies>, <custom-types>, <shortcodes>, etc.
+							$existing_sec = null;
+							$root_nodes   = $root->childNodes;
+							for ( $j = 0; $j < $root_nodes->length; $j++ ) {
+								$r_node = $root_nodes->item( $j );
+								if ( XML_ELEMENT_NODE === $r_node->nodeType && $r_node->nodeName === $section_name ) {
+									$existing_sec = $r_node;
+									break;
+								}
 							}
-							if ( ! $found_sub ) {
-								$sub_dom = dom_import_simplexml( $sub_item );
-								$existing_sec->appendChild( $dom->importNode( $sub_dom, true ) );
+							if ( ! $existing_sec ) {
+								$sec_dom = dom_import_simplexml( $section );
+								$root->appendChild( $dom->importNode( $sec_dom, true ) );
+							} else {
+								foreach ( $section->children() as $sub_item ) {
+									$sub_name  = $sub_item->getName();
+									$sub_id    = isset( $sub_item['name'] ) ? (string) $sub_item['name'] : ( isset( $sub_item['type'] ) ? (string) $sub_item['type'] : trim( (string) $sub_item ) );
+									$found_sub = null;
+									if ( $sub_id ) {
+										$found_sub = self::find_dom_child_by_attribute( $existing_sec, $sub_name, 'name', $sub_id )
+											?? self::find_dom_child_by_attribute( $existing_sec, $sub_name, 'type', $sub_id )
+											?? self::find_dom_child_by_text( $existing_sec, $sub_name, $sub_id );
+									}
+									if ( ! $found_sub ) {
+										$sub_dom = dom_import_simplexml( $sub_item );
+										$existing_sec->appendChild( $dom->importNode( $sub_dom, true ) );
+									}
+								}
 							}
 						}
 					}
 				}
-			}
-		}
 
-		return $dom->saveXML();
+				return (string) $dom->saveXML();
+			}
+		);
 	}
 
 	/**
@@ -450,19 +454,18 @@ class Xml_Engine {
 
 		$merged_xml = self::merge_wpml_xml_documents( $all_sources );
 
-		// Format XML.
-		$dom                     = new DOMDocument( '1.0' );
-		$dom->preserveWhiteSpace = false;
-		$dom->formatOutput       = true;
+		$formatted_xml = Utils::with_libxml_internal_errors(
+			static function () use ( $merged_xml ) {
+				$dom                     = new DOMDocument( '1.0' );
+				$dom->preserveWhiteSpace = false;
+				$dom->formatOutput       = true;
 
-		$previous_errors = libxml_use_internal_errors( true );
-		if ( false === stripos( $merged_xml, '<!DOCTYPE' ) && $dom->loadXML( $merged_xml, LIBXML_NONET ) ) {
-			$formatted_xml = $dom->saveXML();
-		} else {
-			$formatted_xml = $merged_xml;
-		}
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous_errors );
+				if ( false === stripos( $merged_xml, '<!DOCTYPE' ) && $dom->loadXML( $merged_xml, LIBXML_NONET ) ) {
+					return (string) $dom->saveXML();
+				}
+				return $merged_xml;
+			}
+		);
 
 		// Save to transients.
 		set_transient( self::TRANSIENT_MERGED_XML, $formatted_xml, DAY_IN_SECONDS );
@@ -500,14 +503,7 @@ class Xml_Engine {
 			return $cached_builder_xml;
 		}
 
-		$option_key = 'translatesense_' . $editor . '_xml';
-		$saved      = get_option( $option_key, '' );
-		if ( ! empty( $saved ) ) {
-			set_transient( $transient_builder_key, $saved, DAY_IN_SECONDS );
-			return $saved;
-		}
-
-		// Extract editor-specific section from unified merged configuration.
+		// Extract editor-specific section from unified merged configuration (core + plugins + custom deltas).
 		$all_xml = self::get_config( 'all' );
 		if ( ! empty( $all_xml ) ) {
 			$builder_obj = self::get_builder( $editor );
@@ -561,29 +557,31 @@ class Xml_Engine {
 			return new WP_Error( 'empty_xml', __( 'XML content cannot be empty.', 'translatesense' ) );
 		}
 
-		libxml_use_internal_errors( true );
 		if ( false !== stripos( $xml_string, '<!DOCTYPE' ) ) {
 			return new WP_Error( 'xml_doctype_not_allowed', __( 'XML DOCTYPE declarations are not allowed.', 'translatesense' ) );
 		}
 
-		$xml    = simplexml_load_string( $xml_string, 'SimpleXMLElement', LIBXML_NONET );
-		$errors = libxml_get_errors();
-		libxml_clear_errors();
+		return Utils::with_libxml_internal_errors(
+			static function () use ( $xml_string ) {
+				$xml    = simplexml_load_string( $xml_string, 'SimpleXMLElement', LIBXML_NONET );
+				$errors = libxml_get_errors();
 
-		if ( false === $xml || ! empty( $errors ) ) {
-			$error_msgs = array();
-			foreach ( $errors as $err ) {
-				$error_msgs[] = sprintf(
-					/* translators: 1: Line number, 2: XML parser error message. */
-					__( 'Line %1$d: %2$s', 'translatesense' ),
-					$err->line,
-					trim( $err->message )
-				);
+				if ( false === $xml || ! empty( $errors ) ) {
+					$error_msgs = array();
+					foreach ( $errors as $err ) {
+						$error_msgs[] = sprintf(
+							/* translators: 1: Line number, 2: XML parser error message. */
+							__( 'Line %1$d: %2$s', 'translatesense' ),
+							$err->line,
+							trim( $err->message )
+						);
+					}
+					return new WP_Error( 'xml_parse_error', implode( '; ', $error_msgs ) );
+				}
+
+				return true;
 			}
-			return new WP_Error( 'xml_parse_error', implode( '; ', $error_msgs ) );
-		}
-
-		return true;
+		);
 	}
 
 	/**
@@ -605,19 +603,18 @@ class Xml_Engine {
 			return $validation;
 		}
 
-		// Format XML.
-		$dom                     = new DOMDocument( '1.0' );
-		$dom->preserveWhiteSpace = false;
-		$dom->formatOutput       = true;
+		$formatted_xml = Utils::with_libxml_internal_errors(
+			static function () use ( $xml_string ) {
+				$dom                     = new DOMDocument( '1.0' );
+				$dom->preserveWhiteSpace = false;
+				$dom->formatOutput       = true;
 
-		$previous_errors = libxml_use_internal_errors( true );
-		if ( false === stripos( $xml_string, '<!DOCTYPE' ) && $dom->loadXML( $xml_string, LIBXML_NONET ) ) {
-			$formatted_xml = $dom->saveXML();
-		} else {
-			$formatted_xml = $xml_string;
-		}
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous_errors );
+				if ( false === stripos( $xml_string, '<!DOCTYPE' ) && $dom->loadXML( $xml_string, LIBXML_NONET ) ) {
+					return (string) $dom->saveXML();
+				}
+				return $xml_string;
+			}
+		);
 
 		if ( 'all' === $editor ) {
 			// Update primary options in database.
@@ -663,24 +660,28 @@ class Xml_Engine {
 		);
 
 		if ( $builder_obj ) {
-			foreach ( $xml_sources as $xml_str ) {
-				if ( empty( trim( $xml_str ) ) ) {
-					continue;
-				}
-				libxml_use_internal_errors( true );
-				if ( false !== stripos( $xml_str, '<!DOCTYPE' ) ) {
-					continue;
-				}
-				$xml = simplexml_load_string( $xml_str, 'SimpleXMLElement', LIBXML_NONET );
-				if ( ! $xml ) {
-					libxml_clear_errors();
-					continue;
-				}
+			$snippet = Utils::with_libxml_internal_errors(
+				static function () use ( $xml_sources, $builder_obj, $name ) {
+					foreach ( $xml_sources as $xml_str ) {
+						if ( empty( trim( $xml_str ) ) || false !== stripos( $xml_str, '<!DOCTYPE' ) ) {
+							continue;
+						}
+						$xml = simplexml_load_string( $xml_str, 'SimpleXMLElement', LIBXML_NONET );
+						if ( ! $xml ) {
+							libxml_clear_errors();
+							continue;
+						}
 
-				$snippet = $builder_obj->extract_widget_snippet( $xml, (string) $name );
-				if ( null !== $snippet ) {
-					return $snippet;
+						$found = $builder_obj->extract_widget_snippet( $xml, (string) $name );
+						if ( null !== $found ) {
+							return $found;
+						}
+					}
+					return null;
 				}
+			);
+			if ( null !== $snippet ) {
+				return $snippet;
 			}
 		}
 
@@ -725,99 +726,152 @@ class Xml_Engine {
 			return $validation;
 		}
 
-		libxml_use_internal_errors( true );
-		$snippet_doc = simplexml_load_string( $snippet_xml, 'SimpleXMLElement', LIBXML_NONET );
-		if ( ! $snippet_doc ) {
-			libxml_clear_errors();
-			return new WP_Error( 'invalid_snippet', __( 'Invalid XML snippet.', 'translatesense' ) );
-		}
-
 		$target_builder = in_array( $builder, self::BUILDERS, true ) ? $builder : 'gutenberg';
 		$builder_obj    = self::get_builder( $target_builder );
 		if ( ! $builder_obj ) {
 			return new WP_Error( 'unsupported_builder', __( 'Unsupported builder.', 'translatesense' ) );
 		}
 
-		$raw_xml = self::get_builder_xml_raw( $target_builder );
-		$xml     = false !== stripos( $raw_xml, '<!DOCTYPE' ) ? false : simplexml_load_string( $raw_xml, 'SimpleXMLElement', LIBXML_NONET );
-		if ( ! $xml ) {
-			$xml = simplexml_load_string( self::get_default_builder_skeleton( $target_builder ), 'SimpleXMLElement', LIBXML_NONET );
-		}
+		$formatted_xml = Utils::with_libxml_internal_errors(
+			static function () use ( $snippet_xml, $target_builder, $builder_obj, $name ) {
+				$snippet_doc = simplexml_load_string( $snippet_xml, 'SimpleXMLElement', LIBXML_NONET );
+				if ( ! $snippet_doc ) {
+					return new WP_Error( 'invalid_snippet', __( 'Invalid XML snippet.', 'translatesense' ) );
+				}
 
-		$section_name = $builder_obj->get_section_name();
-		if ( ! isset( $xml->{$section_name} ) ) {
-			$xml->addChild( $section_name );
-		}
+				$raw_xml = (string) get_option( 'translatesense_' . $target_builder . '_xml', '' );
+				$xml     = ( '' !== trim( $raw_xml ) && false === stripos( $raw_xml, '<!DOCTYPE' ) )
+					? simplexml_load_string( $raw_xml, 'SimpleXMLElement', LIBXML_NONET )
+					: false;
+				if ( ! $xml ) {
+					$xml = simplexml_load_string( self::get_default_builder_skeleton( $target_builder ), 'SimpleXMLElement', LIBXML_NONET );
+				}
 
-		// Find new node from snippet.
-		$new_node = null;
-		if ( 'gutenberg' === $target_builder && isset( $snippet_doc->{'gutenberg-blocks'}->{'gutenberg-block'} ) ) {
-			$new_node = $snippet_doc->{'gutenberg-blocks'}->{'gutenberg-block'}[0];
-		} elseif ( 'elementor' === $target_builder && isset( $snippet_doc->{'elementor-widgets'}->widget ) ) {
-			$new_node = $snippet_doc->{'elementor-widgets'}->widget[0];
-		}
+				$section_name = $builder_obj->get_section_name();
+				if ( ! isset( $xml->{$section_name} ) ) {
+					$xml->addChild( $section_name );
+				}
 
-		if ( ! $new_node ) {
+				// Find new node from snippet matching $name first, then fall back to first child.
+				$new_node = null;
+				if ( 'gutenberg' === $target_builder && isset( $snippet_doc->{'gutenberg-blocks'}->{'gutenberg-block'} ) ) {
+					foreach ( $snippet_doc->{'gutenberg-blocks'}->{'gutenberg-block'} as $candidate_node ) {
+						if ( (string) $candidate_node['type'] === (string) $name ) {
+							$new_node = $candidate_node;
+							break;
+						}
+					}
+					if ( ! $new_node ) {
+						$new_node = $snippet_doc->{'gutenberg-blocks'}->{'gutenberg-block'}[0];
+					}
+				} elseif ( 'elementor' === $target_builder && isset( $snippet_doc->{'elementor-widgets'}->widget ) ) {
+					foreach ( $snippet_doc->{'elementor-widgets'}->widget as $candidate_node ) {
+						if ( (string) $candidate_node['name'] === (string) $name ) {
+							$new_node = $candidate_node;
+							break;
+						}
+					}
+					if ( ! $new_node ) {
+						$new_node = $snippet_doc->{'elementor-widgets'}->widget[0];
+					}
+				}
+
+				if ( ! $new_node ) {
+					return null;
+				}
+
+				$dom_target = dom_import_simplexml( $xml->{$section_name} );
+
+				// Find existing child with matching name in current custom delta XML.
+				$existing_child = null;
+				$dom_nodes      = $dom_target->childNodes;
+				for ( $i = 0; $i < $dom_nodes->length; $i++ ) {
+					$child = $dom_nodes->item( $i );
+					if ( XML_ELEMENT_NODE === $child->nodeType ) {
+						if ( 'elementor-widgets' === $section_name ) {
+							$child_name = $child->getAttribute( 'name' );
+						} else {
+							$child_name = $child->getAttribute( 'type' );
+							if ( ! $child_name && 'custom-fields' === $section_name ) {
+								$child_name = trim( $child->textContent );
+							}
+						}
+						if ( $child_name === $name ) {
+							$existing_child = $child;
+							break;
+						}
+					}
+				}
+
+				// If not found in custom delta XML, seed only if an actual base rule exists in core/plugin XML
+				// (avoid calling get_config('all') which re-syncs previously saved custom widgets, and avoid
+				// synthetic fallback keys for unconfigured widgets/blocks).
+				if ( ! $existing_child ) {
+					$base_sources = array();
+					$core_path    = self::get_master_xml_path();
+					if ( file_exists( $core_path ) ) {
+						// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Reading local plugin file.
+						$core_raw = (string) file_get_contents( $core_path );
+						if ( '' !== trim( $core_raw ) ) {
+							$base_sources[] = $core_raw;
+						}
+					}
+					foreach ( self::get_active_plugins_wpml_configs() as $plugin_xml ) {
+						if ( '' !== trim( (string) $plugin_xml ) ) {
+							$base_sources[] = (string) $plugin_xml;
+						}
+					}
+					$saved_all = (string) get_option( self::OPTION_ALL_XML, '' );
+					if ( '' !== trim( $saved_all ) && ( empty( $base_sources[0] ) || trim( $saved_all ) !== trim( $base_sources[0] ) ) ) {
+						$base_sources[] = $saved_all;
+					}
+					$base_all_xml     = self::merge_wpml_xml_documents( $base_sources );
+					$base_all_doc     = ( '' !== trim( $base_all_xml ) && false === stripos( $base_all_xml, '<!DOCTYPE' ) )
+						? simplexml_load_string( $base_all_xml, 'SimpleXMLElement', LIBXML_NONET )
+						: false;
+					$base_snippet_raw = $base_all_doc
+						? $builder_obj->extract_widget_snippet( $base_all_doc, (string) $name )
+						: null;
+					if ( is_string( $base_snippet_raw ) && '' !== trim( $base_snippet_raw ) ) {
+						$base_doc = false !== stripos( $base_snippet_raw, '<!DOCTYPE' ) ? false : simplexml_load_string( $base_snippet_raw, 'SimpleXMLElement', LIBXML_NONET );
+						if ( $base_doc ) {
+							$base_node = null;
+							if ( 'gutenberg' === $target_builder && isset( $base_doc->{'gutenberg-blocks'}->{'gutenberg-block'} ) ) {
+								$base_node = $base_doc->{'gutenberg-blocks'}->{'gutenberg-block'}[0];
+							} elseif ( 'elementor' === $target_builder && isset( $base_doc->{'elementor-widgets'}->widget ) ) {
+								$base_node = $base_doc->{'elementor-widgets'}->widget[0];
+							}
+							if ( $base_node ) {
+								$base_dom       = dom_import_simplexml( $base_node );
+								$existing_child = $dom_target->appendChild( $dom_target->ownerDocument->importNode( $base_dom, true ) );
+							}
+						}
+					}
+				}
+
+				if ( $existing_child ) {
+					// Update existing child in place: preserve keys, mark removed with noTranslate="true", add new keys.
+					$builder_obj->sync_node( $existing_child, $new_node );
+				} else {
+					// Append new node if it did not exist.
+					$new_dom = dom_import_simplexml( $new_node );
+					$dom_target->appendChild( $dom_target->ownerDocument->importNode( $new_dom, true ) );
+				}
+
+				$dom                     = new DOMDocument( '1.0' );
+				$dom->preserveWhiteSpace = false;
+				$dom->formatOutput       = true;
+				$dom->loadXML( (string) $xml->asXML(), LIBXML_NONET );
+				return (string) $dom->saveXML();
+			}
+		);
+
+		if ( is_wp_error( $formatted_xml ) ) {
+			return $formatted_xml;
+		}
+		if ( null === $formatted_xml ) {
 			return self::save_builder_xml( $target_builder, $snippet_xml );
 		}
-
-		$dom_target = dom_import_simplexml( $xml->{$section_name} );
-
-		// Find existing child with matching name in current custom XML.
-		$existing_child = null;
-		$dom_nodes      = $dom_target->childNodes;
-		for ( $i = 0; $i < $dom_nodes->length; $i++ ) {
-			$child = $dom_nodes->item( $i );
-			if ( XML_ELEMENT_NODE === $child->nodeType ) {
-				if ( 'elementor-widgets' === $section_name ) {
-					$child_name = $child->getAttribute( 'name' );
-				} else {
-					$child_name = $child->getAttribute( 'type' );
-					if ( ! $child_name && 'custom-fields' === $section_name ) {
-						$child_name = trim( $child->textContent );
-					}
-				}
-				if ( $child_name === $name ) {
-					$existing_child = $child;
-					break;
-				}
-			}
-		}
-
-		// If not found in custom XML, check if base rule exists in core/all XML to seed existing child.
-		if ( ! $existing_child ) {
-			$base_snippet_raw = self::get_widget_xml_snippet( $target_builder, (string) $name );
-			if ( ! empty( $base_snippet_raw ) ) {
-				$base_doc = false !== stripos( $base_snippet_raw, '<!DOCTYPE' ) ? false : simplexml_load_string( $base_snippet_raw, 'SimpleXMLElement', LIBXML_NONET );
-				if ( $base_doc ) {
-					$base_node = null;
-					if ( 'gutenberg' === $target_builder && isset( $base_doc->{'gutenberg-blocks'}->{'gutenberg-block'} ) ) {
-						$base_node = $base_doc->{'gutenberg-blocks'}->{'gutenberg-block'}[0];
-					} elseif ( 'elementor' === $target_builder && isset( $base_doc->{'elementor-widgets'}->widget ) ) {
-						$base_node = $base_doc->{'elementor-widgets'}->widget[0];
-					}
-					if ( $base_node ) {
-						$base_dom       = dom_import_simplexml( $base_node );
-						$existing_child = $dom_target->appendChild( $dom_target->ownerDocument->importNode( $base_dom, true ) );
-					}
-				}
-			}
-		}
-
-		if ( $existing_child ) {
-			// Update existing child in place: preserve keys, mark removed with noTranslate="true", add new keys.
-			$builder_obj->sync_node( $existing_child, $new_node );
-		} else {
-			// Append new node if it did not exist.
-			$new_dom = dom_import_simplexml( $new_node );
-			$dom_target->appendChild( $dom_target->ownerDocument->importNode( $new_dom, true ) );
-		}
-
-		$dom                     = new DOMDocument( '1.0' );
-		$dom->preserveWhiteSpace = false;
-		$dom->formatOutput       = true;
-		$dom->loadXML( $xml->asXML(), LIBXML_NONET );
-		$formatted_xml = $dom->saveXML();
 
 		return self::save_builder_xml( $target_builder, $formatted_xml );
 	}
@@ -893,13 +947,16 @@ class Xml_Engine {
 	 * @return void
 	 */
 	private static function merge_xml_into_rules( $xml_string, &$rules, $source = 'core' ) {
-		libxml_use_internal_errors( true );
 		if ( empty( trim( $xml_string ) ) || false !== stripos( $xml_string, '<!DOCTYPE' ) ) {
 			return;
 		}
-		$xml = simplexml_load_string( $xml_string, 'SimpleXMLElement', LIBXML_NONET );
+
+		$xml = Utils::with_libxml_internal_errors(
+			static function () use ( $xml_string ) {
+				return simplexml_load_string( $xml_string, 'SimpleXMLElement', LIBXML_NONET );
+			}
+		);
 		if ( ! $xml ) {
-			libxml_clear_errors();
 			return;
 		}
 
@@ -968,10 +1025,12 @@ class Xml_Engine {
 			return;
 		}
 
-		libxml_use_internal_errors( true );
-		$xml = simplexml_load_string( $xml_string, 'SimpleXMLElement', LIBXML_NONET );
+		$xml = Utils::with_libxml_internal_errors(
+			static function () use ( $xml_string ) {
+				return simplexml_load_string( $xml_string, 'SimpleXMLElement', LIBXML_NONET );
+			}
+		);
 		if ( ! $xml ) {
-			libxml_clear_errors();
 			return;
 		}
 
@@ -1012,23 +1071,49 @@ class Xml_Engine {
 	 * @return bool|WP_Error
 	 */
 	public static function append_custom_rule( $builder, $name, $field_details, $conditions = array() ) {
+		return self::append_custom_rules( (string) $builder, array( (string) $name => $field_details ), $conditions );
+	}
+
+	/**
+	 * Append or update multiple rules in a single XML read/write pass.
+	 *
+	 * @param string $builder       Builder name.
+	 * @param array  $rules_by_name Map of widget/block name => field details.
+	 * @param array  $conditions    Optional conditions.
+	 * @return bool|WP_Error
+	 */
+	public static function append_custom_rules( string $builder, array $rules_by_name, array $conditions = array() ) {
+		if ( empty( $rules_by_name ) ) {
+			return true;
+		}
+
 		$target_builder = in_array( $builder, self::BUILDERS, true ) ? $builder : 'gutenberg';
 		$builder_obj    = self::get_builder( $target_builder );
 		if ( ! $builder_obj ) {
 			return new WP_Error( 'unsupported_builder', __( 'Unsupported builder.', 'translatesense' ) );
 		}
 
-		$raw_xml = self::get_builder_xml_raw( $target_builder );
+		$raw_xml = (string) get_option( 'translatesense_' . $target_builder . '_xml', '' );
 
-		libxml_use_internal_errors( true );
-		$xml = false !== stripos( $raw_xml, '<!DOCTYPE' ) ? false : simplexml_load_string( $raw_xml, 'SimpleXMLElement', LIBXML_NONET );
-		if ( ! $xml ) {
-			$xml = simplexml_load_string( self::get_default_builder_skeleton( $target_builder ), 'SimpleXMLElement', LIBXML_NONET );
-		}
+		$new_xml = Utils::with_libxml_internal_errors(
+			static function () use ( $raw_xml, $target_builder, $builder_obj, $rules_by_name, $conditions ) {
+				$xml = ( '' !== trim( $raw_xml ) && false === stripos( $raw_xml, '<!DOCTYPE' ) )
+					? simplexml_load_string( $raw_xml, 'SimpleXMLElement', LIBXML_NONET )
+					: false;
+				if ( ! $xml ) {
+					$xml = simplexml_load_string( self::get_default_builder_skeleton( $target_builder ), 'SimpleXMLElement', LIBXML_NONET );
+				}
 
-		$builder_obj->append_rule( $xml, (string) $name, $field_details, $conditions );
+				foreach ( $rules_by_name as $name => $field_details ) {
+					if ( is_string( $name ) && '' !== $name && is_array( $field_details ) && ! empty( $field_details ) ) {
+						$builder_obj->append_rule( $xml, $name, $field_details, $conditions );
+					}
+				}
+				return (string) $xml->asXML();
+			}
+		);
 
-		return self::save_builder_xml( $target_builder, $xml->asXML() );
+		return self::save_builder_xml( $target_builder, $new_xml );
 	}
 
 	/**

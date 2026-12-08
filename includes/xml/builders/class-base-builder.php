@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace TranslateSense\Includes\XML\Builders;
 
+use TranslateSense\Includes\Helper\Utils;
 use SimpleXMLElement;
 use DOMDocument;
 use DOMElement;
@@ -52,24 +53,23 @@ abstract class Base_Builder {
 	 * @return string
 	 */
 	public function extract_section( string $xml_string ): string {
-		if ( empty( trim( $xml_string ) ) ) {
+		if ( empty( trim( $xml_string ) ) || false !== stripos( $xml_string, '<!DOCTYPE' ) ) {
 			return '';
 		}
 
-		libxml_use_internal_errors( true );
-		if ( false !== stripos( $xml_string, '<!DOCTYPE' ) ) {
-			return '';
-		}
-		$xml = simplexml_load_string( $xml_string, 'SimpleXMLElement', LIBXML_NONET );
-		if ( ! $xml || ! isset( $xml->{$this->section_name} ) ) {
-			libxml_clear_errors();
-			return '';
-		}
+		return (string) Utils::with_libxml_internal_errors(
+			function () use ( $xml_string ) {
+				$xml = simplexml_load_string( $xml_string, 'SimpleXMLElement', LIBXML_NONET );
+				if ( ! $xml || ! isset( $xml->{$this->section_name} ) ) {
+					return '';
+				}
 
-		$wrapper = new SimpleXMLElement( '<?xml version="1.0" encoding="UTF-8"?><wpml-config></wpml-config>' );
-		self::simplexml_append_child( $wrapper, $xml->{$this->section_name} );
+				$wrapper = new SimpleXMLElement( '<?xml version="1.0" encoding="UTF-8"?><wpml-config></wpml-config>' );
+				self::simplexml_append_child( $wrapper, $xml->{$this->section_name} );
 
-		return self::format_simplexml_to_string( $wrapper );
+				return self::format_simplexml_to_string( $wrapper );
+			}
+		);
 	}
 
 	/**
@@ -148,11 +148,15 @@ abstract class Base_Builder {
 	 * @return string
 	 */
 	public static function format_simplexml_to_string( SimpleXMLElement $xml ): string {
-		$dom                     = new DOMDocument( '1.0' );
-		$dom->preserveWhiteSpace = false;
-		$dom->formatOutput       = true;
-		$dom->loadXML( $xml->asXML(), LIBXML_NONET );
-		return $dom->saveXML();
+		return (string) Utils::with_libxml_internal_errors(
+			static function () use ( $xml ) {
+				$dom                     = new DOMDocument( '1.0' );
+				$dom->preserveWhiteSpace = false;
+				$dom->formatOutput       = true;
+				$dom->loadXML( (string) $xml->asXML(), LIBXML_NONET );
+				return (string) $dom->saveXML();
+			}
+		);
 	}
 
 	/**
