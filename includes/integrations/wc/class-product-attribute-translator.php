@@ -263,12 +263,12 @@ class Product_Attribute_Translator extends WC_Base {
 					$cf_items = Custom_Field_Parser::extract_strings( $var_id, $fields, $resolved );
 
 					foreach ( $cf_items as $cf_item ) {
-						$meta_key = (string) ( $cf_item['key'] ?? '' );
+						$meta_key = (string) ( $cf_item['path'] ?? $cf_item['meta_key'] ?? '' );
 						$meta_val = (string) ( $cf_item['value'] ?? '' );
 						if ( '' === $meta_key || '' === trim( $meta_val ) ) {
 							continue;
 						}
-						$field_key = 'wc_var_meta_' . $var_id . '_' . $meta_key;
+						$field_key = 'custom_field_' . $meta_key;
 						$hash      = Hashing_Db::generate_hash( $field_key, $meta_val );
 
 						Hashing_Db::record_package(
