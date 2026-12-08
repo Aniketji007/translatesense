@@ -139,7 +139,9 @@ class Elementor_Builder extends Base_Builder {
 
 		$extracted = array();
 		if ( is_array( $element_tree ) && ! empty( $element_tree ) ) {
-			$this->extract_elements_recursive( $element_tree, $rules, $post_id, $lang, $extracted );
+			$pending_rules = array();
+			$this->extract_elements_recursive( $element_tree, $rules, $post_id, $lang, $extracted, 0, $pending_rules );
+			$this->persist_discovered_rules_batch( $pending_rules );
 		}
 
 		return $extracted;
@@ -148,16 +150,22 @@ class Elementor_Builder extends Base_Builder {
 	/**
 	 * Recursively extract translatable strings from Elementor element trees.
 	 *
-	 * @param array  $elements Elementor element nodes.
-	 * @param array  $elementor_rules Active elementor rules reference.
-	 * @param int    $post_id Post ID.
-	 * @param string $lang Language code.
-	 * @param array  $extracted Extracted string packages reference.
-	 * @param int    $depth Nesting depth.
+	 * @param array      $elements Elementor element nodes.
+	 * @param array      $elementor_rules Active elementor rules reference.
+	 * @param int        $post_id Post ID.
+	 * @param string     $lang Language code.
+	 * @param array      $extracted Extracted string packages reference.
+	 * @param int        $depth Nesting depth.
+	 * @param array|null $pending_rules Optional accumulator for discovered rules to persist after traversal.
 	 */
-	public function extract_elements_recursive( array $elements, array &$elementor_rules, int $post_id, string $lang, array &$extracted, int $depth = 0 ): void {
+	public function extract_elements_recursive( array $elements, array &$elementor_rules, int $post_id, string $lang, array &$extracted, int $depth = 0, ?array &$pending_rules = null ): void {
 		if ( empty( $elements ) || $depth > 100 ) {
 			return;
+		}
+
+		$is_local_batch = ( null === $pending_rules );
+		if ( $is_local_batch ) {
+			$pending_rules = array();
 		}
 
 		foreach ( $elements as $element_node ) {
@@ -208,30 +216,13 @@ class Elementor_Builder extends Base_Builder {
 						$discovered_rules
 					);
 
-					// Persist discovered rules for authorized admin requests and trusted WP-Cron
-					// translation jobs. The filter allows the plugin's own background workflow
-					// to explicitly authorize persistence when it uses a custom queue runner.
+					// Collect discovered rules in memory and persist once after recursive traversal completes.
 					if ( ! empty( $discovered_rules ) ) {
-						$can_persist = current_user_can( 'manage_options' ) || ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() );
-						$can_persist = (bool) apply_filters( 'translatesense_can_persist_xml_rules', $can_persist, 'elementor', $widget_name, $discovered_rules );
-
-						if ( $can_persist ) {
-							$persist_result = Xml_Engine::append_custom_rule(
-								'elementor',
-								$widget_name,
-								$discovered_rules
-							);
-
-							// append_custom_rule() may return null when its implementation is void.
-							// Only an explicit false is treated as a failed persistence operation.
-							if ( false === $persist_result ) {
-								$this->log_xml_rule_persistence_issue( $widget_name, $discovered_rules, 'append_custom_rule_returned_false' );
-							}
-						} else {
-							$this->log_xml_rule_persistence_issue( $widget_name, $discovered_rules, 'persistence_not_authorized' );
+						if ( ! isset( $pending_rules[ $widget_name ] ) ) {
+							$pending_rules[ $widget_name ] = array();
 						}
-
 						foreach ( $discovered_rules as $new_path => $schema_info ) {
+							$pending_rules[ $widget_name ][ $new_path ]             = $schema_info;
 							$elementor_rules[ $widget_name ]['fields'][ $new_path ] = array(
 								'path'        => $new_path,
 								'name'        => $new_path,
@@ -245,7 +236,46 @@ class Elementor_Builder extends Base_Builder {
 
 			// Traverse nested containers/elements.
 			if ( ! empty( $element_node['elements'] ) && is_array( $element_node['elements'] ) ) {
-				$this->extract_elements_recursive( $element_node['elements'], $elementor_rules, $post_id, $lang, $extracted, $depth + 1 );
+				$this->extract_elements_recursive( $element_node['elements'], $elementor_rules, $post_id, $lang, $extracted, $depth + 1, $pending_rules );
+			}
+		}
+
+		if ( $is_local_batch && ! empty( $pending_rules ) ) {
+			$this->persist_discovered_rules_batch( $pending_rules );
+		}
+	}
+
+	/**
+	 * Persist collected unmapped Elementor widget rules in a single batch after traversal.
+	 *
+	 * @param array<string, array> $pending_rules Discovered rules grouped by widget name.
+	 */
+	protected function persist_discovered_rules_batch( array $pending_rules ): void {
+		if ( empty( $pending_rules ) ) {
+			return;
+		}
+
+		$authorized_rules = array();
+		foreach ( $pending_rules as $widget_name => $discovered_rules ) {
+			if ( empty( $discovered_rules ) ) {
+				continue;
+			}
+			$can_persist = current_user_can( 'manage_options' ) || ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() );
+			$can_persist = (bool) apply_filters( 'translatesense_can_persist_xml_rules', $can_persist, 'elementor', $widget_name, $discovered_rules );
+
+			if ( $can_persist ) {
+				$authorized_rules[ $widget_name ] = $discovered_rules;
+			} else {
+				$this->log_xml_rule_persistence_issue( $widget_name, $discovered_rules, 'persistence_not_authorized' );
+			}
+		}
+
+		if ( ! empty( $authorized_rules ) ) {
+			$persist_result = Xml_Engine::append_custom_rules( 'elementor', $authorized_rules );
+			if ( false === $persist_result || is_wp_error( $persist_result ) ) {
+				foreach ( $authorized_rules as $widget_name => $discovered_rules ) {
+					$this->log_xml_rule_persistence_issue( $widget_name, $discovered_rules, 'append_custom_rule_returned_false' );
+				}
 			}
 		}
 	}
@@ -314,7 +344,8 @@ class Elementor_Builder extends Base_Builder {
 
 		// Case: Atomic control payload ($$type schema).
 		if ( isset( $data['$$type'] ) ) {
-			$atomic_items = $this->resolve_atomic_control_strings( $data, $path_prefix, $path_prefix );
+			$last_segment = substr( strrchr( '>' . $path_prefix, '>' ), 1 );
+			$atomic_items = $this->resolve_atomic_control_strings( $data, $last_segment, $path_prefix );
 			foreach ( $atomic_items as $sub_path => $atomic_text ) {
 				if ( ! isset( $mapped_rule_paths[ $sub_path ] ) ) {
 					$this->record_extracted_string( $post_id, $lang, $widget_name, $sub_path, $atomic_text, $extracted );
