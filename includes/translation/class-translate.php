@@ -221,392 +221,355 @@ class Translate {
 	}
 
 	/**
-	 * Sanitize translated content while preserving source formatting.
+	 * Sanitize translated content while preserving the source HTML structure.
 	 *
-	 * @param string $source_string     Original source content.
-	 * @param string $translated_string Dynamic translated content.
+	 * The source markup is authoritative. AI output may change text nodes and a
+	 * small allowlist of existing user-facing attributes, but cannot add, remove,
+	 * reorder, or change HTML elements or technical attributes.
+	 *
+	 * @param string $source_string     Original content.
+	 * @param string $translated_string Translated content.
 	 * @return string
 	 */
-	private static function sanitize_string(
-		string $source_string,
-		string $translated_string
-	): string {
-
-		if (
-		'' === trim( $source_string ) ||
-		'' === trim( $translated_string ) ||
-		$source_string === $translated_string
-		) {
+	private static function sanitize_string( string $source_string, string $translated_string ): string {
+		if ( '' === trim( $source_string ) || '' === trim( $translated_string ) || $source_string === $translated_string ) {
 			return $source_string;
 		}
 
-		// Reject invalid UTF-8.
-		if (
-		1 !== preg_match( '//u', $source_string ) ||
-		1 !== preg_match( '//u', $translated_string )
-		) {
+		if ( 1 !== preg_match( '//u', $source_string ) || 1 !== preg_match( '//u', $translated_string ) ) {
 			return $source_string;
 		}
 
-		/*
-		 * CASE 1: Plain text source.
-		 *
-		 * Do not allow AI to introduce HTML when the original
-		 * content does not contain HTML markup.
-		 */
+		// Plain-text input must remain plain text. Protect comparison operators
+		// such as "5 < 10" before WordPress strips actual markup.
 		if ( ! self::contains_html_markup( $source_string ) ) {
+			$token     = '__TS_LITERAL_LT_' . substr( hash( 'sha256', $translated_string ), 0, 16 ) . '__';
+			$protected = self::protect_non_tag_lt( $translated_string, $token );
+			$clean     = sanitize_text_field( $protected );
 
-			$sanitized_value = sanitize_text_field( $translated_string );
-
-			if ( $sanitized_value === $translated_string ) {
-				return $sanitized_value;
+			if ( $clean !== $protected ) {
+				$clean = wp_strip_all_tags( $protected, false );
 			}
 
-			$filtered_string = wp_strip_all_tags(
-				$translated_string,
-				false
-			);
-
-			if ( '' === trim( $filtered_string ) ) {
+			$clean = str_replace( $token, '<', (string) $clean );
+			if ( '' === trim( $clean ) ) {
 				return $source_string;
 			}
 
-			return self::preserve_outer_whitespace(
-				$source_string,
-				$filtered_string
-			);
+			return self::preserve_outer_whitespace( $source_string, $clean );
 		}
 
-		/*
-		 * CASE 2: HTML source.
-		 *
-		 * Use source tags and attributes.
-		 * Only accept translated text nodes.
-		 */
-		$source_tokens = self::tokenize_html(
-			$source_string
-		);
+		$source_tokens     = self::tokenize_html( $source_string );
+		$translated_tokens = self::tokenize_html( $translated_string );
 
-		$translated_tokens = self::tokenize_html(
-			$translated_string
-		);
-
-		if (
-		empty( $source_tokens ) ||
-		empty( $translated_tokens ) ||
-		count( $source_tokens ) !== count( $translated_tokens )
-		) {
+		if ( empty( $source_tokens ) || empty( $translated_tokens ) || count( $source_tokens ) !== count( $translated_tokens ) ) {
 			return $source_string;
 		}
 
-		// This is the final sanitized HTML fragment.
-		$filtered_string = '';
+		if ( ! self::validate_html_structure( $source_tokens ) || ! self::validate_html_structure( $translated_tokens ) ) {
+			return $source_string;
+		}
 
-		$count = count( $source_tokens );
+		$output = '';
+		$count  = count( $source_tokens );
 
 		for ( $i = 0; $i < $count; $i++ ) {
+			$source_token = $source_tokens[ $i ];
+			$target_token = $translated_tokens[ $i ];
 
-			$source_token     = $source_tokens[ $i ];
-			$translated_token = $translated_tokens[ $i ];
-
-			if (
-			$source_token['type'] !== $translated_token['type']
-			) {
+			if ( $source_token['type'] !== $target_token['type'] ) {
 				return $source_string;
 			}
 
-			/*
-			 * Preserve original HTML tags, comments and attributes.
-			 * Never use AI-generated HTML tags.
-			 */
 			if ( 'tag' === $source_token['type'] ) {
-
-				if (
-				self::get_tag_signature( $source_token['value'] ) !==
-				self::get_tag_signature( $translated_token['value'] )
-				) {
+				if ( self::get_tag_signature( $source_token['value'] ) !== self::get_tag_signature( $target_token['value'] ) ) {
 					return $source_string;
 				}
-
-				$filtered_string .= $source_token['value'];
-
+				$output .= self::merge_translatable_tag_attributes( $source_token['value'], $target_token['value'] );
 				continue;
 			}
 
-			$source_value = $source_token['value'];
-
-			$translated_value = $translated_token['value'];
-
-			// Preserve original whitespace-only nodes.
-			if ( '' === trim( $source_value ) ) {
-
-				$filtered_string .= $source_value;
-
+			// Comments and declarations are structural source content, not text.
+			if ( 'raw' === $source_token['type'] ) {
+				if ( $source_token['value'] !== $target_token['value'] ) {
+					return $source_string;
+				}
+				$output .= $source_token['value'];
 				continue;
 			}
 
-			// Prevent translation from deleting source text.
-			if ( '' === trim( $translated_value ) ) {
-
-				$filtered_string .= $source_value;
-
+			$source_text = $source_token['value'];
+			$target_text = $target_token['value'];
+			if ( '' === trim( $source_text ) || '' === trim( $target_text ) || $source_text === $target_text ) {
+				$output .= $source_text;
 				continue;
 			}
 
-			if ( $source_value === $translated_value ) {
-
-				$filtered_string .= $source_value;
-
-				continue;
-			}
-
-			/*
-			 * Sanitize the dynamic translated text node.
-			 */
-			$safe_value = self::sanitize_translated_text_node(
-				$source_value,
-				$translated_value
-			);
-
-			$filtered_string .= $safe_value;
+			$output .= self::sanitize_translated_text_node( $source_text, $target_text );
 		}
 
-		// Return the complete reconstructed HTML fragment.
-		return $filtered_string;
+		return $output;
 	}
 
-	/**
-	 * Contains html markup.
-	 *
-	 * @param string $value Value.
-	 * @return bool
-	 */
-	private static function contains_html_markup(
-		string $value
-	): bool {
-
-		return 1 === preg_match(
-			'~(?:<!--|<!\[CDATA\[|<!DOCTYPE\b|</?[a-z][a-z0-9:-]*(?:\s|/?>))~i',
-			$value
-		);
+	/** Determine whether a value contains recognizable HTML markup. */
+	private static function contains_html_markup( string $value ): bool {
+		return 1 === preg_match( '~(?:<!--|<!\\[CDATA\\[|<!DOCTYPE\\b|</?[a-z][a-z0-9:-]*(?:\\s|/?>))~i', $value );
 	}
 
-	/**
-	 * Sanitize translated text node.
-	 *
-	 * @param string $source_value Source value.
-	 * @param string $translated_value Translated value.
-	 * @return string
-	 */
-	private static function sanitize_translated_text_node(
-		string $source_value,
-		string $translated_value
-	): string {
+	/** Escape a translated HTML text node and retain source edge whitespace. */
+	private static function sanitize_translated_text_node( string $source_value, string $translated_value ): string {
+		$source_decoded = html_entity_decode( $source_value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+		$target_decoded = html_entity_decode( $translated_value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 
-		// Decode HTML entities before sanitization.
-		$source_decoded = html_entity_decode(
-			$source_value,
-			ENT_QUOTES | ENT_HTML5,
-			'UTF-8'
-		);
-
-		$translated_decoded = html_entity_decode(
-			$translated_value,
-			ENT_QUOTES | ENT_HTML5,
-			'UTF-8'
-		);
-
-		if (
-		1 !== preg_match( '//u', $translated_decoded ) ||
-		'' === trim( $translated_decoded )
-		) {
+		if ( 1 !== preg_match( '//u', $target_decoded ) || '' === trim( $target_decoded ) ) {
 			return $source_value;
 		}
-
-		// Preserve source leading whitespace.
-		$leading = '';
-
-		if (
-		preg_match(
-			'/\A[\s\p{Z}]+/u',
-			$source_decoded,
-			$matches
-		)
-		) {
-			$leading = $matches[0];
-		}
-
-		// Preserve source trailing whitespace.
-		$trailing = '';
-
-		if (
-		preg_match(
-			'/[\s\p{Z}]+\z/u',
-			$source_decoded,
-			$matches
-		)
-		) {
-			$trailing = $matches[0];
-		}
-
-		// Keep translated text without changing its meaning.
-		$translated_core = preg_replace(
-			'/\A[\s\p{Z}]+|[\s\p{Z}]+\z/u',
-			'',
-			$translated_decoded
-		);
-
-		if (
-		! is_string( $translated_core ) ||
-		'' === $translated_core
-		) {
-			return $source_value;
-		}
-
-		// Escape only HTML text content.
-		$safe_value = esc_html( $translated_core );
-
-		return $leading . $safe_value . $trailing;
-	}
-
-	/**
-	 * Preserve outer whitespace.
-	 *
-	 * @param string $source Source string.
-	 * @param string $translated Translated value.
-	 * @return string
-	 */
-	private static function preserve_outer_whitespace(
-		string $source,
-		string $translated
-	): string {
 
 		$leading  = '';
 		$trailing = '';
-
-		if ( preg_match( '/\A[\s\p{Z}]+/u', $source, $matches ) ) {
+		if ( preg_match( '/\\A[\\s\\p{Z}]+/u', $source_decoded, $matches ) ) {
 			$leading = $matches[0];
 		}
-
-		if ( preg_match( '/[\s\p{Z}]+\z/u', $source, $matches ) ) {
+		if ( preg_match( '/[\\s\\p{Z}]+\\z/u', $source_decoded, $matches ) ) {
 			$trailing = $matches[0];
 		}
 
+		$core = preg_replace( '/\\A[\\s\\p{Z}]+|[\\s\\p{Z}]+\\z/u', '', $target_decoded );
+		if ( ! is_string( $core ) || '' === $core ) {
+			return $source_value;
+		}
+
+		return $leading . esc_html( $core ) . $trailing;
+	}
+
+	/** Preserve leading and trailing whitespace from the source string. */
+	private static function preserve_outer_whitespace( string $source, string $translated ): string {
+		$leading  = '';
+		$trailing = '';
+		if ( preg_match( '/\\A[\\s\\p{Z}]+/u', $source, $matches ) ) {
+			$leading = $matches[0];
+		}
+		if ( preg_match( '/[\\s\\p{Z}]+\\z/u', $source, $matches ) ) {
+			$trailing = $matches[0];
+		}
 		return $leading . trim( $translated ) . $trailing;
 	}
 
-	/**
-	 * Split HTML into tags and text nodes while recording byte offsets.
-	 *
-	 * This scanner recognizes quoted attributes containing " > " characters.
-	 *
-	 * @param string $html HTML fragment.
-	 * @return array
-	 */
+	/** Protect literal less-than characters without hiding real HTML tags. */
+	private static function protect_non_tag_lt( string $value, string $token ): string {
+		if ( false === strpos( $value, '<' ) ) {
+			return $value;
+		}
+		$result = preg_replace_callback(
+			'~<!--.*?-->|<!\\[CDATA\\[.*?\\]\\]>|<!DOCTYPE\\b[^>]*>|</?[a-z][a-z0-9:-]*(?:\\s[^<>]*?)?\\s*/?>|<~is',
+			static function ( array $matches ) use ( $token ): string {
+				return '<' === $matches[0] ? $token : $matches[0];
+			},
+			$value
+		);
+		return null === $result ? $value : $result;
+	}
+
+	/** Merge only approved translated attributes already present on the source tag. */
+	private static function merge_translatable_tag_attributes( string $source_tag, string $translated_tag ): string {
+		$parsed = self::parse_html_tag( $source_tag );
+		if ( false === $parsed || $parsed['closing'] || $parsed['declaration'] || $source_tag === $translated_tag ) {
+			return $source_tag;
+		}
+
+		$allowed = array( 'alt', 'title', 'aria-label', 'aria-description', 'placeholder' );
+		$result  = $source_tag;
+		foreach ( $allowed as $attribute ) {
+			$pattern = '~(?<![\\w:-])(' . preg_quote( $attribute, '~' ) . ')(\\s*=\\s*)(["\\\'])(.*?)\\3~is';
+			if ( ! preg_match( $pattern, $translated_tag, $target_match ) ) {
+				continue;
+			}
+			$new_value = html_entity_decode( $target_match[4], ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$new_value = trim( wp_strip_all_tags( $new_value, false ) );
+			if ( '' === $new_value || 1 !== preg_match( '//u', $new_value ) ) {
+				continue;
+			}
+
+			$result = (string) preg_replace_callback(
+				$pattern,
+				static function ( array $source_match ) use ( $new_value ): string {
+					$old_value = trim( html_entity_decode( $source_match[4], ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+					if ( '' === $old_value || $old_value === $new_value ) {
+						return $source_match[0];
+					}
+					return $source_match[1] . $source_match[2] . $source_match[3] . esc_attr( $new_value ) . $source_match[3];
+				},
+				$result,
+				1
+			);
+		}
+		return $result;
+	}
+
+	/** Tokenize a fragment without splitting quoted attribute values. */
 	private static function tokenize_html( string $html ): array {
 		$tokens = array();
 		$length = strlen( $html );
 		$offset = 0;
-		$depth  = 0;
+		$limit  = 10000;
 
 		while ( $offset < $length ) {
-			if ( $depth > 200 ) {
+			if ( count( $tokens ) >= $limit ) {
 				return array();
 			}
-
 			if ( '<' !== $html[ $offset ] ) {
-				$next_tag = strpos( $html, '<', $offset );
-
-				if ( false === $next_tag ) {
-					$next_tag = $length;
+				$next = strpos( $html, '<', $offset );
+				if ( false === $next ) {
+					$next = $length;
 				}
-
 				$tokens[] = array(
 					'type'  => 'text',
-					'value' => substr( $html, $offset, $next_tag - $offset ),
-					'start' => $offset,
+					'value' => substr( $html, $offset, $next - $offset ),
 				);
-
-				$offset = $next_tag;
+				$offset   = $next;
 				continue;
 			}
 
-			// Handle HTML comments as indivisible tokens.
-			if ( substr( $html, $offset, 4 ) === '<!--' ) {
-				$comment_end = strpos( $html, '-->', $offset + 4 );
-
-				if ( false === $comment_end ) {
-					return array();
+			if ( ! preg_match( '~^<(?:[a-z][a-z0-9:-]*(?:\\s|/?>)|/\\s*[a-z])|^<!|^<\\?~i', substr( $html, $offset ) ) ) {
+				$next = strpos( $html, '<', $offset + 1 );
+				if ( false === $next ) {
+					$next = $length;
 				}
-
-				$end = $comment_end + 3;
-			} else {
-				$quote = null;
-				$end   = null;
-
-				for ( $i = $offset + 1; $i < $length; $i++ ) {
-					$char = $html[ $i ];
-
-					if ( null !== $quote ) {
-						if ( $char === $quote ) {
-							$quote = null;
-						}
-						continue;
-					}
-
-					if ( '"' === $char || "'" === $char ) {
-						$quote = $char;
-						continue;
-					}
-
-					if ( '>' === $char ) {
-						$end = $i + 1;
-						break;
-					}
-				}
-
-				if ( null === $end ) {
-					return array();
-				}
+				$tokens[] = array(
+					'type'  => 'text',
+					'value' => substr( $html, $offset, $next - $offset ),
+				);
+				$offset   = $next;
+				continue;
 			}
 
+			if ( 0 === strpos( substr( $html, $offset ), '<!--' ) ) {
+				$end = strpos( $html, '-->', $offset + 4 );
+				if ( false === $end ) {
+					return array();
+				}
+				$end     += 3;
+				$tokens[] = array(
+					'type'  => 'raw',
+					'value' => substr( $html, $offset, $end - $offset ),
+				);
+				$offset   = $end;
+				continue;
+			}
+
+			$quote = null;
+			$end   = null;
+			for ( $i = $offset + 1; $i < $length; $i++ ) {
+				$char = $html[ $i ];
+				if ( null !== $quote ) {
+					if ( $char === $quote ) {
+						$quote = null;
+					}
+					continue;
+				}
+				if ( '"' === $char || "'" === $char ) {
+					$quote = $char;
+					continue;
+				}
+				if ( '>' === $char ) {
+					$end = $i + 1;
+					break;
+				}
+			}
+			if ( null === $end ) {
+				return array();
+			}
+			$tag = substr( $html, $offset, $end - $offset );
+			if ( false === self::parse_html_tag( $tag ) ) {
+				return array();
+			}
 			$tokens[] = array(
 				'type'  => 'tag',
-				'value' => substr( $html, $offset, $end - $offset ),
-				'start' => $offset,
+				'value' => $tag,
 			);
-
-			$offset = $end;
-			++$depth;
+			$offset   = $end;
 		}
-
 		return $tokens;
 	}
 
-	/**
-	 * Identify a tag's structural signature, ignoring its attributes.
-	 *
-	 * @param string $tag HTML tag token.
-	 * @return string
-	 */
-	private static function get_tag_signature( string $tag ): string {
-		if ( preg_match( '~^<\s*!\s*~', $tag ) ) {
-			return strtolower( $tag );
+	/** Parse and validate one HTML tag token. */
+	private static function parse_html_tag( string $tag ) {
+		if ( preg_match( '~^<!|^<\\?~', $tag ) ) {
+			return array(
+				'declaration'  => true,
+				'closing'      => false,
+				'name'         => '',
+				'void'         => false,
+				'self_closing' => true,
+			);
 		}
-
-		if (
-		! preg_match(
-			'~^<\s*(/?)\s*([a-z][a-z0-9:-]*)\b~i',
-			$tag,
-			$matches
-		)
-		) {
-			return $tag;
+		if ( ! preg_match( '~^<\\s*(/?)\\s*([a-z][a-z0-9:-]*)\\b(.*?)>$~is', $tag, $matches ) ) {
+			return false;
 		}
-
-		return strtolower( $matches[1] . $matches[2] );
+		$closing = '/' === $matches[1];
+		$name    = strtolower( $matches[2] );
+		$tail    = $matches[3];
+		$voids   = array( 'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'param', 'source', 'track', 'wbr' );
+		$void    = in_array( $name, $voids, true );
+		$self    = ! $closing && (bool) preg_match( '~/\\s*$~', $tail );
+		if ( $closing && ( '' !== trim( $tail ) || ! preg_match( '~^<\\s*/\\s*[a-z][a-z0-9:-]*\\s*>$~i', $tag ) ) ) {
+			return false;
+		}
+		if ( $closing && $void ) {
+			return false;
+		}
+		if ( $self && ! $void ) {
+			return false;
+		}
+		return array(
+			'declaration'  => false,
+			'closing'      => $closing,
+			'name'         => $name,
+			'void'         => $void,
+			'self_closing' => $self,
+		);
 	}
 
+	/** Validate balanced nesting and reject malformed or unsupported structures. */
+	private static function validate_html_structure( array $tokens ): bool {
+		$stack = array();
+		foreach ( $tokens as $token ) {
+			if ( 'tag' !== $token['type'] ) {
+				continue;
+			}
+			$tag = self::parse_html_tag( $token['value'] );
+			if ( false === $tag ) {
+				return false;
+			}
+			if ( $tag['declaration'] || $tag['void'] || $tag['self_closing'] ) {
+				continue;
+			}
+			if ( $tag['closing'] ) {
+				$last = array_pop( $stack );
+				if ( $last !== $tag['name'] ) {
+					return false;
+				}
+			} else {
+				$stack[] = $tag['name'];
+				if ( count( $stack ) > 200 ) {
+					return false;
+				}
+			}
+		}
+		return empty( $stack );
+	}
+
+	/** Return a normalized structural signature, ignoring attribute values. */
+	private static function get_tag_signature( string $tag ): string {
+		$parsed = self::parse_html_tag( $tag );
+		if ( false === $parsed ) {
+			return '';
+		}
+		if ( $parsed['declaration'] ) {
+			return strtolower( $tag );
+		}
+		return implode( ':', array( $parsed['closing'] ? 'closing' : 'opening', $parsed['name'], $parsed['void'] ? 'void' : 'normal' ) );
+	}
 
 
 	/**
@@ -688,7 +651,7 @@ class Translate {
 
 				if ( null !== $found ) {
 					$results[ $idx ] = array(
-						'translated' => $found,
+						'translated' => self::sanitize_string( (string) $str, $found ),
 						'cached'     => false,
 						'hash'       => $hash,
 					);
@@ -713,7 +676,7 @@ class Translate {
 
 			if ( isset( $cached_map[ $hash ] ) ) {
 				$results[ $idx ] = array(
-					'translated' => $cached_map[ $hash ],
+					'translated' => self::sanitize_string( (string) $str, (string) $cached_map[ $hash ] ),
 					'cached'     => true,
 					'hash'       => $hash,
 				);
@@ -757,10 +720,13 @@ class Translate {
 				$trans = Dom_Filter::decode_unicode_escapes( $trans );
 			}
 
-			// Restore protected hyphens.
+			// Restore protected hyphens before validating the final output.
 			$trans = str_replace( '[TS_HYPEN_PROTECTED]', '-', $trans );
 
-			// Save translation to cache.
+			$source = (string) $strings_array[ $idx ];
+			$trans  = self::sanitize_string( $source, $trans );
+
+			// Cache only the validated translation, never raw provider output.
 			if ( $should_cache && '' !== trim( $trans ) && md5( $trans ) !== $hash ) {
 				Hashing_Db::save_translation_result( $hash, $target_lang, $trans );
 			}
