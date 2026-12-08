@@ -143,7 +143,8 @@ export function DashboardApp() {
 
   const handleSaveXml = async (newXml) => {
     try {
-      const res = await dashboardService.saveXmlConfig(xmlModal.builder, newXml);
+      const widgetId = xmlModal.widget?.id || '';
+      const res = await dashboardService.saveXmlConfig(xmlModal.builder, newXml, widgetId);
       showNotice(res.message || sprintf( /* translators: %s: XML text. */ __( '%s configuration saved successfully!', 'translatesense' ), 'XML' ) );
       handleCloseXmlModal();
       loadData();
