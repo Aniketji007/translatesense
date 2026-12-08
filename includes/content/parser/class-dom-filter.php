@@ -322,10 +322,14 @@ class Dom_Filter {
 
 		foreach ( $matches as $match ) {
 			$attribute_name                                = $match[1];
-			$attribute_value                               = substr( $match[0], strpos( $match[0], $match[2] ) + 1, -1 );
+			$quote_char                                    = $match[2];
+			$attribute_value                               = substr( $match[0], strpos( $match[0], $quote_char ) + 1, -1 );
 			$placeholder                                   = '__ts_ph__' . count( self::$attr_placeholders_cache ) . '__ts_ph__';
-			self::$attr_placeholders_cache[ $placeholder ] = $attribute_value;
-			$content                                       = str_replace( $match[0], $attribute_name . '="' . $placeholder . '"', $content );
+			self::$attr_placeholders_cache[ $placeholder ] = array(
+				'quote' => $quote_char,
+				'value' => $attribute_value,
+			);
+			$content                                       = self::str_replace_first( $match[0], $attribute_name . '="' . $placeholder . '"', $content );
 		}
 
 		return $content;
@@ -342,8 +346,15 @@ class Dom_Filter {
 			return $content;
 		}
 
-		foreach ( self::$attr_placeholders_cache as $placeholder => $attribute_value ) {
-			$content = str_replace( $placeholder, $attribute_value, $content );
+		foreach ( self::$attr_placeholders_cache as $placeholder => $entry ) {
+			$quote           = is_array( $entry ) ? (string) ( $entry['quote'] ?? '"' ) : '"';
+			$attribute_value = is_array( $entry ) ? (string) ( $entry['value'] ?? '' ) : (string) $entry;
+			$quoted_search   = '="' . $placeholder . '"';
+			if ( false !== strpos( $content, $quoted_search ) ) {
+				$content = str_replace( $quoted_search, '=' . $quote . $attribute_value . $quote, $content );
+			} else {
+				$content = str_replace( $placeholder, $attribute_value, $content );
+			}
 		}
 
 		self::$attr_placeholders_cache = array();
@@ -548,24 +559,124 @@ class Dom_Filter {
 			return $replaced;
 		}
 
-		// Fallback: compare decoded content.
-		$decoded_original = self::decode_html_string( $original_string );
-
-		if ( false !== strpos( $decoded_original, $filtered ) ) {
-			$replaced = self::str_replace_first(
-				$filtered,
-				$translated_filtered_string,
-				$decoded_original
-			);
-
+		// Fallback: locate the entity-decoded / tag-normalized span inside $original_string
+		// without replacing the entire HTML fragment with entity-decoded output.
+		$replaced = self::replace_decoded_fragment_in_source(
+			$original_string,
+			(string) $filtered,
+			$translated_filtered_string
+		);
+		if ( null !== $replaced ) {
 			self::$cache[ $cache_key ] = $replaced;
-
 			return $replaced;
 		}
 
 		self::$cache[ $cache_key ] = $translated_filtered_string;
 
 		return $translated_filtered_string;
+	}
+
+	/**
+	 * Locate an entity-decoded fragment inside raw source HTML and replace only that byte span,
+	 * preserving outer HTML tags, attributes, and unrelated entities elsewhere in the fragment.
+	 *
+	 * @param string $original_string            Original HTML fragment.
+	 * @param string $filtered                   Filtered (unwrapped/decoded) fragment.
+	 * @param string $translated_filtered_string Translated filtered fragment.
+	 * @return string|null Updated HTML, or null if no unambiguous span matched.
+	 */
+	private static function replace_decoded_fragment_in_source(
+		string $original_string,
+		string $filtered,
+		string $translated_filtered_string
+	): ?string {
+		$trimmed_filtered = trim( $filtered );
+		if ( '' === $trimmed_filtered ) {
+			return null;
+		}
+
+		// Reuse the class decoder so matching handles HTML entities, Unicode escapes,
+		// and the same invisible-character normalization as the filtering stage.
+		$decode = static function ( string $value ): string {
+			return self::decode_html_string( $value );
+		};
+
+		$pattern = '~<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:[^>"\']|"[^"]*"|\'[^\']*\')*>|[^<]+~s';
+		if ( ! preg_match_all( $pattern, $original_string, $orig_matches, PREG_OFFSET_CAPTURE ) ) {
+			return null;
+		}
+		$orig_tokens = $orig_matches[0];
+		$orig_count  = count( $orig_tokens );
+
+		// Case 1: Plain-text filtered fragment (no real HTML tags) — match a single raw text token.
+		if ( 1 !== preg_match( '~(?:<!--|<!\[CDATA\[|</?[a-z][a-z0-9:-]*(?:\s|/?>))~i', $trimmed_filtered ) ) {
+			$norm_target = trim( $decode( $trimmed_filtered ) );
+			for ( $i = 0; $i < $orig_count; $i++ ) {
+				$tok = $orig_tokens[ $i ][0];
+				if ( '' === $tok || '<' === $tok[0] ) {
+					continue;
+				}
+				if ( trim( $decode( $tok ) ) === $norm_target ) {
+					$lead_ws  = preg_match( '/^\s+/u', $tok, $m ) ? strlen( $m[0] ) : 0;
+					$trail_ws = preg_match( '/\s+$/u', $tok, $m ) ? strlen( $m[0] ) : 0;
+					$start    = $orig_tokens[ $i ][1] + $lead_ws;
+					$len      = strlen( $tok ) - $lead_ws - $trail_ws;
+					if ( $len > 0 ) {
+						return substr_replace( $original_string, $translated_filtered_string, $start, $len );
+					}
+				}
+			}
+			return null;
+		}
+
+		// Case 2: Fragment containing HTML tags — match token-for-token against $original_string.
+		if ( ! preg_match_all( $pattern, $trimmed_filtered, $filt_matches ) ) {
+			return null;
+		}
+		$filt_tokens = $filt_matches[0];
+		$filt_count  = count( $filt_tokens );
+		if ( 0 === $filt_count || $filt_count > $orig_count ) {
+			return null;
+		}
+
+		for ( $i = 0; $i <= $orig_count - $filt_count; $i++ ) {
+			$matched = true;
+			for ( $j = 0; $j < $filt_count; $j++ ) {
+				$o_tok = $orig_tokens[ $i + $j ][0];
+				$f_tok = $filt_tokens[ $j ];
+				if ( '' !== $o_tok && '<' === $o_tok[0] ) {
+					if ( '' === $f_tok || '<' !== $f_tok[0] ) {
+						$matched = false;
+						break;
+					}
+					$o_norm = preg_replace( '~\s*/\s*>$~', '>', strtolower( $o_tok ) );
+					$f_norm = preg_replace( '~\s*/\s*>$~', '>', strtolower( $f_tok ) );
+					if ( $o_norm !== $f_norm ) {
+						$matched = false;
+						break;
+					}
+				} else {
+					if ( '' !== $f_tok && '<' === $f_tok[0] ) {
+						$matched = false;
+						break;
+					}
+					if ( trim( $decode( $o_tok ) ) !== trim( $decode( $f_tok ) ) ) {
+						$matched = false;
+						break;
+					}
+				}
+			}
+
+			if ( $matched ) {
+				$first_tok = $orig_tokens[ $i ];
+				$last_tok  = $orig_tokens[ $i + $filt_count - 1 ];
+				$start     = $first_tok[1];
+				$end       = $last_tok[1] + strlen( $last_tok[0] );
+				return substr_replace( $original_string, $translated_filtered_string, $start, $end - $start );
+			}
+		}
+
+		return null;
 	}
 
 	/**
