@@ -745,13 +745,11 @@ class Product_Relationship_Synchronizer extends WC_Base {
 					}
 				}
 
-				// If deleted ID was already stripped by another process/hook, restore source fallback.
-				if ( ! $replaced && ! in_array( $source_id, $new_ids, true ) ) {
-					if ( ! isset( $seen[ $source_id ] ) ) {
-						$seen[ $source_id ] = true;
-						$new_ids[]          = $source_id;
-						$replaced           = true;
-					}
+				// Do not re-add manually unlinked products or trashed/missing source posts.
+				$source_status = function_exists( 'get_post_status' ) ? get_post_status( $source_id ) : false;
+				if ( ! $replaced || ! $source_status || in_array( $source_status, array( 'trash', 'auto-draft' ), true ) ) {
+					self::remove_recovery_mapping( $dep_id, $meta_key, $deleted_product_id );
+					continue;
 				}
 
 				if ( $new_ids !== $current_ids ) {
