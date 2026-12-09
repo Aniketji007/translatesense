@@ -5027,7 +5027,7 @@ class Rest_Api {
 	 * @param string $target_lang Optional target language slug.
 	 * @return bool True if every string belongs to the source post, false otherwise.
 	 */
-	public static function verify_strings_belong_to_post( array $strings, int $post_id, string $target_lang = '' ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by the callback signature or kept for API compatibility.
+	public static function verify_strings_belong_to_post( array $strings, int $post_id, string $target_lang = '' ): bool {
 
 		if ( empty( $strings ) ) {
 			return false;
@@ -5039,20 +5039,15 @@ class Rest_Api {
 			return false;
 		}
 
-		// This endpoint is used for a translation target whose content may be
-		// empty. Resolve its original source post and verify strings only against
-		// that source post's stored package records. Never fall back to the target.
-		if ( ! class_exists( Editor_Integration::class ) ) {
+		if ( ! class_exists( Editor_Integration::class ) || ! class_exists( Hashing_Db::class ) ) {
 			return false;
 		}
 
+		// Determine whether $post_id is already a source post (e.g. bulk translation)
+		// or a target translation post whose source post must be resolved.
 		$source_post_id = absint( Editor_Integration::get_source_post_id( $post_id ) );
 
-		if ( ! $source_post_id || ! get_post( $source_post_id ) ) {
-			return false;
-		}
-
-		if ( ! class_exists( Hashing_Db::class ) ) {
+		if ( ! $source_post_id || ! get_post( $source_post_id ) || ! current_user_can( 'edit_post', $source_post_id ) ) {
 			return false;
 		}
 
@@ -5074,22 +5069,63 @@ class Rest_Api {
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-		$filter_strings = array_column( $allowed_results, 'filter_string' );
-		$string_hashes  = array_column( $allowed_results, 'string_hash' );
+		// If no stored packages were found under the resolved ID and $post_id !== $source_post_id,
+		// do not fall back to the target unless $post_id itself was a non-default source post.
+		$filter_strings = is_array( $allowed_results ) ? array_column( $allowed_results, 'filter_string' ) : array();
+		$string_hashes  = is_array( $allowed_results ) ? array_column( $allowed_results, 'string_hash' ) : array();
 
-		if ( ! is_array( $filter_strings ) || empty( $filter_strings ) ) {
+		$unmatched = array();
+		foreach ( $strings as $submitted ) {
+			if ( ! in_array( $submitted, $filter_strings, true ) && ! in_array( md5( $submitted ), $string_hashes, true ) ) {
+				$unmatched[] = $submitted;
+			}
+		}
+
+		if ( empty( $unmatched ) ) {
+			return true;
+		}
+
+		// Collect authorized runtime media and taxonomy strings returned by /extract-strings.
+		$target_lang     = sanitize_key( $target_lang );
+		$runtime_strings = array();
+		$runtime_hashes  = array();
+		$current_user_id = get_current_user_id();
+
+		if ( '' !== $target_lang ) {
+			$runtime_items = array();
+			if ( Polylang_Bridge::is_media_translation_enabled() ) {
+				$runtime_items = array_merge(
+					$runtime_items,
+					Media_Parser::extract_featured_image_strings( $source_post_id, $target_lang, $current_user_id, true )
+				);
+				if ( 'product' === get_post_type( $source_post_id ) ) {
+					$runtime_items = array_merge(
+						$runtime_items,
+						Media_Parser::extract_product_gallery_strings( $source_post_id, $target_lang, $current_user_id, true )
+					);
+				}
+			}
+
+			$runtime_items = array_merge(
+				$runtime_items,
+				Taxonomy_Parser::extract_strings( $source_post_id, $target_lang, $current_user_id, true )
+			);
+
+			foreach ( $runtime_items as $item ) {
+				if ( isset( $item['value'] ) && is_string( $item['value'] ) && '' !== $item['value'] ) {
+					$runtime_strings[] = $item['value'];
+					$runtime_hashes[]  = md5( $item['value'] );
+				}
+			}
+		}
+
+		if ( empty( $filter_strings ) && empty( $runtime_strings ) ) {
 			return false;
 		}
 
-		// Every submitted string must exactly match a stored source string.
-		// Strict matching prevents type coercion and partial/loose matches.
-		foreach ( $strings as $submitted ) {
-			if ( ! in_array( $submitted, $filter_strings, true ) ) {
-				$hash = md5( $submitted );
-
-				if ( ! in_array( $hash, $string_hashes, true ) ) {
-					return false;
-				}
+		foreach ( $unmatched as $submitted ) {
+			if ( ! in_array( $submitted, $runtime_strings, true ) && ! in_array( md5( $submitted ), $runtime_hashes, true ) ) {
+				return false;
 			}
 		}
 
