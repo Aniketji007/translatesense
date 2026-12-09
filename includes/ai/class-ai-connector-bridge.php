@@ -130,12 +130,12 @@ class Ai_Connector_Bridge {
 			return $custom_error;
 		}
 
+		$provider = sanitize_key( (string) $provider );
+
 		if ( ! in_array( $provider, array( 'openai', 'gemini' ), true ) ) {
 			$custom_error->add( 'invalid_provider', __( 'Invalid Provider', 'translatesense' ) );
 			return $custom_error;
 		}
-
-		$provider = sanitize_key( $provider );
 
 		// Set default prompt if not supplied.
 		if ( empty( $prompt ) ) {
@@ -447,6 +447,10 @@ class Ai_Connector_Bridge {
 				$keys
 			);
 
+			if ( is_wp_error( $parsed ) ) {
+				return $parsed;
+			}
+
 			if ( null === $parsed ) {
 				return new WP_Error(
 					'wp_ai_json_parse_error',
@@ -561,6 +565,9 @@ class Ai_Connector_Bridge {
 				}
 
 				$parsed = $this->parse_batch_json_response( (string) $data['choices'][0]['message']['content'], $keys );
+				if ( is_wp_error( $parsed ) ) {
+					return $parsed;
+				}
 				if ( null === $parsed ) {
 					return new WP_Error( 'openai_json_parse_error', __( 'Could not parse JSON translations from OpenAI response.', 'translatesense' ), array( 'status' => 422 ) );
 				}
@@ -622,16 +629,14 @@ class Ai_Connector_Bridge {
 				}
 
 				$parsed = $this->parse_batch_json_response( (string) $data['candidates'][0]['content']['parts'][0]['text'], $keys );
+				if ( is_wp_error( $parsed ) ) {
+					return $parsed;
+				}
 				if ( null === $parsed ) {
 					return new WP_Error( 'gemini_json_parse_error', __( 'Could not parse JSON translations from Gemini response.', 'translatesense' ), array( 'status' => 422 ) );
 				}
 
 				return $parsed;
-
-			case 'chrome_ai':
-			case 'chrome_local_ai':
-				// Frontend on-device runner handles this; returns original strings if reached on server.
-				return $strings;
 
 			default:
 				return new WP_Error(
@@ -647,7 +652,7 @@ class Ai_Connector_Bridge {
 	 *
 	 * @param string $raw_json Raw JSON.
 	 * @param array  $keys List of keys.
-	 * @return array<string|int, string>|null
+	 * @return array<string|int, string>|WP_Error|null
 	 */
 	private function parse_batch_json_response( string $raw_json, array $keys ) {
 		$clean_json = trim( $raw_json );
@@ -670,7 +675,7 @@ class Ai_Connector_Bridge {
 		if ( count( $keys ) !== count( $translations_seq ) ) {
 			return new WP_Error(
 				'wp_ai_json_parse_error',
-				sprintf( /* translators: %1$d: Number of translations, %2$d: Number of keys, %3$s: Response */ __( 'Number of translations (%1$d) does not match the number of input keys (%2$d). Returned response: %3$s', 'translatesense' ), count( $translations_seq ), count( $keys ), $clean_json ),
+				sprintf( /* translators: %1$d: Number of translations, %2$d: Number of keys */ __( 'Number of translations (%1$d) does not match the number of input keys (%2$d).', 'translatesense' ), count( $translations_seq ), count( $keys ) ),
 				array( 'status' => 422 )
 			);
 		}
