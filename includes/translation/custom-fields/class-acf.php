@@ -70,18 +70,18 @@ class Acf {
 					if ( is_string( $raw_val ) && '' !== trim( $raw_val ) ) {
 						// If value contains only numbers, save as-is without translation.
 						if ( Utils::is_only_numbers( $raw_val ) ) {
-							update_post_meta( $target_post_id, $current_path, $raw_val );
+							update_post_meta( $target_post_id, $current_path, wp_slash( $raw_val ) );
 						} else {
 							$res        = Translate::translate_string( $raw_val, $source_lang, $target_lang, 'custom_field_' . $current_path, $custom_opts );
 							$translated = ! empty( $res['translated'] ) ? (string) $res['translated'] : $raw_val;
 
-							update_post_meta( $target_post_id, $current_path, $translated );
+							update_post_meta( $target_post_id, $current_path, wp_slash( $translated ) );
 						}
 					} else {
-						update_post_meta( $target_post_id, $current_path, $raw_val );
+						update_post_meta( $target_post_id, $current_path, is_string( $raw_val ) ? wp_slash( $raw_val ) : $raw_val );
 					}
 				} else {
-					update_post_meta( $target_post_id, $current_path, $raw_val );
+					update_post_meta( $target_post_id, $current_path, is_string( $raw_val ) ? wp_slash( $raw_val ) : $raw_val );
 				}
 				self::write_reference_key( $target_post_id, $current_path, $field_key );
 				break;
@@ -102,7 +102,7 @@ class Acf {
 					}
 					update_post_meta( $target_post_id, $current_path, $link_target );
 				} else {
-					update_post_meta( $target_post_id, $current_path, $source_val );
+					update_post_meta( $target_post_id, $current_path, is_string( $source_val ) ? wp_slash( $source_val ) : $source_val );
 				}
 				self::write_reference_key( $target_post_id, $current_path, $field_key );
 				break;
@@ -116,7 +116,7 @@ class Acf {
 
 				if ( $row_count > 0 && ! empty( $sub_fields ) ) {
 					for ( $i = 0; $i < $row_count; $i++ ) {
-						self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts, $user_rules );
+						self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts, $user_rules, $action );
 					}
 				}
 				break;
@@ -135,13 +135,13 @@ class Acf {
 					$layout_order = Utils::safe_unserialize( $layout_order );
 				}
 
-				update_post_meta( $target_post_id, $current_path, $layout_order );
+				update_post_meta( $target_post_id, $current_path, is_string( $layout_order ) ? wp_slash( $layout_order ) : $layout_order );
 				self::write_reference_key( $target_post_id, $current_path, $field_key );
 
 				if ( is_array( $layout_order ) ) {
 					foreach ( $layout_order as $i => $layout_name ) {
 						$sub_fields = $layout_lookup[ $layout_name ] ?? array();
-						self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts, $user_rules );
+						self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts, $user_rules, $action );
 					}
 				}
 				break;
@@ -151,7 +151,7 @@ class Acf {
 				self::write_reference_key( $target_post_id, $current_path, $field_key );
 
 				if ( is_array( $sub_fields ) ) {
-					self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, $current_path, $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts, $user_rules );
+					self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, $current_path, $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts, $user_rules, $action );
 				}
 				break;
 
@@ -225,7 +225,7 @@ class Acf {
 
 			default:
 				$raw_val = get_post_meta( $source_post_id, $current_path, true );
-				update_post_meta( $target_post_id, $current_path, $raw_val );
+				update_post_meta( $target_post_id, $current_path, is_string( $raw_val ) ? wp_slash( $raw_val ) : $raw_val );
 				self::write_reference_key( $target_post_id, $current_path, $field_key );
 				break;
 		}
@@ -257,7 +257,8 @@ class Acf {
 		bool $is_existing,
 		array $resolved_rules,
 		array $custom_opts,
-		array $user_rules = array()
+		array $user_rules = array(),
+		string $parent_action = ''
 	): void {
 		if ( empty( $sub_fields ) || ! is_array( $sub_fields ) ) {
 			return;
@@ -285,6 +286,10 @@ class Acf {
 
 			if ( Custom_Field_Rule_Resolver::ACTION_IGNORE === $sub_action ) {
 				continue;
+			}
+
+			if ( in_array( $parent_action, array( Custom_Field_Rule_Resolver::ACTION_COPY, Custom_Field_Rule_Resolver::ACTION_COPY_ONCE ), true ) ) {
+				$sub_action = $parent_action;
 			}
 
 			if ( Custom_Field_Rule_Resolver::ACTION_COPY_ONCE === $sub_action && $is_existing && metadata_exists( 'post', $target_post_id, $sub_path ) ) {
@@ -330,6 +335,10 @@ class Acf {
 	 * @param string $target_lang Target language code.
 	 */
 	public static function map_attachment_id( int $attachment_id, string $target_lang ): int {
+		if ( ! Polylang_Bridge::is_media_translation_enabled() ) {
+			return $attachment_id;
+		}
+
 		if ( $attachment_id > 0 && function_exists( 'pll_get_post' ) ) {
 			$trans = pll_get_post( $attachment_id, $target_lang );
 			if ( is_numeric( $trans ) && (int) $trans > 0 ) {
