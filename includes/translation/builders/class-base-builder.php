@@ -239,6 +239,9 @@ abstract class Base_Builder {
 			);
 
 			if ( is_wp_error( $translated_taxonomies ) ) {
+				if ( 'product' === $source_post->post_type ) {
+					Product_Attribute_Translator::clear_current_context();
+				}
 				return $translated_taxonomies;
 			}
 		} else {
@@ -261,7 +264,7 @@ abstract class Base_Builder {
 			);
 
 			if ( 'product' === $source_post->post_type ) {
-				$gallery_media_result = Media_Translator::prepare_product_gallery_for_post(
+				$gallery_media_result           = Media_Translator::prepare_product_gallery_for_post(
 					$post_id,
 					$target_lang,
 					(string) $source_lang,
@@ -269,6 +272,7 @@ abstract class Base_Builder {
 					$in_memory_translations,
 					$taxonomy_options
 				);
+				$create_args['gallery_handled'] = true;
 			}
 		}
 
@@ -282,6 +286,9 @@ abstract class Base_Builder {
 		);
 
 		if ( is_wp_error( $created_post_id ) ) {
+			if ( 'product' === $source_post->post_type ) {
+				Product_Attribute_Translator::clear_current_context();
+			}
 			return $created_post_id;
 		}
 

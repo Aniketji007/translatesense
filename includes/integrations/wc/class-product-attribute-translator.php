@@ -65,10 +65,15 @@ class Product_Attribute_Translator extends WC_Base {
 	 * @param array  $context        Translation context.
 	 */
 	public function translate( int $source_post_id, int $target_post_id, string $target_lang, bool $is_existing = false, array $sync_result = array(), array $context = array() ): void {
-		self::translate_attributes( $source_post_id, $target_post_id, $target_lang, $is_existing, $sync_result, $context );
-		self::synchronize_downloads_and_note( $source_post_id, $target_post_id, $target_lang, $context );
-		Media_Translator::synchronize_product_gallery( $source_post_id, $target_post_id, $target_lang, $context, $is_existing );
-		self::clear_current_context();
+		try {
+			self::translate_attributes( $source_post_id, $target_post_id, $target_lang, $is_existing, $sync_result, $context );
+			self::synchronize_downloads_and_note( $source_post_id, $target_post_id, $target_lang, $context );
+			if ( empty( $context['gallery_handled'] ) ) {
+				Media_Translator::synchronize_product_gallery( $source_post_id, $target_post_id, $target_lang, $context, $is_existing );
+			}
+		} finally {
+			self::clear_current_context();
+		}
 	}
 
 	/**
@@ -545,6 +550,10 @@ class Product_Attribute_Translator extends WC_Base {
 	public static function process_product_attributes( WC_Product $source_product, WC_Product $target_product, string $source_lang, string $target_lang, array $context = array() ): void {
 		$source_attributes = $source_product->get_attributes();
 		if ( empty( $source_attributes ) ) {
+			if ( ! empty( $target_product->get_attributes() ) ) {
+				$target_product->set_attributes( array() );
+				$target_product->save();
+			}
 			return;
 		}
 
@@ -764,23 +773,37 @@ class Product_Attribute_Translator extends WC_Base {
 				continue;
 			}
 
-			// Custom attribute mapping is positional because translated labels can change the key.
+			// Custom attribute mapping falls back to positional order while avoiding collisions when positions tie.
 			$source_options = array_values( (array) $source_attr->get_options() );
-			$target_attr    = $target_attributes[ $attr_key ] ?? null;
+			$target_attr    = null;
+			$matched_key    = null;
+
+			if ( isset( $target_attributes[ $attr_key ] ) && ! isset( $matched_target_keys[ $attr_key ] ) ) {
+				$matched_key = $attr_key;
+				$target_attr = $target_attributes[ $attr_key ];
+			}
 
 			if ( ! $target_attr instanceof WC_Product_Attribute ) {
-				$source_key  = sanitize_title( (string) $source_attr->get_name() );
-				$target_attr = $target_attributes[ $source_key ] ?? null;
+				$source_key = sanitize_title( (string) $source_attr->get_name() );
+				if ( isset( $target_attributes[ $source_key ] ) && ! isset( $matched_target_keys[ $source_key ] ) ) {
+					$matched_key = $source_key;
+					$target_attr = $target_attributes[ $source_key ];
+				}
 			}
 
 			if ( ! $target_attr instanceof WC_Product_Attribute ) {
 				$source_position = (int) $source_attr->get_position();
-				foreach ( $target_attributes as $candidate ) {
-					if ( $candidate instanceof WC_Product_Attribute && ! $candidate->is_taxonomy() && (int) $candidate->get_position() === $source_position ) {
+				foreach ( $target_attributes as $candidate_key => $candidate ) {
+					if ( ! isset( $matched_target_keys[ $candidate_key ] ) && $candidate instanceof WC_Product_Attribute && ! $candidate->is_taxonomy() && (int) $candidate->get_position() === $source_position ) {
+						$matched_key = $candidate_key;
 						$target_attr = $candidate;
 						break;
 					}
 				}
+			}
+
+			if ( null !== $matched_key ) {
+				$matched_target_keys[ $matched_key ] = true;
 			}
 
 			$target_key = $attr_key;
