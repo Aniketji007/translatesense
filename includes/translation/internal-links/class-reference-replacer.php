@@ -62,13 +62,13 @@ class Reference_Replacer {
 	 * @param string $target_language Target language code.
 	 * @return mixed
 	 */
-	public function replace_content( $content, array $url_map, array $media_id_map, array $media_url_map, string $target_language ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by the callback signature or kept for API compatibility.
+	public function replace_content( $content, array $url_map, array $media_id_map, array $media_url_map, string $target_language, bool $in_media_context = false, bool $in_link_context = false ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by the callback signature or kept for API compatibility.
 		if ( null === $content || '' === $content || is_bool( $content ) || is_int( $content ) || is_float( $content ) ) {
 			return $content;
 		}
 
 		if ( is_array( $content ) ) {
-			return $this->replace_array_references( $content, $url_map, $media_id_map, $media_url_map, '' );
+			return $this->replace_array_references( $content, $url_map, $media_id_map, $media_url_map, '', 0, $in_media_context, $in_link_context );
 		}
 
 		if ( ! is_string( $content ) ) {
@@ -82,7 +82,7 @@ class Reference_Replacer {
 			( ( 0 === strpos( $trimmed, '{' ) ) && ( '}' === substr( $trimmed, -1 ) ) ) ) {
 			$decoded = json_decode( $trimmed, true );
 			if ( is_array( $decoded ) && json_last_error() === JSON_ERROR_NONE ) {
-				$updated = $this->replace_array_references( $decoded, $url_map, $media_id_map, $media_url_map, '' );
+				$updated = $this->replace_array_references( $decoded, $url_map, $media_id_map, $media_url_map, '', 0, $in_media_context, $in_link_context );
 				$encoded = wp_json_encode( $updated, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 				return is_string( $encoded ) ? $encoded : $content;
 			}
@@ -99,17 +99,19 @@ class Reference_Replacer {
 	 * @param array  $url_map URL map.
 	 * @param array  $media_id_map Media ID map.
 	 * @param array  $media_url_map Media URL map.
-	 * @param string $parent_key Parent key.
-	 * @param int    $depth Nesting depth.
+	 * @param string $parent_key       Parent key.
+	 * @param int    $depth            Nesting depth.
+	 * @param bool   $in_media_context Whether a parent array node established media context.
+	 * @param bool   $in_link_context  Whether a parent array node established link context.
 	 * @return array
 	 */
-	public function replace_array_references( array $data, array $url_map, array $media_id_map, array $media_url_map, string $parent_key = '', int $depth = 0 ): array {
+	public function replace_array_references( array $data, array $url_map, array $media_id_map, array $media_url_map, string $parent_key = '', int $depth = 0, bool $in_media_context = false, bool $in_link_context = false ): array {
 		if ( $depth > 30 ) {
 			return $data;
 		}
 
-		$is_media_context = (bool) preg_match( '/image|media|gallery|video|audio|background|poster|attachment|icon|slide/i', $parent_key );
-		$is_link_context  = (bool) preg_match( '/link|url|button_link|website_link/i', $parent_key );
+		$is_media_context = $in_media_context || (bool) preg_match( '/image|media|gallery|video|audio|background|poster|attachment|icon|slide/i', $parent_key );
+		$is_link_context  = $in_link_context || (bool) preg_match( '/link|url|button_link|website_link/i', $parent_key );
 
 		foreach ( $data as $key => &$item ) {
 			$key_str = (string) $key;
@@ -157,12 +159,18 @@ class Reference_Replacer {
 				continue;
 			}
 
-			// 4. Recurse into arrays
+			// Preserve context for both nested arrays and JSON strings.
+			$is_numeric_key  = ctype_digit( $key_str );
+			$is_link_key     = ! $is_numeric_key && (bool) preg_match( '/^(?:link|url|href|button_link|website_link)$|_link$|_url$/i', $key_str );
+			$is_media_key    = ! $is_numeric_key && (bool) preg_match( '/image|media|gallery|video|audio|background|poster|attachment|icon|slide/i', $key_str );
+			$child_media_ctx = $is_numeric_key ? $is_media_context : ( $is_link_key ? false : ( $is_media_key || $is_media_context ) );
+			$child_link_ctx  = $is_numeric_key ? $is_link_context : ( $is_link_key || ( ! $is_media_key && $is_link_context ) );
+
 			if ( is_array( $item ) ) {
-				$item = $this->replace_array_references( $item, $url_map, $media_id_map, $media_url_map, $key_str, $depth + 1 );
+				$item = $this->replace_array_references( $item, $url_map, $media_id_map, $media_url_map, $key_str, $depth + 1, $child_media_ctx, $child_link_ctx );
 			} elseif ( is_string( $item ) ) {
 				// Inner JSON or HTML content inside an array field.
-				$item = $this->replace_content( $item, $url_map, $media_id_map, $media_url_map, '' );
+				$item = $this->replace_content( $item, $url_map, $media_id_map, $media_url_map, '', $child_media_ctx, $child_link_ctx );
 			}
 		}
 		unset( $item );

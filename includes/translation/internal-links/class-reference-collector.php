@@ -56,7 +56,7 @@ class Reference_Collector {
 	 * @param string   $parent_key Parent key.
 	 * @param int      $depth Nesting depth.
 	 */
-	protected function extract_from_value( $value, array &$urls, array &$attachment_ids, array &$media_urls, string $parent_key = '', int $depth = 0 ): void {
+	protected function extract_from_value( $value, array &$urls, array &$attachment_ids, array &$media_urls, string $parent_key = '', int $depth = 0, bool $in_media_context = false ): void {
 		if ( $depth > 30 || null === $value ) {
 			return;
 		}
@@ -72,7 +72,7 @@ class Reference_Collector {
 				( ( 0 === strpos( $trimmed, '{' ) ) && ( '}' === substr( $trimmed, -1 ) ) ) ) {
 				$decoded = json_decode( $trimmed, true );
 				if ( is_array( $decoded ) && json_last_error() === JSON_ERROR_NONE ) {
-					$this->extract_from_array( $decoded, $urls, $attachment_ids, $media_urls, $parent_key, $depth + 1 );
+					$this->extract_from_array( $decoded, $urls, $attachment_ids, $media_urls, $parent_key, $depth + 1, $in_media_context );
 					return;
 				}
 			}
@@ -83,7 +83,7 @@ class Reference_Collector {
 		}
 
 		if ( is_array( $value ) ) {
-			$this->extract_from_array( $value, $urls, $attachment_ids, $media_urls, $parent_key, $depth + 1 );
+			$this->extract_from_array( $value, $urls, $attachment_ids, $media_urls, $parent_key, $depth + 1, $in_media_context );
 		}
 	}
 
@@ -94,11 +94,12 @@ class Reference_Collector {
 	 * @param string[] $urls List of URLs.
 	 * @param int[]    $attachment_ids Attachment ids.
 	 * @param string[] $media_urls Media urls.
-	 * @param string   $parent_key Parent key.
-	 * @param int      $depth Nesting depth.
+	 * @param string   $parent_key       Parent key.
+	 * @param int      $depth            Nesting depth.
+	 * @param bool     $in_media_context Whether a parent array node established media context.
 	 */
-	protected function extract_from_array( array $data, array &$urls, array &$attachment_ids, array &$media_urls, string $parent_key = '', int $depth = 0 ): void {
-		$is_media_context = (bool) preg_match( '/image|media|gallery|video|audio|background|poster|attachment|icon|slide/i', $parent_key );
+	protected function extract_from_array( array $data, array &$urls, array &$attachment_ids, array &$media_urls, string $parent_key = '', int $depth = 0, bool $in_media_context = false ): void {
+		$is_media_context = $in_media_context || (bool) preg_match( '/image|media|gallery|video|audio|background|poster|attachment|icon|slide/i', $parent_key );
 
 		foreach ( $data as $key => $item ) {
 			$key_str = (string) $key;
@@ -129,11 +130,16 @@ class Reference_Collector {
 				continue;
 			}
 
-			// Recurse into arrays.
+			// Recurse while preserving media context across numeric indexes and JSON strings.
+			$is_numeric_key  = ctype_digit( $key_str );
+			$is_link_key     = ! $is_numeric_key && (bool) preg_match( '/^(?:link|url|href|button_link|website_link)$|_link$|_url$/i', $key_str );
+			$is_media_key    = ! $is_numeric_key && (bool) preg_match( '/image|media|gallery|video|audio|background|poster|attachment|icon|slide/i', $key_str );
+			$child_media_ctx = $is_numeric_key ? $is_media_context : ( $is_link_key ? false : ( $is_media_key || $is_media_context ) );
+
 			if ( is_array( $item ) ) {
-				$this->extract_from_array( $item, $urls, $attachment_ids, $media_urls, $key_str, $depth + 1 );
+				$this->extract_from_array( $item, $urls, $attachment_ids, $media_urls, $key_str, $depth + 1, $child_media_ctx );
 			} elseif ( is_string( $item ) ) {
-				$this->extract_from_value( $item, $urls, $attachment_ids, $media_urls, $key_str, $depth + 1 );
+				$this->extract_from_value( $item, $urls, $attachment_ids, $media_urls, $key_str, $depth + 1, $child_media_ctx );
 			}
 		}
 	}
