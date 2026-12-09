@@ -54,6 +54,11 @@ class Xml_Engine {
 	const TRANSIENT_MERGED_BUILDER = 'translatesense_merged_xml_';
 
 	/**
+	 * Transient key for compiled parsed XML rules.
+	 */
+	const TRANSIENT_PARSED_RULES = 'translatesense_parsed_xml_rules';
+
+	/**
 	 * Cached builder instances.
 	 *
 	 * @var array<string, Base_Builder>|null
@@ -122,6 +127,7 @@ class Xml_Engine {
 	public static function invalidate_transients(): void {
 		delete_transient( self::TRANSIENT_MERGED_XML );
 		delete_transient( self::TRANSIENT_ACTIVE_PLUGINS );
+		delete_transient( self::TRANSIENT_PARSED_RULES );
 		foreach ( self::BUILDERS as $b ) {
 			delete_transient( self::TRANSIENT_MERGED_BUILDER . $b );
 		}
@@ -896,14 +902,23 @@ class Xml_Engine {
 			$force_reload = true;
 		}
 
-		if ( null !== self::$parsed_rules && ! $force_reload ) {
-			if ( 'all' === $editor || 'core' === $editor ) {
-				return self::$parsed_rules;
+		if ( ! $force_reload ) {
+			if ( null === self::$parsed_rules ) {
+				$cached_rules = get_transient( self::TRANSIENT_PARSED_RULES );
+				if ( is_array( $cached_rules ) && isset( $cached_rules['gutenberg'], $cached_rules['elementor'] ) ) {
+					self::$parsed_rules = $cached_rules;
+				}
 			}
-			if ( 'classic' === $editor ) {
-				return array();
+
+			if ( null !== self::$parsed_rules ) {
+				if ( 'all' === $editor || 'core' === $editor ) {
+					return self::$parsed_rules;
+				}
+				if ( 'classic' === $editor ) {
+					return array();
+				}
+				return self::$parsed_rules[ $editor ] ?? array();
 			}
-			return self::$parsed_rules[ $editor ] ?? array();
 		}
 
 		$rules = array(
@@ -928,6 +943,7 @@ class Xml_Engine {
 		}
 
 		self::$parsed_rules = $rules;
+		set_transient( self::TRANSIENT_PARSED_RULES, $rules, DAY_IN_SECONDS );
 
 		if ( 'all' === $editor || 'core' === $editor ) {
 			return self::$parsed_rules;
