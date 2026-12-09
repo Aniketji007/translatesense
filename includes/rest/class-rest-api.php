@@ -4267,6 +4267,20 @@ class Rest_Api {
 						array( 'status' => rest_authorization_required_code() )
 					);
 				}
+			} elseif ( 'media' === $type ) {
+				$target_post = get_post( $target_post_id );
+				if (
+					! $target_post ||
+					'attachment' !== $target_post->post_type ||
+					! self::is_job_target( $job, $target_post_id, 'media' ) ||
+					! current_user_can( 'edit_post', $target_post_id )
+				) {
+					return new WP_Error(
+						'rest_forbidden',
+						__( 'You are not allowed to update the target translation media item.', 'translatesense' ),
+						array( 'status' => rest_authorization_required_code() )
+					);
+				}
 			} else {
 				if (
 					! get_post( $target_post_id ) ||
