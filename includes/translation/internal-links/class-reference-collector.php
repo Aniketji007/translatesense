@@ -204,8 +204,8 @@ class Reference_Collector {
 				}
 			}
 
-			// Block link attributes: <!-- wp:button {"url":"..."} --> or others.
-			if ( preg_match_all( '/<!--\s+wp:[a-z0-9_-]+\b\s+(\{.*?\})\s*-->/s', $content, $all_block_matches ) ) {
+			// Block link attributes: <!-- wp:button {"url":"..."} --> or <!-- wp:core/button {"url":"..."} -->.
+			if ( preg_match_all( '/<!--\s+wp:[a-z0-9_-]+(?:\/[a-z0-9_-]+)?\b\s+(\{.*?\})\s*-->/s', $content, $all_block_matches ) ) {
 				foreach ( $all_block_matches[1] as $json_str ) {
 					$attrs = json_decode( $json_str, true );
 					if ( is_array( $attrs ) ) {
