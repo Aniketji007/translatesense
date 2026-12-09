@@ -90,6 +90,12 @@ class Gutenberg_Builder extends Base_Builder {
 			}
 
 			if ( isset( $rules[ $name ] ) ) {
+				if ( isset( $rules[ $name ]['translate'] ) && '0' === (string) $rules[ $name ]['translate'] ) {
+					if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+						self::translate_blocks_tree( $block['innerBlocks'], $rules, $source_lang, $target_lang, $custom_opts, $depth + 1 );
+					}
+					continue;
+				}
 				$keys   = $rules[ $name ]['keys'] ?? array();
 				$xpaths = array();
 				if ( ! empty( $rules[ $name ]['xpaths'] ) && is_array( $rules[ $name ]['xpaths'] ) ) {
@@ -143,34 +149,10 @@ class Gutenberg_Builder extends Base_Builder {
 									}
 
 									if ( ! empty( $temp_strings ) ) {
-										$pattern = '~' . implode(
-											'|',
-											array_map( 'preg_quote', $temp_strings, array_fill( 0, count( $temp_strings ), '~' ) )
-										) . '~';
-
-										preg_match_all( $pattern, $inner_content, $matches );
-										$matched_sources = array_unique( $matches[0] );
-										$matched_count   = 0;
-
-										foreach ( $matched_sources as $matched_source ) {
-											++$matched_count;
-											if ( ! is_string( $matched_source ) || '' === trim( $matched_source ) ) {
-												continue;
-											}
-
-											$lookup_key = md5( $matched_source );
-											if ( ! isset( $found_strings[ $lookup_key ]['translated'] ) ) {
-												$lookup_key = md5( html_entity_decode( $matched_source, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-											}
-											if ( ! isset( $found_strings[ $lookup_key ]['translated'] ) ) {
-												continue;
-											}
-
-											$inner_content          = str_replace( $matched_source, $found_strings[ $lookup_key ]['translated'], $inner_content );
+										$patched_inner = self::replace_found_strings_in_inner_content( $inner_content, $temp_strings, $found_strings );
+										if ( $patched_inner !== $inner_content ) {
+											$inner_content          = $patched_inner;
 											$inner_content_modified = true;
-											if ( $matched_count > 20 ) {
-												break;
-											}
 										}
 									}
 
@@ -221,27 +203,10 @@ class Gutenberg_Builder extends Base_Builder {
 
 						foreach ( $block['innerContent'] as &$inner_content ) {
 							if ( is_string( $inner_content ) && '' !== trim( $inner_content ) ) {
-								$pattern = '~' . implode(
-									'|',
-									array_map( 'preg_quote', $temp_strings, array_fill( 0, count( $temp_strings ), '~' ) )
-								) . '~';
-
-								preg_match_all( $pattern, $inner_content, $matches );
-
-								$matched_sources = array_unique( $matches[0] );
-
-								if ( $matched_sources && ! empty( $matched_sources ) ) {
-									foreach ( $matched_sources as $matched_source ) {
-										$lookup_key = md5( $matched_source );
-										if ( ! isset( $found_strings[ $lookup_key ]['translated'] ) ) {
-											$lookup_key = md5( html_entity_decode( $matched_source, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
-										}
-										if ( ! isset( $found_strings[ $lookup_key ]['translated'] ) ) {
-											continue;
-										}
-										$inner_content          = str_replace( $matched_source, $found_strings[ $lookup_key ]['translated'], $inner_content );
-										$inner_content_modified = true;
-									}
+								$patched_inner = self::replace_found_strings_in_inner_content( $inner_content, $temp_strings, $found_strings );
+								if ( $patched_inner !== $inner_content ) {
+									$inner_content          = $patched_inner;
+									$inner_content_modified = true;
 								}
 							}
 
@@ -308,10 +273,13 @@ class Gutenberg_Builder extends Base_Builder {
 		// never serialize that processed DOM back into Gutenberg's original fragment.
 		$dom              = new DOMDocument( '1.0', 'UTF-8' );
 		$previous_setting = libxml_use_internal_errors( true );
-		$wrapped          = '<?xml encoding="UTF-8"><body>' . $html . '</body>';
-		$loaded           = $dom->loadHTML( $wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET );
-		libxml_clear_errors();
-		libxml_use_internal_errors( $previous_setting );
+		try {
+			$wrapped = '<?xml encoding="UTF-8"><body>' . $html . '</body>';
+			$loaded  = $dom->loadHTML( $wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET );
+		} finally {
+			libxml_clear_errors();
+			libxml_use_internal_errors( $previous_setting );
+		}
 
 		if ( ! $loaded ) {
 			return $html;
@@ -384,15 +352,23 @@ class Gutenberg_Builder extends Base_Builder {
 					continue;
 				}
 
-				$outer_html   = $dom->saveHTML( $node );
 				$patched_html = '';
 
-				if ( false !== strpos( $source_html, $outer_html ) ) {
-					$translated_node = str_replace( $orig_val, $translated_val, $outer_html );
-					$source_html     = str_replace( $outer_html, $translated_node, $source_html );
-					$modified        = true;
-					continue;
-				} else {
+				if ( ! ( $node instanceof DOMAttr ) ) {
+					$outer_html = $dom->saveHTML( $node );
+					if ( is_string( $outer_html ) && '' !== $outer_html && false !== strpos( $source_html, $outer_html ) ) {
+						$gt_pos = strpos( $outer_html, '>' );
+						if ( false !== $gt_pos ) {
+							$inner_pos = strpos( $outer_html, $orig_val, $gt_pos + 1 );
+							if ( false !== $inner_pos ) {
+								$translated_node = substr_replace( $outer_html, $translated_val, $inner_pos, strlen( $orig_val ) );
+								$patched_html    = str_replace( $outer_html, $translated_node, $source_html );
+							}
+						}
+					}
+				}
+
+				if ( '' === $patched_html || $patched_html === $source_html ) {
 					// Patch only the matching source value. Do not use saveHTML() output as
 					// the return value, because it may contain parser-generated closing tags.
 					$patched_html = self::replace_translated_value_in_source( $source_html, $node, $orig_val, $translated_val, $dom );
@@ -421,6 +397,80 @@ class Gutenberg_Builder extends Base_Builder {
 		}
 
 		return $modified ? $source_html : $html;
+	}
+
+	/**
+	 * Safely replace translated attribute strings inside block innerContent without
+	 * altering HTML tag names or technical attribute values.
+	 *
+	 * @param string $inner_content Original block innerContent HTML fragment.
+	 * @param array  $temp_strings  Source strings sorted longest-first.
+	 * @param array  $found_strings Map of md5(original) => ['original' => ..., 'translated' => ...].
+	 * @return string
+	 */
+	private static function replace_found_strings_in_inner_content( string $inner_content, array $temp_strings, array $found_strings ): string {
+		$html_strings  = array();
+		$plain_strings = array();
+
+		foreach ( $temp_strings as $str ) {
+			if ( ! is_string( $str ) || '' === trim( $str ) ) {
+				continue;
+			}
+			if ( false !== strpos( $str, '<' ) ) {
+				$html_strings[] = $str;
+			} else {
+				$plain_strings[] = $str;
+			}
+		}
+
+		$result = $inner_content;
+
+		foreach ( $html_strings as $html_src ) {
+			$lookup_key = md5( $html_src );
+			if ( isset( $found_strings[ $lookup_key ]['translated'] ) ) {
+				$result = str_replace( $html_src, (string) $found_strings[ $lookup_key ]['translated'], $result );
+			}
+		}
+
+		if ( empty( $plain_strings ) ) {
+			return $result;
+		}
+
+		$plain_pattern = '~' . implode(
+			'|',
+			array_map( static fn( string $s ): string => preg_quote( $s, '~' ), $plain_strings )
+		) . '~';
+
+		$token_pattern = '~<!--.*?-->|<!\[CDATA\[.*?\]\]>|<(?:[^>"\']|"[^"]*"|\'[^\']*\')*>|[^<]+~s';
+		if ( ! preg_match_all( $token_pattern, $result, $tok_matches ) ) {
+			return $result;
+		}
+
+		$rebuilt = '';
+		foreach ( $tok_matches[0] as $token ) {
+			if ( '' === $token || '<' === $token[0] ) {
+				$rebuilt .= $token;
+				continue;
+			}
+
+			$rebuilt .= (string) preg_replace_callback(
+				$plain_pattern,
+				static function ( array $m ) use ( $found_strings ): string {
+					$matched    = $m[0];
+					$lookup_key = md5( $matched );
+					if ( ! isset( $found_strings[ $lookup_key ]['translated'] ) ) {
+						$lookup_key = md5( html_entity_decode( $matched, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+					}
+					if ( ! isset( $found_strings[ $lookup_key ]['translated'] ) ) {
+						return $matched;
+					}
+					return (string) $found_strings[ $lookup_key ]['translated'];
+				},
+				$token
+			);
+		}
+
+		return $rebuilt;
 	}
 
 	/**
@@ -814,10 +864,14 @@ class Gutenberg_Builder extends Base_Builder {
 
 			if ( '' !== $new_content ) {
 				if ( $allow_html && false !== strpos( $new_content, '<' ) && class_exists( 'DOMDocument' ) ) {
-					$frag_doc = new DOMDocument();
-					libxml_use_internal_errors( true );
-					$frag_doc->loadHTML( '<?xml encoding="UTF-8"><body>' . $new_content . '</body>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET );
-					libxml_clear_errors();
+					$frag_doc        = new DOMDocument();
+					$previous_errors = libxml_use_internal_errors( true );
+					try {
+						$frag_doc->loadHTML( '<?xml encoding="UTF-8"><body>' . $new_content . '</body>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET );
+					} finally {
+						libxml_clear_errors();
+						libxml_use_internal_errors( $previous_errors );
+					}
 					$frag_body = $frag_doc->getElementsByTagName( 'body' )->item( 0 );
 					if ( $frag_body && $frag_body->hasChildNodes() ) {
 						foreach ( $frag_body->childNodes as $child ) {
