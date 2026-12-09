@@ -91,13 +91,6 @@ class Polylang_Bridge {
 			return false;
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification
-		$current_post_status = isset( $_GET['post_status'] ) ? sanitize_key( wp_unslash( $_GET['post_status'] ) ) : '';
-
-		if ( 'trash' === $current_post_status ) {
-			return false;
-		}
-
 		if ( self::is_polylang_active() && function_exists( 'pll_is_translated_post_type' ) ) {
 			return (bool) pll_is_translated_post_type( $post_type );
 		}
