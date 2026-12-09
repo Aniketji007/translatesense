@@ -107,18 +107,18 @@ class Custom_Field_Translator {
 					if ( is_string( $raw_val ) && '' !== trim( $raw_val ) ) {
 						// If value contains only numbers, save as-is without translation.
 						if ( Custom_Field_Parser::is_only_numbers( $raw_val ) ) {
-							update_post_meta( $target_post_id, $meta_key, $raw_val );
+							update_post_meta( $target_post_id, $meta_key, wp_slash( $raw_val ) );
 						} else {
 							$res = Translate::translate_string( $raw_val, $source_lang, $target_lang, 'custom_field_' . $meta_key, $custom_opts );
 
 							$translated = ! empty( $res['translated'] ) ? (string) $res['translated'] : $raw_val;
-							update_post_meta( $target_post_id, $meta_key, $translated );
+							update_post_meta( $target_post_id, $meta_key, wp_slash( $translated ) );
 						}
 					} else {
-						update_post_meta( $target_post_id, $meta_key, $raw_val );
+						update_post_meta( $target_post_id, $meta_key, is_string( $raw_val ) ? wp_slash( $raw_val ) : $raw_val );
 					}
 				} else {
-					update_post_meta( $target_post_id, $meta_key, $raw_val );
+					update_post_meta( $target_post_id, $meta_key, is_string( $raw_val ) ? wp_slash( $raw_val ) : $raw_val );
 				}
 			}
 
