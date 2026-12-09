@@ -651,8 +651,17 @@ class Polylang_Synchronizer {
 					}
 
 					if ( $existing_language && $existing_language->slug === $target_lang ) {
-						$translations                 = (array) $term_model->get_translations( $source_term_id );
-						$translations[ $target_lang ] = $existing_id;
+						$existing_translations = (array) $term_model->get_translations( $existing_id );
+						$conflict_source_id    = ! empty( $existing_translations[ $source_language->slug ] ) ? absint( $existing_translations[ $source_language->slug ] ) : 0;
+
+						// Do not steal a term already linked to a different source term.
+						if ( $conflict_source_id > 0 && $conflict_source_id !== $source_term_id ) {
+							return 0;
+						}
+
+						$translations                           = (array) $term_model->get_translations( $source_term_id );
+						$translations[ $source_language->slug ] = $source_term_id;
+						$translations[ $target_lang ]           = $existing_id;
 						$term_model->save_translations( $source_term_id, $translations );
 						return $existing_id;
 					}
