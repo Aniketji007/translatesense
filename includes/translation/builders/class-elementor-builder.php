@@ -316,8 +316,7 @@ class Elementor_Builder extends Base_Builder {
 			return;
 		}
 
-		// Save translated Elementor data. wp_slash() is required for JSON post meta.
-		update_post_meta( $target_post_id, '_elementor_data', wp_slash( $elementor_json ) );
+		$saved_via_document = false;
 
 		if ( class_exists( Elementor_Plugin::class ) ) {
 			try {
@@ -331,11 +330,18 @@ class Elementor_Builder extends Base_Builder {
 							)
 						);
 						$plugin->files_manager->clear_cache();
+						$saved_via_document = true;
 					}
 				}
-			} catch ( \Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Intentionally ignored.
-				// The translated _elementor_data meta has already been saved.
+			} catch ( \Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Fallback below persists _elementor_data.
+				$saved_via_document = false;
 			}
+		}
+
+		// Fallback to direct meta update only when Elementor Document API did not save it.
+		if ( ! $saved_via_document ) {
+			// Save translated Elementor data. wp_slash() is required for JSON post meta.
+			update_post_meta( $target_post_id, '_elementor_data', wp_slash( $elementor_json ) );
 		}
 	}
 }
