@@ -20,6 +20,16 @@ export function PageApp() {
 
   const translation = usePageTranslation(config);
 
+  const {
+    loadProviders,
+    setIsProviderModalOpen,
+    isProviderModalOpen,
+    isReviewModalOpen,
+    isSourcePromptOpen,
+    setIsSourcePromptOpen,
+  } = translation;
+  const isProgressOpen = Boolean(translation.progress?.isOpen);
+
   const handleOpenProvider = useCallback(() => {
     const currentPostId =
       config.postId ||
@@ -29,22 +39,28 @@ export function PageApp() {
     if (currentPostId) {
       dismissInitialPrompt(currentPostId);
     }
-    translation.loadProviders();
-    translation.setIsProviderModalOpen(true);
-  }, [translation, config.postId]);
+    loadProviders();
+    setIsProviderModalOpen(true);
+  }, [loadProviders, setIsProviderModalOpen, config.postId]);
 
   const handleShowInitialPrompt = useCallback(() => {
     if (
-      translation.isProviderModalOpen ||
-      translation.isReviewModalOpen ||
-      translation.progress?.isOpen
+      isProviderModalOpen ||
+      isReviewModalOpen ||
+      isProgressOpen
     ) {
       return;
     }
-    if (null === translation.isSourcePromptOpen) {
-      translation.setIsSourcePromptOpen(true);
+    if (null === isSourcePromptOpen) {
+      setIsSourcePromptOpen(true);
     }
-  }, [translation]);
+  }, [
+    isProviderModalOpen,
+    isReviewModalOpen,
+    isProgressOpen,
+    isSourcePromptOpen,
+    setIsSourcePromptOpen,
+  ]);
 
   const { markButtonsApplied } = usePageEditor({
     onOpenProviderModal: handleOpenProvider,

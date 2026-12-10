@@ -200,6 +200,14 @@ export function BulkApp() {
 
   // Bind click listener to table action buttons
   useEffect(() => {
+    const {
+      setPostIds,
+      setProgressSessionType,
+      setProgressModalSource,
+      setCurrentStep,
+      setActiveBatches,
+    } = translationState;
+
     const handleClick = async (e) => {
       const btn = e.target.closest('.ts-filter-action-btn');
       if (!btn) return;
@@ -223,16 +231,16 @@ export function BulkApp() {
       // Case B2 / Workflow A: User HAS selected posts, terms, or media items
       setIsPrevRunningMode(false);
       setSelectedPostIds(ids);
-      translationState.setPostIds(ids);
-      translationState.setProgressSessionType('new_queue');
-      translationState.setProgressModalSource('provider_selection');
-      translationState.setCurrentStep(1);
+      setPostIds(ids);
+      setProgressSessionType('new_queue');
+      setProgressModalSource('provider_selection');
+      setCurrentStep(1);
 
       if (!isStandaloneRuntime) {
         // Perform one fresh check to see if background jobs are running, so Step 1 notice banner can show
         checkBackgroundJobs(false).then((batches) => {
-          if (translationState.setActiveBatches) {
-            translationState.setActiveBatches(batches || []);
+          if (setActiveBatches) {
+            setActiveBatches(batches || []);
           }
         });
       }
@@ -242,7 +250,18 @@ export function BulkApp() {
 
     document.addEventListener('click', handleClick);
     return () => document.removeEventListener('click', handleClick);
-  }, [getCheckedPostIds, checkBackgroundJobs, updatePulseDot, translationState, isStandaloneRuntime, itemPlural]);
+  }, [
+    getCheckedPostIds,
+    checkBackgroundJobs,
+    updatePulseDot,
+    translationState.setPostIds,
+    translationState.setProgressSessionType,
+    translationState.setProgressModalSource,
+    translationState.setCurrentStep,
+    translationState.setActiveBatches,
+    isStandaloneRuntime,
+    itemPlural,
+  ]);
 
   return (
     <BulkWizard

@@ -2,7 +2,6 @@
  * SettingsTab Component - General Settings Panel
  */
 
-import { useState, useEffect } from '@wordpress/element';
 import { DashboardIcons } from './DashboardIcons';
 import { __, _n, sprintf } from '@wordpress/i18n';
 

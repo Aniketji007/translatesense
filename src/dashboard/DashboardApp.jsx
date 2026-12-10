@@ -4,7 +4,7 @@
  * Gutenberg/Elementor Builders, Cache Manager, RightSidebar, and FooterBar.
  */
 
-import { useState, useEffect, useRef } from '@wordpress/element';
+import { useState, useEffect, useRef, useCallback } from '@wordpress/element';
 import { useDashboardData } from './hooks/useDashboardData';
 import { TopHeader } from './components/TopHeader';
 import { RightSidebar } from './components/RightSidebar';
@@ -24,7 +24,6 @@ import {
   REVIEW_NOTICE_LINK_TEXT,
   dismissReviewNotice,
 } from '../services/api/reviewService';
-import { escapeHtml } from '../utils/html'
 import { __, sprintf } from '@wordpress/i18n';
 
 export function DashboardApp() {
@@ -87,21 +86,7 @@ export function DashboardApp() {
     !isReviewNoticeDismissed
   );
 
-  // Global keyboard shortcut (Ctrl+S / Cmd+S) to save settings when on settings tab
-  useEffect(() => {
-    const handleKeyDown = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        if (activeTab === 'settings') {
-          e.preventDefault();
-          handleSaveSettings(settings);
-        }
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeTab, settings]);
-
-  const handleSaveSettings = async (newSettings) => {
+  const handleSaveSettings = useCallback(async (newSettings) => {
     setIsSavingSettings(true);
     try {
       const payload = newSettings && newSettings.enabled_providers ? newSettings : settings;
@@ -117,7 +102,21 @@ export function DashboardApp() {
     } finally {
       setIsSavingSettings(false);
     }
-  };
+  }, [settings, showNotice, loadData]);
+
+  // Global keyboard shortcut (Ctrl+S / Cmd+S) to save settings when on settings tab
+  useEffect(() => {
+    const handleKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        if (activeTab === 'settings') {
+          e.preventDefault();
+          handleSaveSettings(settings);
+        }
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [activeTab, settings, handleSaveSettings]);
 
   const handleOpenXmlModal = async (builder, widget = null) => {
     let xmlCode = '';

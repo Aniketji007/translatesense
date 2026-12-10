@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from '@wordpress/element';
+import { useState, useEffect, useCallback, useRef } from '@wordpress/element';
 import * as dashboardService from '../services/dashboardService';
 import { __ } from '@wordpress/i18n';
 
@@ -20,7 +20,7 @@ export function useDashboardData() {
     localizedData.activeBuilders || { gutenberg: true, elementor: false }
   );
   const [widgetsData, setWidgetsData] = useState({ gutenberg: [], elementor: [] });
-  const [xmlConfigs, setXmlConfigs] = useState({ all: '', gutenberg: '', elementor: '' });
+  const noticeTimerRef = useRef(null);
   const [settings, setSettings] = useState({
     openai_api_key: '',
     openai_model: 'gpt-4o-mini',
@@ -45,12 +45,25 @@ export function useDashboardData() {
   });
 
   const showNotice = useCallback((message, type = 'success', duration = 5000) => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
     setNotice({ message, type });
     if (duration > 0) {
-      setTimeout(() => {
+      noticeTimerRef.current = setTimeout(() => {
+        noticeTimerRef.current = null;
         setNotice((current) => (current && current.message === message ? null : current));
       }, duration);
     }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
+    };
   }, []);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
@@ -66,12 +79,10 @@ export function useDashboardData() {
 
   const loadData = useCallback(async () => {
     try {
-      const [widgetsRes, settingsRes, xmlGutenbergRes, xmlElementorRes, cacheRes] =
+      const [widgetsRes, settingsRes, cacheRes] =
         await Promise.allSettled([
           dashboardService.fetchWidgets(),
           dashboardService.fetchSettings(),
-          dashboardService.fetchXmlConfig('gutenberg'),
-          dashboardService.fetchXmlConfig('elementor'),
           dashboardService.fetchCacheStats(),
         ]);
 
@@ -100,15 +111,6 @@ export function useDashboardData() {
         }
       }
 
-      const xmlObj = { all: '', gutenberg: '', elementor: '' };
-      if (xmlGutenbergRes.status === 'fulfilled' && xmlGutenbergRes.value && xmlGutenbergRes.value.xml) {
-        xmlObj.gutenberg = xmlGutenbergRes.value.xml;
-      }
-      if (xmlElementorRes.status === 'fulfilled' && xmlElementorRes.value && xmlElementorRes.value.xml) {
-        xmlObj.elementor = xmlElementorRes.value.xml;
-      }
-      setXmlConfigs(xmlObj);
-
       if (cacheRes.status === 'fulfilled' && cacheRes.value && cacheRes.value.counts) {
         setCacheCounts(cacheRes.value.counts);
       }
@@ -116,9 +118,9 @@ export function useDashboardData() {
       showNotice(__( 'Something went wrong while fetching the data.', 'translatesense' ), 'error');
       console.warn('[TranslateSense] Dashboard data fetch error:', err);
     } finally {
-      loading && setLoading(false);
+      setLoading(false);
     }
-  }, []);
+  }, [showNotice]);
 
   useEffect(() => {
     loadData();
@@ -128,11 +130,7 @@ export function useDashboardData() {
     activeTab,
     changeTab,
     activeBuilders,
-    setActiveBuilders,
     widgetsData,
-    setWidgetsData,
-    xmlConfigs,
-    setXmlConfigs,
     settings,
     setSettings,
     languages,

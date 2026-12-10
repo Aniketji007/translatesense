@@ -2,7 +2,7 @@
  * Reusable ErrorModal Component
  */
 
-import { useEffect } from '@wordpress/element';
+import { useEffect, useRef } from '@wordpress/element';
 import { Modal, ModalHeader, ModalFooter } from '../Modal';
 import { Button } from '../Button';
 import copyToClipboard from '../CopyToClipbord';
@@ -25,6 +25,8 @@ export function ErrorModal({
   onRetry = null,
   retryLabel = __( 'Retry', 'translatesense' ),
 }) {
+  const tooltipTimersRef = useRef([]);
+
   const addToolTip = (toolTip) => {
     if (!toolTip) return;
 
@@ -55,11 +57,12 @@ export function ErrorModal({
     toolTip.classList.remove('ts-tooltip-visible');
     toolTip.classList.add('ts-tooltip-hiding');
 
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       if (toolTip.parentNode) {
         toolTip.remove();
       }
     }, 220);
+    tooltipTimersRef.current.push(timer);
   };
 
   useEffect(() => {
@@ -112,6 +115,8 @@ export function ErrorModal({
       if (copyBtns.length > 0) {
         copyBtns.forEach((ele) => ele.removeEventListener('click', handleCopyClick));
       }
+      tooltipTimersRef.current.forEach((timerId) => clearTimeout(timerId));
+      tooltipTimersRef.current = [];
     };
   }, [isOpen, reasonHTML, message]);
 
