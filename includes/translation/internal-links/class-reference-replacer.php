@@ -128,11 +128,16 @@ class Reference_Replacer {
 				$orig_id = absint( $item );
 				if ( isset( $media_id_map[ $orig_id ] ) ) {
 					$item = $media_id_map[ $orig_id ];
-					// If parent array also has 'url' key, update it with translated attachment URL.
-					if ( isset( $data['url'] ) && is_string( $data['url'] ) && function_exists( 'wp_get_attachment_url' ) ) {
-						$new_url = wp_get_attachment_url( $media_id_map[ $orig_id ] );
-						if ( $new_url ) {
-							$data['url'] = $new_url;
+					// If parent array also has 'url' key, preserve mapped/sized URL before falling back to full attachment URL.
+					if ( isset( $data['url'] ) && is_string( $data['url'] ) ) {
+						$orig_data_url = $data['url'];
+						if ( isset( $media_url_map[ $orig_data_url ] ) ) {
+							$data['url'] = $media_url_map[ $orig_data_url ];
+						} elseif ( ! preg_match( '/-\d+x\d+\.[a-z0-9]+$/i', $orig_data_url ) && function_exists( 'wp_get_attachment_url' ) ) {
+							$new_url = wp_get_attachment_url( $media_id_map[ $orig_id ] );
+							if ( $new_url ) {
+								$data['url'] = $new_url;
+							}
 						}
 					}
 				}
@@ -209,12 +214,15 @@ class Reference_Replacer {
 							$attrs[ $media_id_key ] = $media_id_map[ $source_id ];
 							$modified               = true;
 
-							// Synchronize media URL attributes if present.
-							$new_url = function_exists( 'wp_get_attachment_url' ) ? wp_get_attachment_url( $media_id_map[ $source_id ] ) : null;
-							if ( $new_url ) {
-								foreach ( array( 'url', 'href', 'mediaUrl' ) as $url_key ) {
-									if ( isset( $attrs[ $url_key ] ) ) {
-										$attrs[ $url_key ] = $new_url;
+							// Synchronize media URL attributes if present, preferring mapped/sized URLs first.
+							$full_new_url = function_exists( 'wp_get_attachment_url' ) ? wp_get_attachment_url( $media_id_map[ $source_id ] ) : null;
+							foreach ( array( 'url', 'href', 'mediaUrl' ) as $url_key ) {
+								if ( isset( $attrs[ $url_key ] ) && is_string( $attrs[ $url_key ] ) ) {
+									$orig_attr_url = $attrs[ $url_key ];
+									if ( isset( $media_url_map[ $orig_attr_url ] ) ) {
+										$attrs[ $url_key ] = $media_url_map[ $orig_attr_url ];
+									} elseif ( $full_new_url && ! preg_match( '/-\d+x\d+\.[a-z0-9]+$/i', $orig_attr_url ) ) {
+										$attrs[ $url_key ] = $full_new_url;
 									}
 								}
 							}
@@ -456,7 +464,13 @@ class Reference_Replacer {
 				}
 
 				$pattern = '/(?<![a-zA-Z0-9_])' . preg_quote( $orig_url, '/' ) . '(?![a-zA-Z0-9_\-\/?#&=%~+@])/iu';
-				$content = preg_replace( $pattern, $trans_url, $content );
+				$content = preg_replace_callback(
+					$pattern,
+					static function () use ( $trans_url ) {
+						return $trans_url;
+					},
+					$content
+				);
 			}
 		}
 
