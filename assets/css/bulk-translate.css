@@ -904,11 +904,6 @@ button.ts-error-detail-btn:hover {
   color: #334155;
 }
 
-.ts-row-status.translating {
-  background: #eff6ff;
-  color: var(--wp-admin-theme-color,var(--ts-primary,#3858e9));
-}
-
 .ts-row-status.pending {
   background: #f1f5f9;
   color: #64748b;
@@ -1439,9 +1434,6 @@ button.ts-error-detail-btn:hover {
   left: 0px;
   top: -10px;
   user-select: none;
-}
-
-.ts-bulk-step-badge {
   background: var(--wp-admin-theme-color,var(--ts-primary,#3858e9));
   color: #ffffff;
 }
@@ -1451,6 +1443,7 @@ button.ts-error-detail-btn:hover {
   height: 15px;
   border-radius: 50%;
   background: #ffffff;
+  color: var(--wp-admin-theme-color,var(--ts-primary,#3858e9));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1458,10 +1451,6 @@ button.ts-error-detail-btn:hover {
   font-weight: 800;
   line-height: 1;
   flex-shrink: 0;
-}
-
-.ts-bulk-step-badge .ts-step-number {
-  color: var(--wp-admin-theme-color,var(--ts-primary,#3858e9));
 }
 
 .ts-bulk-step-badge .ts-step-text {

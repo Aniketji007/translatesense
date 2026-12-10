@@ -189,7 +189,6 @@
     border-color: color-mix(in srgb,
       var(--wp-admin-theme-color, #{$ts-primary}) 95%,
       black);
-    ;
 
     &:hover:not(:disabled) {
       background: var(--wp-admin-theme-color-darker-10, $ts-primary-hover);
