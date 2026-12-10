@@ -139,10 +139,27 @@
       const translateSettingsObject = (settings, widgetType, rules) => {
         if (!settings || typeof settings !== 'object') return;
 
+        const repeaterRules = rules && rules['fields-in-item'];
+        if (repeaterRules && typeof repeaterRules === 'object') {
+          Object.keys(repeaterRules).forEach((parentKey) => {
+            const items = settings[parentKey];
+            const childKeys = Object.keys(repeaterRules[parentKey] || {});
+            if (Array.isArray(items) && childKeys.length > 0) {
+              items.forEach((item) => {
+                childKeys.forEach((childKey) => {
+                  const delimiter = childKey.includes('>') ? '>' : (childKey.includes('.') ? '.' : '');
+                  translatePathRecursive(item, delimiter ? childKey.split(delimiter) : [childKey], 0, widgetType, rules);
+                });
+              });
+            }
+          });
+        }
+
         const attrRules = (rules && (rules.attributes || rules.fields || rules.keys)) || rules || {};
 
         if (Object.keys(attrRules).length > 0) {
           Object.keys(attrRules).forEach((path) => {
+            if (repeaterRules && Object.keys(repeaterRules).some((k) => path === k || path.startsWith(k + '>'))) return;
             const delimiter = path.includes('>') ? '>' : (path.includes('.') ? '.' : '');
             const segments = delimiter ? path.split(delimiter) : [path];
             translatePathRecursive(settings, segments, 0, widgetType, rules);
