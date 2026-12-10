@@ -314,6 +314,15 @@ class URL_Resolver {
 			$url_path = trim( substr( $url_path, strlen( $home_path ) ), '/' );
 		}
 
+		// Strip leading Polylang language prefix segment (e.g. "fr/category/news" -> "category/news").
+		if ( '' !== $url_path && function_exists( 'pll_languages_list' ) ) {
+			$lang_slugs = (array) pll_languages_list( array( 'fields' => 'slug' ) );
+			$segments   = explode( '/', $url_path, 2 );
+			if ( ! empty( $segments[0] ) && in_array( $segments[0], $lang_slugs, true ) && isset( $segments[1] ) ) {
+				$url_path = trim( $segments[1], '/' );
+			}
+		}
+
 		if ( '' === $url_path ) {
 			return null;
 		}
@@ -429,15 +438,29 @@ class URL_Resolver {
 		$user  = $parts['user'] ?? '';
 		$pass  = isset( $parts['pass'] ) ? ':' . $parts['pass'] : '';
 		$auth  = ( '' !== $user || '' !== $pass ) ? $user . $pass . '@' : '';
-		$path  = isset( $parts['path'] ) ? implode( '/', array_map( 'rawurldecode', explode( '/', (string) $parts['path'] ) ) ) : '';
+		$path = '';
+		if ( isset( $parts['path'] ) ) {
+			$path = preg_replace_callback(
+				'/%[0-9a-fA-F]{2}/',
+				static function ( $m ) {
+					$hex = strtoupper( $m[0] );
+					// Keep encoded percent sign (%25) and encoded slash (%2F) intact in paths.
+					if ( '%25' === $hex || '%2F' === $hex ) {
+						return $m[0];
+					}
+					return rawurldecode( $m[0] );
+				},
+				(string) $parts['path']
+			);
+		}
 		$query = '';
 		if ( isset( $parts['query'] ) ) {
 			$decoded_query = preg_replace_callback(
 				'/%[0-9a-fA-F]{2}/',
 				static function ( $m ) {
 					$hex = strtoupper( $m[0] );
-					// Do not decode reserved query characters &, =, +, #, ?, space.
-					if ( in_array( $hex, array( '%26', '%3D', '%2B', '%23', '%3F', '%20' ), true ) ) {
+					// Do not decode reserved/structural sequences %, /, &, =, +, #, ?, space.
+					if ( in_array( $hex, array( '%25', '%2F', '%26', '%3D', '%2B', '%23', '%3F', '%20' ), true ) ) {
 						return $m[0];
 					}
 					return rawurldecode( $m[0] );
