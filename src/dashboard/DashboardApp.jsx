@@ -4,7 +4,7 @@
  * Gutenberg/Elementor Builders, Cache Manager, RightSidebar, and FooterBar.
  */
 
-import { useState, useEffect, useRef, useCallback } from '@wordpress/element';
+import { useState, useEffect, useCallback } from '@wordpress/element';
 import { useDashboardData } from './hooks/useDashboardData';
 import { TopHeader } from './components/TopHeader';
 import { RightSidebar } from './components/RightSidebar';
@@ -18,12 +18,7 @@ import { DashboardIcons } from './components/DashboardIcons';
 import * as dashboardService from './services/dashboardService';
 import { apiRequest } from '../services/api/apiClient';
 import { ENDPOINTS } from '../services/api/endpoints';
-import {
-  REVIEW_URL,
-  REVIEW_NOTICE_BODY,
-  REVIEW_NOTICE_LINK_TEXT,
-  dismissReviewNotice,
-} from '../services/api/reviewService';
+import { ReviewNotice } from '../components/ReviewNotice';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function DashboardApp() {
@@ -62,28 +57,9 @@ export function DashboardApp() {
   const localizedData =
     (typeof window !== 'undefined' && window.TranslateSenseData) || {};
 
-  const [isReviewNoticeDismissed, setIsReviewNoticeDismissed] = useState(
-    () => Boolean(localizedData.hideReviewNotice)
-  );
-  const isDismissingReviewRef = useRef(false);
-
-  const handleDismissReviewNotice = async (reviewAction) => {
-    if (isDismissingReviewRef.current) {
-      return;
-    }
-    isDismissingReviewRef.current = true;
-    const result = await dismissReviewNotice(reviewAction);
-    if (result && result.success) {
-      setIsReviewNoticeDismissed(true);
-    } else {
-      isDismissingReviewRef.current = false;
-    }
-  };
-
   const showDashboardReviewNotice = Boolean(
     localizedData.showReviewNotice &&
-    !localizedData.hideReviewNotice &&
-    !isReviewNoticeDismissed
+    !localizedData.hideReviewNotice
   );
 
   const handleSaveSettings = useCallback(async (newSettings) => {
@@ -232,44 +208,10 @@ export function DashboardApp() {
       />
 
       {/* Dashboard Review Notice (shown only when install age >= 3 days and >= 5,000 translated chars) */}
-      {showDashboardReviewNotice && (
-        <div
-          className="ts-review-notice ts-dashboard-review-notice"
-          role="region"
-          aria-label={ sprintf( /* translators: %s: plugin name. */ __( '%s Review Notice', 'translatesense' ), 'TranslateSense' ) }
-        >
-          <p className="ts-review-notice-text">
-            <span dangerouslySetInnerHTML={{ __html: REVIEW_NOTICE_BODY }} />{' '}
-            <a
-              href={REVIEW_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ts-review-notice-link"
-            >
-              {REVIEW_NOTICE_LINK_TEXT}
-            </a>
-          </p>
-
-          <div className="ts-review-notice-actions">
-            <button
-              type="button"
-              className="ts-review-notice-action"
-              onClick={() => handleDismissReviewNotice('already_reviewed')}
-              style={{ borderLeftWidth: '0px' }}
-            >
-              { __( 'Already Reviewed', 'translatesense' ) }
-            </button>
-
-            <button
-              type="button"
-              className="ts-review-notice-action"
-              onClick={() => handleDismissReviewNotice('not_interested')}
-            >
-              { __( 'Dismiss', 'translatesense' ) }
-            </button>
-          </div>
-        </div>
-      )}
+      <ReviewNotice
+        isVisible={showDashboardReviewNotice}
+        className="ts-dashboard-review-notice"
+      />
 
       {/* 2. Notification Banner */}
       {notice && (
