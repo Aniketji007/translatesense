@@ -557,9 +557,9 @@ class Media_Translator {
 		$user_id             = ( array_key_exists( 'user_id', $options ) && null !== $options['user_id'] ) ? (int) $options['user_id'] : null;
 		$enforce_permissions = array_key_exists( 'enforce_permissions', $options ) ? (bool) $options['enforce_permissions'] : true;
 
-		$resolved_map     = array();
-		$to_translate_ids = array();
-		$warnings         = array();
+		$resolved_map      = array();
+		$to_translate_by_l = array();
+		$warnings          = array();
 
 		foreach ( $source_gallery_ids as $attachment_id ) {
 			if ( ! Media_Parser::is_valid_attachment( $attachment_id ) ) {
@@ -597,29 +597,32 @@ class Media_Translator {
 				}
 			}
 
-			$to_translate_ids[] = $attachment_id;
+			$resolved_att_lang                         = '' !== $att_lang ? $att_lang : $post_lang;
+			$to_translate_by_l[ $resolved_att_lang ][] = $attachment_id;
 		}
 
-		if ( ! empty( $to_translate_ids ) ) {
-			$translate_options                = $options;
-			$translate_options['source_lang'] = $post_lang;
+		if ( ! empty( $to_translate_by_l ) ) {
+			foreach ( $to_translate_by_l as $att_source_lang => $batch_ids ) {
+				$translate_options                = $options;
+				$translate_options['source_lang'] = $att_source_lang;
 
-			$translated = self::translate_attachments(
-				$to_translate_ids,
-				0,
-				$target_lang,
-				$provider,
-				$in_memory_translations,
-				$translate_options
-			);
+				$translated = self::translate_attachments(
+					$batch_ids,
+					0,
+					$target_lang,
+					$provider,
+					$in_memory_translations,
+					$translate_options
+				);
 
-			if ( is_wp_error( $translated ) ) {
-				$warnings[] = $translated->get_error_message();
-			} elseif ( is_array( $translated ) ) {
-				foreach ( $translated as $src_id => $tgt_id ) {
-					$tgt_id = absint( $tgt_id );
-					if ( $tgt_id > 0 ) {
-						$resolved_map[ (int) $src_id ] = $tgt_id;
+				if ( is_wp_error( $translated ) ) {
+					$warnings[] = $translated->get_error_message();
+				} elseif ( is_array( $translated ) ) {
+					foreach ( $translated as $src_id => $tgt_id ) {
+						$tgt_id = absint( $tgt_id );
+						if ( $tgt_id > 0 ) {
+							$resolved_map[ (int) $src_id ] = $tgt_id;
+						}
 					}
 				}
 			}
@@ -655,8 +658,8 @@ class Media_Translator {
 		$target_gallery_ids = (array) ( $gallery_result['target_gallery_ids'] ?? array() );
 		$has_gallery        = ! empty( $gallery_result['has_gallery'] ) && ! empty( $source_gallery_ids );
 
-		if ( ! $has_gallery ) {
-			if ( $is_existing ) {
+		if ( ! $has_gallery || empty( $target_gallery_ids ) ) {
+			if ( $is_existing || $has_gallery ) {
 				if ( function_exists( 'wc_get_product' ) ) {
 					$target_product = wc_get_product( $target_post_id );
 					if ( $target_product instanceof \WC_Product ) {
@@ -669,17 +672,19 @@ class Media_Translator {
 			return;
 		}
 
-		if ( ! empty( $target_gallery_ids ) ) {
-			$gallery_string = implode( ',', $target_gallery_ids );
+		$gallery_string = implode( ',', $target_gallery_ids );
+		$saved_via_wc   = false;
 
-			if ( function_exists( 'wc_get_product' ) ) {
-				$target_product = wc_get_product( $target_post_id );
-				if ( $target_product instanceof \WC_Product ) {
-					$target_product->set_gallery_image_ids( $target_gallery_ids );
-					$target_product->save();
-				}
+		if ( function_exists( 'wc_get_product' ) ) {
+			$target_product = wc_get_product( $target_post_id );
+			if ( $target_product instanceof \WC_Product ) {
+				$target_product->set_gallery_image_ids( $target_gallery_ids );
+				$target_product->save();
+				$saved_via_wc = true;
 			}
+		}
 
+		if ( ! $saved_via_wc ) {
 			update_post_meta( $target_post_id, '_product_image_gallery', $gallery_string );
 		}
 	}
