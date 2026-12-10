@@ -4,13 +4,14 @@
  * Coordinates modals inside a single root ts-modal-overlay when any modal is open.
  */
 
-import { useCallback } from '@wordpress/element';
+import { useState, useEffect, useCallback } from '@wordpress/element';
 import { usePageTranslation } from './hooks/usePageTranslation';
 import { usePageEditor } from './hooks/usePageEditor';
 import { SourcePrompt } from './components/SourcePrompt';
 import { ProviderModal } from './components/ProviderModal';
 import { ReviewModal } from './components/ReviewModal';
 import { ErrorModal } from '../components/ErrorModal';
+import { AlertPopup } from '../components/AlertPopup';
 import { dismissInitialPrompt } from '../services/api/promptService';
 import { __, sprintf } from '@wordpress/i18n';
 
@@ -124,8 +125,29 @@ export function PageApp() {
     translation.isSourcePromptOpen
   );
 
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
+
+  useEffect(() => {
+    if (!isAnyModalOpen) {
+      setShowCloseConfirm(false);
+    }
+  }, [isAnyModalOpen]);
+
+  const handleCloseSourcePrompt = useCallback(() => {
+    const currentPostId =
+      config.postId ||
+      (typeof window !== 'undefined' &&
+        window.TranslateSenseEditorData &&
+        window.TranslateSenseEditorData.postId);
+    if (currentPostId) {
+      dismissInitialPrompt(currentPostId);
+    }
+    translation.setIsSourcePromptOpen(false);
+  }, [config.postId, translation.setIsSourcePromptOpen]);
+
   const handleOverlayClick = (e) => {
     if (e.target !== e.currentTarget) return;
+    if (showCloseConfirm) return;
 
     if (translation.errorModal?.isOpen) {
       translation.setErrorModal({
@@ -140,6 +162,18 @@ export function PageApp() {
     if (translation.progress?.isOpen) {
       return; // Do not close while translation is actively processing
     }
+    if (
+      translation.isReviewModalOpen ||
+      translation.isProviderModalOpen ||
+      translation.isSourcePromptOpen
+    ) {
+      setShowCloseConfirm(true);
+    }
+  };
+
+  const handleConfirmClose = () => {
+    setShowCloseConfirm(false);
+
     if (translation.isReviewModalOpen) {
       translation.setIsReviewModalOpen(false);
       return;
@@ -149,18 +183,39 @@ export function PageApp() {
       return;
     }
     if (translation.isSourcePromptOpen) {
-      const currentPostId =
-        config.postId ||
-        (typeof window !== 'undefined' &&
-          window.TranslateSenseEditorData &&
-          window.TranslateSenseEditorData.postId);
-      if (currentPostId) {
-        dismissInitialPrompt(currentPostId);
-      }
-      translation.setIsSourcePromptOpen(false);
-      return;
+      handleCloseSourcePrompt();
     }
   };
+
+  const getCloseConfirmCopy = () => {
+    if (translation.isReviewModalOpen) {
+      return {
+        cancelText: __('Continue Reviewing', 'translatesense'),
+        description: __(
+          'If you close now, your translated and edited strings will not be applied to the page, and any unapplied edits will be lost.',
+          'translatesense'
+        ),
+      };
+    }
+    if (translation.isProviderModalOpen) {
+      return {
+        cancelText: __('Continue Choosing Provider', 'translatesense'),
+        description: __(
+          'If you close now, your AI provider selection will be canceled and page translation will not start.',
+          'translatesense'
+        ),
+      };
+    }
+    return {
+      cancelText: __('Continue Translation Setup', 'translatesense'),
+      description: __(
+        'If you close now, this automatic translation guide will be dismissed for this page. You can still start translation later from the Auto Translate button.',
+        'translatesense'
+      ),
+    };
+  };
+
+  const closeConfirmCopy = getCloseConfirmCopy();
 
   return (
     <div className="translatesense-page-app">
@@ -170,6 +225,10 @@ export function PageApp() {
           onClick={handleOverlayClick}
           role="presentation"
         >
+          <div
+            className={`ts-modal-content-slot ${showCloseConfirm ? 'is-hidden' : 'is-visible'}`}
+            aria-hidden={showCloseConfirm}
+          >
           {/* 1. Error Modal (highest priority) */}
           {translation.errorModal?.isOpen ? (
             <ErrorModal
@@ -240,27 +299,9 @@ export function PageApp() {
             /* 5. Initial Page Load Guidance Modal */
             <SourcePrompt
               isOpen={true}
-              onClose={() => {
-                const currentPostId =
-                  config.postId ||
-                  (typeof window !== 'undefined' &&
-                    window.TranslateSenseEditorData &&
-                    window.TranslateSenseEditorData.postId);
-                if (currentPostId) {
-                  dismissInitialPrompt(currentPostId);
-                }
-                translation.setIsSourcePromptOpen(false);
-              }}
+              onClose={handleCloseSourcePrompt}
               onConfirm={() => {
-                const currentPostId =
-                  config.postId ||
-                  (typeof window !== 'undefined' &&
-                    window.TranslateSenseEditorData &&
-                    window.TranslateSenseEditorData.postId);
-                if (currentPostId) {
-                  dismissInitialPrompt(currentPostId);
-                }
-                translation.setIsSourcePromptOpen(false);
+                handleCloseSourcePrompt();
                 handleOpenProvider();
               }}
               sourceLanguage={translation.sourceLang}
@@ -268,6 +309,17 @@ export function PageApp() {
               languages={allLanguages}
             />
           ) : null}
+          </div>
+
+          <AlertPopup
+            isOpen={showCloseConfirm}
+            title={__('Close Modal?', 'translatesense')}
+            description={closeConfirmCopy.description}
+            okText={__('Close', 'translatesense')}
+            cancelText={closeConfirmCopy.cancelText}
+            onConfirm={handleConfirmClose}
+            onCancel={() => setShowCloseConfirm(false)}
+          />
         </div>
       )}
     </div>

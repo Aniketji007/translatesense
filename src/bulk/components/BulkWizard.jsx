@@ -9,6 +9,7 @@ import { ProviderSelection } from './ProviderSelection';
 import { BulkProgressModal } from './BulkProgressModal';
 import { SkipConfirmation } from './SkipConfirmation';
 import { ErrorModal } from '../../components/ErrorModal';
+import { AlertPopup } from '../../components/AlertPopup';
 import { useIsCompact } from '../hooks/useIsCompact';
 import { __, sprintf } from '@wordpress/i18n';
 
@@ -65,11 +66,13 @@ export function BulkWizard({
   // Responsive breakpoint hook: <= 864px uses two-step flow, > 864px uses combined flow
   const isCompact = useIsCompact(864);
   const [compactStep, setCompactStep] = useState(1);
+  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
-  // Reset compact step when modal is closed
+  // Reset compact step and close confirmation when modal is closed
   useEffect(() => {
     if (!isOpen) {
       setCompactStep(1);
+      setShowCloseConfirm(false);
     }
   }, [isOpen]);
 
@@ -81,6 +84,7 @@ export function BulkWizard({
 
   const handleModalClose = useCallback(() => {
     setCompactStep(1);
+    setShowCloseConfirm(false);
     if (onClose) {
       onClose();
     }
@@ -95,6 +99,7 @@ export function BulkWizard({
 
   const handleOverlayClick = (e) => {
     if (e.target !== e.currentTarget) return;
+    if (showCloseConfirm) return;
 
     if (skipModal?.isOpen) {
       setSkipModal({ isOpen: false, postId: null, batchId: null });
@@ -107,8 +112,68 @@ export function BulkWizard({
     if (currentStep === 2 && isTranslating && isQueueChromeAi) {
       return; // Do not close while on-device translation is actively processing
     }
-    handleModalClose();
+    setShowCloseConfirm(true);
   };
+
+  const getCloseConfirmCopy = () => {
+    if (currentStep === 2) {
+      if (emptyBatchesState) {
+        return {
+          cancelText: __('Continue Viewing', 'translatesense'),
+          description: __(
+            'If you close now, you will dismiss this bulk translation guide.',
+            'translatesense'
+          ),
+        };
+      }
+      if (isCompleted) {
+        return {
+          cancelText: __('Continue Reviewing', 'translatesense'),
+          description: __(
+            'If you close now, you will leave the bulk translation summary and miss reviewing item statuses or retrying failed items from this view.',
+            'translatesense'
+          ),
+        };
+      }
+      return {
+        cancelText: __('Continue Monitoring', 'translatesense'),
+        description: __(
+          'If you close now, live progress updates in this window will stop. Background translation jobs will continue running and you can reopen the monitor later.',
+          'translatesense'
+        ),
+      };
+    }
+
+    if (isCompact && compactStep === 1) {
+      return {
+        cancelText: __('Continue Selecting Languages', 'translatesense'),
+        description: __(
+          'If you close now, your selected target languages will be discarded and bulk translation will not start.',
+          'translatesense'
+        ),
+      };
+    }
+
+    if (isCompact && compactStep === 2) {
+      return {
+        cancelText: __('Continue Choosing Provider', 'translatesense'),
+        description: __(
+          'If you close now, your selected languages and AI provider choice will be lost without starting bulk translation.',
+          'translatesense'
+        ),
+      };
+    }
+
+    return {
+      cancelText: __('Continue Bulk Setup', 'translatesense'),
+      description: __(
+        'If you close now, your selected target languages and AI provider setup will be lost and bulk translation will not start.',
+        'translatesense'
+      ),
+    };
+  };
+
+  const closeConfirmCopy = getCloseConfirmCopy();
 
   return (
     <div
@@ -116,6 +181,10 @@ export function BulkWizard({
       onClick={handleOverlayClick}
       role="presentation"
     >
+      <div
+        className={`ts-modal-content-slot ${showCloseConfirm ? 'is-hidden' : 'is-visible'}`}
+        aria-hidden={showCloseConfirm}
+      >
       {/* 1. Skip Confirmation Dialog (highest priority overlay dialog) */}
       {skipModal?.isOpen ? (
         <SkipConfirmation
@@ -315,6 +384,17 @@ export function BulkWizard({
           emptyBatchesState={emptyBatchesState}
         />
       ) : null}
+      </div>
+
+      <AlertPopup
+        isOpen={showCloseConfirm}
+        title={__('Close Modal?', 'translatesense')}
+        description={closeConfirmCopy.description}
+        okText={__('Close', 'translatesense')}
+        cancelText={closeConfirmCopy.cancelText}
+        onConfirm={handleModalClose}
+        onCancel={() => setShowCloseConfirm(false)}
+      />
     </div>
   );
 }
