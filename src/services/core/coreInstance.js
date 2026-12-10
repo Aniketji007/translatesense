@@ -1,4 +1,5 @@
 import { __, sprintf } from '@wordpress/i18n';
+import { isEmailOrUrl } from '../../utils/validation';
 class TranslateSenseCore {
     constructor() {
         this.providers = new Map();
@@ -391,56 +392,6 @@ class TranslateSenseCore {
     }
 
     /**
-     * Check if a string represents an email address, URL, or URL-related file path.
-     * @param {string} str
-     * @returns {boolean}
-     */
-    static isEmailOrUrl(str) {
-        if (!str || typeof str !== 'string') return false;
-
-        const clean = str.trim();
-        if (!clean) return false;
-
-        // 1. Data URIs, e.g. data:image/svg+xml,...
-        if (/^data:image\/[a-z0-9.+-]+(?:;[^,]*)?,/i.test(clean)) {
-            return true;
-        }
-
-        // 2. Email or mailto:
-        if (
-            /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) ||
-            /^mailto:/i.test(clean)
-        ) {
-            return true;
-        }
-
-        // 3. Protocols and schemes
-        if (
-            /^(https?:\/\/|ftp:\/\/|\/\/|www\.|tel:|sms:|javascript:|callto:|whatsapp:)/i.test(clean)
-        ) {
-            return true;
-        }
-
-        // 4. Media or asset paths
-        if (
-            /^(\/|\.\/|\.\.\/|#)?[^\s]*\.(png|jpe?g|gif|svg|webp|avif|pdf|mp4|webm|zip|tar|gz|css|js|woff2?|ttf|eot)(\?.*)?$/i.test(clean)
-        ) {
-            return true;
-        }
-
-        // 5. Domain-like strings
-        if (/^[a-zA-Z0-9-]+\.[a-zA-Z0-9.-]+\/[^\s]*$/i.test(clean)) {
-            return true;
-        }
-
-        return false;
-    }
-
-    isEmailOrUrl(str) {
-        return TranslateSenseCore.isEmailOrUrl(str);
-    }
-
-    /**
      * Mask inline URLs, email addresses, and protocols with unique protected placeholder tokens.
      * Prevents translation engines from translating or corrupting links embedded inside text.
      * 
@@ -582,7 +533,7 @@ class TranslateSenseCore {
             }
 
             // Preserve standalone URLs and email addresses.
-            if (TranslateSenseCore.isEmailOrUrl(cleanText)) {
+            if (isEmailOrUrl(cleanText)) {
                 result += leadingSpace + cleanText + trailingSpace;
                 continue;
             }
@@ -633,7 +584,7 @@ class TranslateSenseCore {
 
         (params.items || []).forEach((item) => {
             const text = item.content || item.source || '';
-            if (this.isEmailOrUrl(text)) {
+            if (isEmailOrUrl(text)) {
                 const res = {
                     hash: item.hash,
                     source: text,
