@@ -792,6 +792,10 @@ class TranslateSenseCore {
             },
         });
 
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
         const data = await response.json();
         this.pageContentCache.set(cacheKey, data);
         return data;
@@ -806,8 +810,14 @@ class TranslateSenseCore {
             return;
         }
 
+        this.editorConfigCache = this.editorConfigCache || new Map();
+
         if (cache) {
             return cache;
+        }
+
+        if (this.editorConfigCache.has(editor)) {
+            return this.editorConfigCache.get(editor);
         }
 
         const config = window.TranslateSenseEditorData || window.TranslateSenseBulkData || {};
@@ -822,10 +832,13 @@ class TranslateSenseCore {
                     'X-WP-Nonce': nonce,
                 },
             });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
             const data = await response.json();
             if (data && data.rules) {
-                cache = data.rules;
-                return cache;
+                this.editorConfigCache.set(editor, data.rules);
+                return data.rules;
             }
         } catch (err) {
             console.warn('[TranslateSense] Could not fetch /editor-xml-config?editor=' + editor + ':', err);
