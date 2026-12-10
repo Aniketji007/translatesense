@@ -252,24 +252,7 @@ class Product_Variation_Synchronizer extends WC_Base {
 							$target_var_attributes[ $target_key ] = $val_map[ $attr_val ] ?? $attr_val;
 						}
 					} else {
-						// Fallback for global pa_* attribute taxonomy terms.
-						if ( 0 === strpos( $attr_name, 'pa_' ) && taxonomy_exists( $attr_name ) ) {
-							$source_term = get_term_by( 'slug', $attr_val, $attr_name );
-							if ( $source_term instanceof WP_Term ) {
-								$trans_id = Taxonomy_Parser::get_translation_id( (int) $source_term->term_id, $target_lang );
-								if ( $trans_id <= 0 && function_exists( 'pll_get_term' ) ) {
-									$trans_id = absint( pll_get_term( (int) $source_term->term_id, $target_lang ) );
-								}
-								if ( $trans_id > 0 ) {
-									$trans_term = get_term( $trans_id, $attr_name );
-									if ( $trans_term instanceof WP_Term ) {
-										$target_var_attributes[ $attr_name ] = $trans_term->slug;
-										continue;
-									}
-								}
-							}
-						}
-						$target_var_attributes[ $attr_name ] = $attr_val;
+						$target_var_attributes[ $attr_name ] = self::resolve_taxonomy_attribute_term_slug( $attr_name, $attr_val, $target_lang );
 					}
 				}
 
@@ -314,7 +297,20 @@ class Product_Variation_Synchronizer extends WC_Base {
 				// Downloadable and virtual settings.
 				$target_var->set_virtual( $source_var->get_virtual() );
 				$target_var->set_downloadable( $source_var->get_downloadable() );
-				$target_var->set_downloads( $source_var->get_downloads() );
+				if ( empty( $source_var->get_downloads( 'edit' ) ) ) {
+					$target_var->set_downloads( array() );
+				} else {
+					$downloads_translated = Product_Attribute_Translator::translate_downloadable_file_names(
+						$source_var,
+						$target_var,
+						$source_lang,
+						$target_lang,
+						$context
+					);
+					if ( ! $downloads_translated && empty( $target_var->get_downloads( 'edit' ) ) ) {
+						$target_var->set_downloads( $source_var->get_downloads() );
+					}
+				}
 				$target_var->set_download_limit( $source_var->get_download_limit() );
 				$target_var->set_download_expiry( $source_var->get_download_expiry() );
 
@@ -383,7 +379,7 @@ class Product_Variation_Synchronizer extends WC_Base {
 					$target_default_attributes[ $target_key ] = $val_map[ $attr_val ] ?? $attr_val;
 				}
 			} else {
-				$target_default_attributes[ $attr_name ] = $attr_val;
+				$target_default_attributes[ $attr_name ] = self::resolve_taxonomy_attribute_term_slug( $attr_name, $attr_val, $target_lang );
 			}
 		}
 
@@ -398,5 +394,33 @@ class Product_Variation_Synchronizer extends WC_Base {
 		if ( function_exists( 'wc_delete_product_transients' ) ) {
 			wc_delete_product_transients( $target_post_id );
 		}
+	}
+
+	/**
+	 * Resolve a global pa_* taxonomy attribute term slug in the target language.
+	 *
+	 * @param string $attr_name   Attribute key/taxonomy.
+	 * @param string $attr_val    Source term slug.
+	 * @param string $target_lang Target language slug.
+	 * @return string Resolved target term slug or original value.
+	 */
+	private static function resolve_taxonomy_attribute_term_slug( string $attr_name, string $attr_val, string $target_lang ): string {
+		if ( 0 === strpos( $attr_name, 'pa_' ) && taxonomy_exists( $attr_name ) ) {
+			$source_term = get_term_by( 'slug', $attr_val, $attr_name );
+			if ( $source_term instanceof WP_Term ) {
+				$trans_id = Taxonomy_Parser::get_translation_id( (int) $source_term->term_id, $target_lang );
+				if ( $trans_id <= 0 && function_exists( 'pll_get_term' ) ) {
+					$trans_id = absint( pll_get_term( (int) $source_term->term_id, $target_lang ) );
+				}
+				if ( $trans_id > 0 ) {
+					$trans_term = get_term( $trans_id, $attr_name );
+					if ( $trans_term instanceof WP_Term ) {
+						return (string) $trans_term->slug;
+					}
+				}
+			}
+		}
+
+		return $attr_val;
 	}
 }

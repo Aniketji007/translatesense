@@ -17,6 +17,7 @@ use TranslateSense\Includes\Translation\Media\Media_Translator;
 use TranslateSense\Includes\Translation\Taxonomy\Taxonomy_Translator;
 
 use WC_Product;
+use WC_Product_Download;
 use WC_Product_Attribute;
 use WP_Term;
 
@@ -247,16 +248,13 @@ class Product_Attribute_Translator extends WC_Base {
 							$string_hash
 						);
 						$extracted[] = array(
-							'hash'            => $hash,
-							'name'            => $field_key,
-							'key'             => sprintf( 'Variation #%d Description', $var_id ),
-							'source'          => $desc,
-							'value'           => $desc,
-							'string_hash'     => $string_hash,
-							'type'            => 'woocommerce',
-							'wc_type'         => 'variation_description',
-							'variation_id'    => $var_id,
-							'variation_field' => 'description',
+							'hash'        => $hash,
+							'name'        => $field_key,
+							'key'         => sprintf( 'Variation #%d Description', $var_id ),
+							'source'      => $desc,
+							'value'       => $desc,
+							'string_hash' => $string_hash,
+							'type'        => 'woocommerce',
 						);
 					}
 				}
@@ -289,29 +287,34 @@ class Product_Attribute_Translator extends WC_Base {
 						);
 
 						$extracted[] = array(
-							'hash'         => $hash,
-							'name'         => $field_key,
-							'key'          => sprintf( 'Variation #%1$d Meta: %2$s', $var_id, $meta_key ),
-							'source'       => $meta_val,
-							'value'        => $meta_val,
-							'string_hash'  => md5( $meta_val ),
-							'type'         => 'woocommerce',
-							'wc_type'      => 'variation_meta',
-							'variation_id' => $var_id,
-							'meta_key'     => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+							'hash'        => $hash,
+							'name'        => $field_key,
+							'key'         => sprintf( 'Variation #%1$d Meta: %2$s', $var_id, $meta_key ),
+							'source'      => $meta_val,
+							'value'       => $meta_val,
+							'string_hash' => md5( $meta_val ),
+							'type'        => 'woocommerce',
+							'meta_key'    => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 						);
 					}
+				}
+
+				// WooCommerce downloadable file names.
+				$download_strings = self::extract_downloadable_file_strings( $var_obj, $var_id, $post_id, $lang, $builder );
+
+				if ( ! empty( $download_strings ) ) {
+					$extracted = array_merge( $extracted, $download_strings );
 				}
 			}
 		}
 
-		// 3. WooCommerce downloadable file names
-		$download_strings = self::extract_downloadable_file_strings( $product, $post_id, $lang, $builder );
+		// WooCommerce downloadable file names.
+		$download_strings = self::extract_downloadable_file_strings( $product, $post_id, $post_id, $lang, $builder );
 		if ( ! empty( $download_strings ) ) {
 			$extracted = array_merge( $extracted, $download_strings );
 		}
 
-		// 4. WooCommerce purchase note
+		// WooCommerce purchase note.
 		$note_strings = self::extract_purchase_note_string( $product, $post_id, $lang, $builder );
 		if ( ! empty( $note_strings ) ) {
 			$extracted = array_merge( $extracted, $note_strings );
@@ -323,13 +326,14 @@ class Product_Attribute_Translator extends WC_Base {
 	/**
 	 * Extract translatable downloadable file names from a product and record them in Hashing_Db.
 	 *
-	 * @param WC_Product $product Source product.
-	 * @param int        $post_id Source post ID.
-	 * @param string     $lang    Source language slug.
-	 * @param string     $builder Builder slug.
+	 * @param WC_Product|WC_Product_Download $product Source product.
+	 * @param int                            $post_id Source post ID.
+	 * @param int                            $product_id Source product ID.
+	 * @param string                         $lang    Source language slug.
+	 * @param string                         $builder Builder slug.
 	 * @return array Extracted package array items.
 	 */
-	public static function extract_downloadable_file_strings( WC_Product $product, int $post_id, string $lang, string $builder ): array {
+	public static function extract_downloadable_file_strings( $product, int $post_id, int $product_id, string $lang, string $builder ): array {
 		$extracted = array();
 		$downloads = $product->get_downloads();
 
@@ -368,7 +372,7 @@ class Product_Attribute_Translator extends WC_Base {
 
 			if ( $string_id > 0 ) {
 				Hashing_Db::record_package(
-					$post_id,
+					$product_id,
 					$lang,
 					$hash,
 					$builder,
@@ -386,7 +390,6 @@ class Product_Attribute_Translator extends WC_Base {
 					'value'       => $name,
 					'string_hash' => $string_hash,
 					'type'        => 'woocommerce',
-					'wc_type'     => 'downloadable_file_name',
 					'file_id'     => $file_id,
 				);
 			}
@@ -445,7 +448,6 @@ class Product_Attribute_Translator extends WC_Base {
 				'value'       => $note,
 				'string_hash' => $string_hash,
 				'type'        => 'woocommerce',
-				'wc_type'     => 'purchase_note',
 			);
 		}
 
