@@ -1109,7 +1109,7 @@ class Xml_Engine {
 			return new WP_Error( 'unsupported_builder', __( 'Unsupported builder.', 'translatesense' ) );
 		}
 
-		$raw_xml = (string) get_option( 'translatesense_' . $target_builder . '_xml', '' );
+		$raw_xml = self::get_config( $builder );
 
 		$new_xml = Utils::with_libxml_internal_errors(
 			static function () use ( $raw_xml, $target_builder, $builder_obj, $rules_by_name, $conditions ) {

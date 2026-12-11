@@ -106,8 +106,10 @@ class Elementor_Builder extends Base_Builder {
 	 */
 	private function append_tree_to_dom( DOMDocument $dom, DOMElement $parent_element, array $tree ): void {
 		foreach ( $tree as $key => $sub_tree ) {
-			$f_node = $dom->createElement( 'field' );
-			$f_node->setAttribute( 'key', (string) $key );
+			$f_node = $dom->createElement(
+				'field',
+				htmlspecialchars( (string) $key, ENT_XML1 | ENT_COMPAT, 'UTF-8' )
+			);
 
 			if ( isset( $sub_tree['__leaf__'] ) ) {
 				$info = $sub_tree['__leaf__'];
@@ -154,8 +156,10 @@ class Elementor_Builder extends Base_Builder {
 			}
 
 			if ( ! $target_node ) {
-				$target_node = $parent_node->addChild( 'field' );
-				$target_node->addAttribute( 'key', (string) $key );
+				$target_node = $parent_node->addChild(
+					'field',
+					htmlspecialchars( (string) $key, ENT_XML1 | ENT_COMPAT, 'UTF-8' )
+				);
 			}
 
 			if ( isset( $sub_tree['__leaf__'] ) ) {
@@ -194,9 +198,9 @@ class Elementor_Builder extends Base_Builder {
 
 		foreach ( $field_details as $path => $info ) {
 			if ( is_array( $info ) && ! empty( $info['fields-in-item'] ) ) {
-				$parent_key                                = (string) $info['fields-in-item'];
-				$child_key                                 = ! empty( $info['field_key'] ) ? (string) $info['field_key'] : preg_replace( '/^' . preg_quote( $parent_key . '>', '/' ) . '/', '', (string) $path );
-				$repeaters[ $parent_key ][ $child_key ]    = $info;
+				$parent_key                             = (string) $info['fields-in-item'];
+				$child_key                              = ! empty( $info['field_key'] ) ? (string) $info['field_key'] : preg_replace( '/^' . preg_quote( $parent_key . '>', '/' ) . '/', '', (string) $path );
+				$repeaters[ $parent_key ][ $child_key ] = $info;
 			} else {
 				$normal[ $path ] = $info;
 			}
@@ -284,7 +288,11 @@ class Elementor_Builder extends Base_Builder {
 				$spec                 = is_array( $new_no_translate[ $path ] ) ? $new_no_translate[ $path ] : $info;
 				$final_specs[ $path ] = array_merge( $spec, array( 'noTranslate' => true ) );
 			} else {
-				$spec                 = is_array( $info ) ? $info : array( 'path' => $path, 'type' => 'title', 'editor_type' => 'LINE' );
+				$spec                 = is_array( $info ) ? $info : array(
+					'path'        => $path,
+					'type'        => 'title',
+					'editor_type' => 'LINE',
+				);
 				$final_specs[ $path ] = array_merge( $spec, array( 'noTranslate' => true ) );
 			}
 		}
@@ -421,9 +429,9 @@ class Elementor_Builder extends Base_Builder {
 		}
 
 		if ( ! isset( $found_widget->conditions ) ) {
-			$widget_dom = dom_import_simplexml( $found_widget );
-			$owner_doc  = $widget_dom->ownerDocument;
-			$conds_elem = $owner_doc->createElement( 'conditions' );
+			$widget_dom        = dom_import_simplexml( $found_widget );
+			$owner_doc         = $widget_dom->ownerDocument;
+			$conds_elem        = $owner_doc->createElement( 'conditions' );
 			$target_conditions = ! empty( $conditions ) ? $conditions : array( 'widgetType' => $name );
 			foreach ( $target_conditions as $cond_key => $cond_val ) {
 				$cond_elem = $owner_doc->createElement( 'condition' );

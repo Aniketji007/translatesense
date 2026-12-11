@@ -504,7 +504,10 @@ class Elementor_Builder extends Base_Builder {
 				} catch ( \Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Fallback below formats labels safely.
 				}
 			}
-			$this->widget_metadata_cache[ $widget_name ] = array( 'title' => $title, 'controls' => $controls );
+			$this->widget_metadata_cache[ $widget_name ] = array(
+				'title'    => $title,
+				'controls' => $controls,
+			);
 		}
 
 		$clean    = static fn( string $val ): string => trim( wp_strip_all_tags( html_entity_decode( $val, ENT_QUOTES, 'UTF-8' ) ) );
