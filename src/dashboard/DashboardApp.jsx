@@ -35,12 +35,15 @@ export function DashboardApp() {
     providerModels,
     connectorsUrl,
     cacheCounts,
-    setCacheCounts,
     loading,
     notice,
     showNotice,
     dismissNotice,
-    loadData,
+    applySettingsResponse,
+    syncCacheCounts,
+    refreshWidgets,
+    refreshCacheStats,
+    refreshCurrentTab,
   } = useDashboardData();
 
   const [xmlModal, setXmlModal] = useState({
@@ -69,7 +72,11 @@ export function DashboardApp() {
       const res = await dashboardService.saveSettings(payload);
       if (res && res.success !== false) {
         showNotice(res.message || __( 'Settings saved successfully!', 'translatesense' ));
-        loadData();
+        if (res.settings || res.active_providers || res.provider_models) {
+          applySettingsResponse(res);
+        } else {
+          await refreshCurrentTab('settings');
+        }
       } else {
         showNotice((res && res.message) || __( 'Failed to save settings', 'translatesense' ), 'error');
       }
@@ -78,7 +85,7 @@ export function DashboardApp() {
     } finally {
       setIsSavingSettings(false);
     }
-  }, [settings, showNotice, loadData]);
+  }, [settings, showNotice, applySettingsResponse, refreshCurrentTab]);
 
   // Global keyboard shortcut (Ctrl+S / Cmd+S) to save settings when on settings tab
   useEffect(() => {
@@ -122,7 +129,9 @@ export function DashboardApp() {
       const res = await dashboardService.saveXmlConfig(xmlModal.builder, newXml, widgetId);
       showNotice(res.message || sprintf( /* translators: %s: XML text. */ __( '%s configuration saved successfully!', 'translatesense' ), 'XML' ) );
       handleCloseXmlModal();
-      loadData();
+      refreshWidgets().catch((err) => {
+        console.warn('[TranslateSense] Could not refresh widgets after XML save:', err);
+      });
     } catch (err) {
       showNotice(sprintf( /* translators: %1$s: XML text, %2$s: Error message. */ __( 'Error saving %1$s: %2$s', 'translatesense' ), 'XML', err.message || __( 'Validation error', 'translatesense' ) ), 'error');
     }
@@ -151,10 +160,7 @@ export function DashboardApp() {
   const handleRefreshCache = async () => {
     setIsRefreshingCache(true);
     try {
-      const res = await dashboardService.fetchCacheStats();
-      if (res && res.counts) {
-        setCacheCounts(res.counts);
-      }
+      await refreshCacheStats();
       showNotice(__( 'Cache statistics refreshed successfully!', 'translatesense' ));
     } catch (err) {
       showNotice(sprintf( /* translators: %s: Error message. */ __( 'Failed to refresh cache stats: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
@@ -167,10 +173,11 @@ export function DashboardApp() {
     try {
       const res = await dashboardService.clearCache(type);
       if (res && res.counts) {
-        setCacheCounts(res.counts);
+        syncCacheCounts(res.counts, type);
+      } else {
+        await refreshCurrentTab('cache');
       }
       showNotice(res.message || __( 'Cache cleared successfully!', 'translatesense' ));
-      loadData();
     } catch (err) {
       showNotice(sprintf( /* translators: %s: Error message. */ __( 'Failed to clear cache: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
     }

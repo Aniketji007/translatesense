@@ -77,42 +77,103 @@ export function useDashboardData() {
     }
   }, []);
 
+  const applySettingsResponse = useCallback((settingsData) => {
+    if (!settingsData) return;
+
+    if (settingsData.settings) {
+      setSettings((prev) => ({ ...prev, ...settingsData.settings }));
+    }
+    if (settingsData.languages) {
+      setLanguages(settingsData.languages);
+    }
+    if (settingsData.activeBuilders || settingsData.active_builders) {
+      setActiveBuilders(settingsData.activeBuilders || settingsData.active_builders);
+    }
+    if (settingsData.active_providers) {
+      setActiveProviders(settingsData.active_providers);
+    }
+    if (settingsData.provider_models) {
+      setProviderModels(settingsData.provider_models);
+    }
+    if (settingsData.cache_counts) {
+      setCacheCounts(settingsData.cache_counts);
+    }
+    if (settingsData.stats) {
+      setStats(settingsData.stats);
+    }
+  }, []);
+
+  const syncCacheCounts = useCallback((counts, clearedType = null) => {
+    if (!counts) return;
+
+    setCacheCounts(counts);
+    setStats((prev) => {
+      if (!prev || Object.keys(prev).length === 0) return prev;
+      const next = { ...prev };
+      if (counts.packages !== undefined) {
+        next.total_packages = counts.packages;
+      }
+      if (
+        (clearedType === 'translations' || clearedType === 'all') &&
+        counts.translations !== undefined
+      ) {
+        next.cached_results = counts.translations;
+      }
+      return next;
+    });
+  }, []);
+
+  const refreshSettings = useCallback(async () => {
+    const res = await dashboardService.fetchSettings();
+    applySettingsResponse(res);
+    return res;
+  }, [applySettingsResponse]);
+
+  const refreshWidgets = useCallback(async () => {
+    const res = await dashboardService.fetchWidgets();
+    if (res) {
+      setWidgetsData(res);
+    }
+    return res;
+  }, []);
+
+  const refreshCacheStats = useCallback(async () => {
+    const res = await dashboardService.fetchCacheStats();
+    if (res && res.counts) {
+      syncCacheCounts(res.counts);
+    }
+    return res;
+  }, [syncCacheCounts]);
+
+  const refreshCurrentTab = useCallback(
+    async (tab = activeTab) => {
+      if (tab === 'gutenberg' || tab === 'elementor') {
+        return refreshWidgets();
+      }
+      if (tab === 'cache') {
+        return refreshCacheStats();
+      }
+      return refreshSettings();
+    },
+    [activeTab, refreshWidgets, refreshCacheStats, refreshSettings]
+  );
+
   const loadData = useCallback(async () => {
     try {
-      const [widgetsRes, settingsRes, cacheRes] =
-        await Promise.allSettled([
-          dashboardService.fetchWidgets(),
-          dashboardService.fetchSettings(),
-          dashboardService.fetchCacheStats(),
-        ]);
+      const [widgetsRes, settingsRes] = await Promise.allSettled([
+        dashboardService.fetchWidgets(),
+        dashboardService.fetchSettings(),
+      ]);
 
       if (widgetsRes.status === 'fulfilled' && widgetsRes.value) {
         setWidgetsData(widgetsRes.value);
       }
 
       if (settingsRes.status === 'fulfilled' && settingsRes.value) {
-        if (settingsRes.value.settings) {
-          setSettings((prev) => ({ ...prev, ...settingsRes.value.settings }));
+        applySettingsResponse(settingsRes.value);
+        if (!settingsRes.value.cache_counts) {
+          refreshCacheStats().catch(() => {});
         }
-        if (settingsRes.value.languages) {
-          setLanguages(settingsRes.value.languages);
-        }
-        if (settingsRes.value.activeBuilders) {
-          setActiveBuilders(settingsRes.value.activeBuilders);
-        }
-        if (settingsRes.value.active_providers) {
-          setActiveProviders(settingsRes.value.active_providers);
-        }
-        if (settingsRes.value.provider_models) {
-          setProviderModels(settingsRes.value.provider_models);
-        }
-        if (settingsRes.value.stats) {
-          setStats(settingsRes.value.stats);
-        }
-      }
-
-      if (cacheRes.status === 'fulfilled' && cacheRes.value && cacheRes.value.counts) {
-        setCacheCounts(cacheRes.value.counts);
       }
     } catch (err) {
       showNotice(__( 'Something went wrong while fetching the data.', 'translatesense' ), 'error');
@@ -120,7 +181,7 @@ export function useDashboardData() {
     } finally {
       setLoading(false);
     }
-  }, [showNotice]);
+  }, [applySettingsResponse, refreshCacheStats, showNotice]);
 
   useEffect(() => {
     loadData();
@@ -145,6 +206,12 @@ export function useDashboardData() {
     showNotice,
     dismissNotice,
     loadData,
+    applySettingsResponse,
+    syncCacheCounts,
+    refreshSettings,
+    refreshWidgets,
+    refreshCacheStats,
+    refreshCurrentTab,
   };
 }
 
