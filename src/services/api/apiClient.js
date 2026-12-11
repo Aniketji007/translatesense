@@ -79,6 +79,9 @@ export async function apiRequest(endpoint, options = {}) {
 
       return await window.wp.apiFetch(fetchOptions);
     } catch (err) {
+      if (err && err.name === 'AbortError') {
+        throw err;
+      }
       const message = err.message || err.code || __( 'API request failed', 'translatesense' );
       const status = err.status || (err.data && err.data.status) || 500;
       throw new ApiError(message, status, err);
@@ -111,6 +114,9 @@ export async function apiRequest(endpoint, options = {}) {
   try {
     response = await fetch(fullUrl, fetchConfig);
   } catch (netErr) {
+    if (netErr && netErr.name === 'AbortError') {
+      throw netErr;
+    }
     throw new ApiError(sprintf( /* translators: %s: Error message. */ __( 'Network error: %s', 'translatesense' ), netErr.message ), 0, netErr);
   }
 

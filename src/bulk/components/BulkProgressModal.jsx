@@ -12,6 +12,7 @@ import { ProgressSummary } from './ProgressSummary';
 import { TranslationResults } from './TranslationResults';
 import { BulkProgressSkeleton } from './BulkProgressSkeleton';
 import { getBulkItemLabels } from '../utils/bulkFormatters';
+import { isBrowserAiProvider } from '../../services/providers/providerService';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function BulkProgressModal({
@@ -52,7 +53,7 @@ export function BulkProgressModal({
   const activeFilters = Array.isArray(selectedFilters) ? selectedFilters : internalFilters;
 
   const { plural: itemPlural, pluralTitle: itemPluralTitle } = getBulkItemLabels(itemMeta);
-  const isChromeAi = explicitIsChromeAi !== null ? Boolean(explicitIsChromeAi) : selectedProvider === 'chrome_ai';
+  const isChromeAi = explicitIsChromeAi !== null ? Boolean(explicitIsChromeAi) : isBrowserAiProvider(selectedProvider);
 
   const failedCount = Number(statsSummary?.failed) || 0;
   const completedCount = Number(statsSummary?.completed) || 0;

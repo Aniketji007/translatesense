@@ -488,7 +488,13 @@ class TranslateSenseCore {
      * @param {Function} translateCallback Async or sync callback: async (cleanText: string) => translatedText
      * @returns {Promise<string>} Translated string with exact HTML tags, spacing, and URLs preserved.
      */
-    async translateTextPreservingHtml(sourceText, translateCallback) {
+    async translateTextPreservingHtml(sourceText, translateCallback, signal = null) {
+        if (signal && signal.aborted) {
+            const abortErr = new Error('Translation cancelled by user');
+            abortErr.name = 'AbortError';
+            throw abortErr;
+        }
+
         if (!sourceText || typeof sourceText !== 'string' || sourceText.trim() === '') {
             return sourceText || '';
         }
@@ -504,6 +510,12 @@ class TranslateSenseCore {
         let result = '';
 
         for (let i = 0; i < parts.length; i++) {
+            if (signal && signal.aborted) {
+                const abortErr = new Error('Translation cancelled by user');
+                abortErr.name = 'AbortError';
+                throw abortErr;
+            }
+
             const part = parts[i];
 
             if (!part) {
@@ -544,6 +556,12 @@ class TranslateSenseCore {
 
             let translated = await translateCallback(maskedText);
 
+            if (signal && signal.aborted) {
+                const abortErr = new Error('Translation cancelled by user');
+                abortErr.name = 'AbortError';
+                throw abortErr;
+            }
+
             if (translated !== undefined && translated !== null) {
                 translated = TranslateSenseCore.unmaskUrlsAndEmails(
                     translated,
@@ -569,6 +587,12 @@ class TranslateSenseCore {
      * @returns {Promise<Array<Object>>} Resolves with array of { hash, source, translated, status, error }
      */
     async translate(providerId, params, onProgressCallback) {
+        if (params && params.signal && params.signal.aborted) {
+            const abortErr = new Error('Translation cancelled by user');
+            abortErr.name = 'AbortError';
+            throw abortErr;
+        }
+
         const provider = this.getProvider(providerId);
         if (!provider) {
             const err = new Error(`Translation provider "${providerId}" is not registered.`);

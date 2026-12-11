@@ -3,8 +3,62 @@ import { translateBulkTerm, translateBulkMedia, updateBulkJob } from '../service
 import { getBatchStatus } from '../services/batchService';
 import { extractStrings, translatePost } from '../../services/core/translationService';
 import { getCoreInstance } from '../../services/core/coreService';
+import { isBrowserAiProvider } from '../../services/providers/providerService';
 import { isEmailOrUrl } from '../../utils/validation';
 import { getPostProgress, getOverallProgress } from '../utils/bulkCalculations';
+
+function createAbortError(message = 'Translation cancelled by user') {
+  const err = new Error(message);
+  err.name = 'AbortError';
+  return err;
+}
+
+function isAbortError(error) {
+  return Boolean(error && error.name === 'AbortError');
+}
+
+function abortableDelay(ms, signal = null, isCancelled = null) {
+  if (signal?.aborted || (typeof isCancelled === 'function' && isCancelled())) {
+    return Promise.reject(createAbortError());
+  }
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let timerId = null;
+
+    const cleanup = () => {
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+      if (signal) {
+        signal.removeEventListener('abort', onAbort);
+      }
+    };
+
+    const onAbort = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(createAbortError());
+    };
+
+    if (signal) {
+      signal.addEventListener('abort', onAbort, { once: true });
+    }
+
+    timerId = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      if (signal?.aborted || (typeof isCancelled === 'function' && isCancelled())) {
+        reject(createAbortError());
+      } else {
+        resolve();
+      }
+    }, ms);
+  });
+}
 
 /**
  * Checks if a queued translation job has expired (more than 24 hours old).
@@ -32,7 +86,10 @@ function isTranslationJobExpired(job) {
  * @param {string} sourceLanguage Source language code.
  * @param {string} targetLang Target language code.
  */
-async function validateTranslationProvider(core, providerName, sourceLanguage, targetLang) {
+async function validateTranslationProvider(core, providerName, sourceLanguage, targetLang, isCancelled = null) {
+  if (typeof isCancelled === 'function' && isCancelled()) {
+    throw createAbortError();
+  }
   if (!core) {
     return;
   }
@@ -60,6 +117,9 @@ async function validateTranslationProvider(core, providerName, sourceLanguage, t
 
   if (typeof provider.checkAvailability === 'function') {
     const availability = await provider.checkAvailability(sourceLanguage, targetLang);
+    if (typeof isCancelled === 'function' && isCancelled()) {
+      throw createAbortError();
+    }
     if (availability && availability.available === false) {
       const reasonMsg =
         availability.reason ||
@@ -92,8 +152,13 @@ async function extractTranslationStrings(postId, targetLang, options = {}, cache
     subtype = '',
     isTaxonomy = false,
     isMedia = false,
+    signal = null,
   } = options;
   const extractionKey = `${postId}:${targetLang}`;
+
+  if (signal?.aborted) {
+    throw createAbortError();
+  }
 
   let rawStrings = [];
   let sourceLanguage = 'en';
@@ -112,7 +177,11 @@ async function extractTranslationStrings(postId, targetLang, options = {}, cache
       type,
       subtype,
       includeTaxonomies: !isTaxonomy && !isMedia,
+      signal,
     });
+    if (signal?.aborted) {
+      throw createAbortError();
+    }
     rawStrings = extRes.strings || [];
     sourceLanguage = extRes.source_language || 'en';
     itemIsTaxonomy = extRes.editor_type === 'taxonomy' || isTaxonomy;
@@ -281,7 +350,17 @@ async function executeBrowserTranslation(job, jobContext) {
     core,
     jobStartTime,
     startJobPct,
+    signal,
+    isCancelled,
   } = jobContext;
+
+  const throwIfCancelled = () => {
+    if (signal?.aborted || (typeof isCancelled === 'function' && isCancelled())) {
+      throw createAbortError();
+    }
+  };
+
+  throwIfCancelled();
 
   context.setStatusText(
     sprintf(
@@ -305,9 +384,12 @@ async function executeBrowserTranslation(job, jobContext) {
       subtype: context.subtype,
       isTaxonomy: context.isTaxonomy,
       isMedia: context.isMedia,
+      signal,
     },
     state.extractedCache
   );
+
+  throwIfCancelled();
 
   const {
     rawStrings,
@@ -319,7 +401,8 @@ async function executeBrowserTranslation(job, jobContext) {
   } = extracted;
 
   if (translatable.length > 0) {
-    await validateTranslationProvider(core, 'chrome_ai', sourceLanguage, targetLang);
+    await validateTranslationProvider(core, 'chrome_ai', sourceLanguage, targetLang, isCancelled);
+    throwIfCancelled();
   }
 
   const totalStrings = translatable.length;
@@ -373,6 +456,7 @@ async function executeBrowserTranslation(job, jobContext) {
   });
 
   if (itemsToTranslate.length > 0) {
+    throwIfCancelled();
     await core.translate(
       'chrome_ai',
       {
@@ -380,8 +464,12 @@ async function executeBrowserTranslation(job, jobContext) {
         sourceLang: sourceLanguage,
         targetLang,
         postId,
+        signal,
       },
       (resultItem) => {
+        if (signal?.aborted || (typeof isCancelled === 'function' && isCancelled())) {
+          return;
+        }
         if (resultItem && resultItem.translated && resultItem.hash) {
           inMemoryTranslations[resultItem.hash] = resultItem.translated;
         }
@@ -442,7 +530,9 @@ async function executeBrowserTranslation(job, jobContext) {
       }
     );
 
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    throwIfCancelled();
+    await abortableDelay(1500, signal, isCancelled);
+    throwIfCancelled();
   }
 
   const saveStatus = itemIsTaxonomy
@@ -464,30 +554,43 @@ async function executeBrowserTranslation(job, jobContext) {
     targetTitle: saveStatus,
   });
 
+  throwIfCancelled();
+
   const response = itemIsTaxonomy
-    ? await translateBulkTerm({
-      job_id: job.id,
-      term_id: Number(postId),
-      taxonomy: itemTaxonomy,
-      target_lang: targetLang,
-      provider: 'chrome_ai',
-      in_memory_translations: inMemoryTranslations,
-    })
-    : itemIsMedia
-      ? await translateBulkMedia({
+    ? await translateBulkTerm(
+      {
         job_id: job.id,
-        attachment_id: Number(postId),
+        term_id: Number(postId),
+        taxonomy: itemTaxonomy,
         target_lang: targetLang,
         provider: 'chrome_ai',
         in_memory_translations: inMemoryTranslations,
-      })
-      : await translatePost({
-        post_id: postId,
-        target_lang: targetLang,
-        provider: 'chrome_ai',
-        in_memory_translations: inMemoryTranslations,
-        include_taxonomies: true,
-      });
+      },
+      { signal }
+    )
+    : itemIsMedia
+      ? await translateBulkMedia(
+        {
+          job_id: job.id,
+          attachment_id: Number(postId),
+          target_lang: targetLang,
+          provider: 'chrome_ai',
+          in_memory_translations: inMemoryTranslations,
+        },
+        { signal }
+      )
+      : await translatePost(
+        {
+          post_id: postId,
+          target_lang: targetLang,
+          provider: 'chrome_ai',
+          in_memory_translations: inMemoryTranslations,
+          include_taxonomies: true,
+        },
+        { signal }
+      );
+
+  throwIfCancelled();
 
   return {
     response,
@@ -516,7 +619,13 @@ async function processBulkTranslationJob(job, index, state, runOptions, context)
     activeProvider,
     useBrowserAi,
     core,
+    signal,
+    isCancelled,
   } = runOptions;
+
+  if (signal?.aborted || (typeof isCancelled === 'function' && isCancelled())) {
+    throw createAbortError();
+  }
 
   const postId = String(job.post_id);
   const targetLang = String(job.target_language);
@@ -566,7 +675,13 @@ async function processBulkTranslationJob(job, index, state, runOptions, context)
         core,
         jobStartTime,
         startJobPct,
+        signal,
+        isCancelled,
       });
+    }
+
+    if (signal?.aborted || (typeof isCancelled === 'function' && isCancelled())) {
+      throw createAbortError();
     }
 
     rawStrings = jobResult.rawStrings || [];
@@ -595,6 +710,29 @@ async function processBulkTranslationJob(job, index, state, runOptions, context)
     updatedPostResult.progressPercent = 100;
     updatedPostResult.progressStatus = __( 'Completed successfully', 'translatesense' );
   } catch (error) {
+    if (isAbortError(error) || signal?.aborted || (typeof isCancelled === 'function' && isCancelled())) {
+      state.runningJobs[index].status = 'cancelled';
+      const cancelledStatus = __( 'Cancelled by user', 'translatesense' );
+
+      if (useBrowserAi) {
+        updateBulkJob(
+          job.id,
+          {
+            status: 'cancelled',
+            progress_status: cancelledStatus,
+          },
+          context.itemType
+        ).catch(() => {});
+      }
+
+      context.updatePostTranslation(postId, targetLang, {
+        status: 'cancelled',
+        progressStatus: cancelledStatus,
+      });
+
+      throw isAbortError(error) ? error : createAbortError();
+    }
+
     state.failedCount += 1;
     state.runningJobs[index].status = 'failed';
 
@@ -626,6 +764,10 @@ async function processBulkTranslationJob(job, index, state, runOptions, context)
     }
   }
 
+  if (signal?.aborted || (typeof isCancelled === 'function' && isCancelled())) {
+    throw createAbortError();
+  }
+
   const postFinishPct = Math.round(getOverallProgress(state.runningJobs));
   context.setProgressPercent(postFinishPct);
   context.updatePostTranslation(postId, targetLang, updatedPostResult);
@@ -634,7 +776,15 @@ async function processBulkTranslationJob(job, index, state, runOptions, context)
 /**
  * Refreshes the batch and marks the runtime workflow as complete.
  */
-async function finalizeBulkTranslation(state, batchId, context) {
+async function finalizeBulkTranslation(state, batchId, context, signal = null, isCancelled = null) {
+  const throwIfCancelled = () => {
+    if (signal?.aborted || (typeof isCancelled === 'function' && isCancelled())) {
+      throw createAbortError();
+    }
+  };
+
+  throwIfCancelled();
+
   const hasRunnableJobs = state.runningJobs.some(
     (job) => job.status === 'completed' || job.status === 'failed'
   );
@@ -653,16 +803,21 @@ async function finalizeBulkTranslation(state, batchId, context) {
   if (state.hasQueueJob && batchId) {
     try {
       const freshBatch = await getBatchStatus(batchId);
+      throwIfCancelled();
       if (freshBatch && Array.isArray(freshBatch.items) && freshBatch.items.length > 0) {
         context.populateMapFromBatch(freshBatch, false);
         context.setTotalJobsCount(freshBatch.total_jobs || freshBatch.items.length);
       }
-    } catch {
+    } catch (err) {
+      if (isAbortError(err)) {
+        throw err;
+      }
       // The locally tracked job results remain available if refresh fails.
     }
   }
 
-  await new Promise((resolve) => setTimeout(resolve, 3000));
+  await abortableDelay(3000, signal, isCancelled);
+  throwIfCancelled();
   context.setIsCompleted(true);
 }
 
@@ -672,7 +827,15 @@ async function finalizeBulkTranslation(state, batchId, context) {
  */
 export async function runBulkTranslationWorkflow(jobsList = [], batchId, activeProvider, context) {
   const normalizedJobs = Array.isArray(jobsList) ? jobsList : [];
-  const useBrowserAi = activeProvider === 'chrome_ai';
+  const useBrowserAi = isBrowserAiProvider(activeProvider);
+  const signal = context?.signal || null;
+  const isCancelled = () =>
+    Boolean(signal?.aborted || (typeof context?.isCancelled === 'function' && context.isCancelled()));
+
+  if (isCancelled()) {
+    return { cancelled: true };
+  }
+
   const core = useBrowserAi ? getCoreInstance() : null;
   const state = createBulkRunState(normalizedJobs);
   const totalJobs = normalizedJobs.length || 1;
@@ -689,28 +852,42 @@ export async function runBulkTranslationWorkflow(jobsList = [], batchId, activeP
       : sprintf( /* translators: %s: Runtime label. */ __( 'Starting %s...', 'translatesense' ), runtimeLabel )
   );
 
-  for (let index = 0; index < normalizedJobs.length; index += 1) {
-    const job = normalizedJobs[index];
+  try {
+    for (let index = 0; index < normalizedJobs.length; index += 1) {
+      if (isCancelled()) {
+        throw createAbortError();
+      }
 
-    if (!job || job.status === 'already_exists' || job.status === 'skipped') {
-      continue;
+      const job = normalizedJobs[index];
+
+      if (!job || job.status === 'already_exists' || job.status === 'skipped') {
+        continue;
+      }
+
+      if (isTranslationJobExpired(job)) {
+        await handleExpiredBulkJob(job, index, state, context);
+        continue;
+      }
+
+      await processBulkTranslationJob(
+        job,
+        index,
+        state,
+        { activeProvider, useBrowserAi, core, signal, isCancelled },
+        context
+      );
     }
 
-    if (isTranslationJobExpired(job)) {
-      await handleExpiredBulkJob(job, index, state, context);
-      continue;
+    await finalizeBulkTranslation(state, batchId, context, signal, isCancelled);
+    return { cancelled: false };
+  } catch (error) {
+    if (isAbortError(error) || isCancelled()) {
+      context.setIsTranslating(false);
+      context.stopTimer();
+      return { cancelled: true };
     }
-
-    await processBulkTranslationJob(
-      job,
-      index,
-      state,
-      { activeProvider, useBrowserAi, core },
-      context
-    );
+    throw error;
   }
-
-  await finalizeBulkTranslation(state, batchId, context);
 }
 
 

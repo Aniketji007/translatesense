@@ -13,23 +13,26 @@ import { ENDPOINTS } from '../../services/api/endpoints';
  * @param {string} payload.provider
  * @returns {Promise<{ batch_id: string, jobs: Array, total_jobs: number }>}
  */
-export async function startBulkTranslation(payload) {
+export async function startBulkTranslation(payload, options = {}) {
   return await apiRequest(ENDPOINTS.BULK_START, {
     method: 'POST',
+    signal: options?.signal,
     data: payload,
   });
 }
 
-export async function translateBulkTerm(payload) {
+export async function translateBulkTerm(payload, options = {}) {
   return await apiRequest(ENDPOINTS.BULK_TRANSLATE_TERM, {
     method: 'POST',
+    signal: options?.signal,
     data: payload,
   });
 }
 
-export async function translateBulkMedia(payload) {
+export async function translateBulkMedia(payload, options = {}) {
   return await apiRequest(ENDPOINTS.BULK_TRANSLATE_MEDIA, {
     method: 'POST',
+    signal: options?.signal,
     data: payload,
   });
 }

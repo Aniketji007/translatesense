@@ -780,9 +780,64 @@
   }
 
   /**
+   * Create a standard AbortError for cancelled translations.
+   */
+  function createAbortError(message = 'Translation cancelled by user') {
+    const err = new Error(message);
+    err.name = 'AbortError';
+    return err;
+  }
+
+  function isAbortError(error) {
+    return Boolean(error && error.name === 'AbortError');
+  }
+
+  /**
+   * Race an async operation against an AbortSignal without leaking listeners.
+   */
+  function raceWithAbort(promise, signal) {
+    if (!signal) {
+      return promise;
+    }
+
+    if (signal.aborted) {
+      if (promise && typeof promise.catch === 'function') {
+        promise.catch(() => {});
+      }
+      return Promise.reject(createAbortError());
+    }
+
+    return new Promise((resolve, reject) => {
+      const onAbort = () => {
+        if (promise && typeof promise.catch === 'function') {
+          promise.catch(() => {});
+        }
+        reject(createAbortError());
+      };
+
+      signal.addEventListener('abort', onAbort, { once: true });
+
+      Promise.resolve(promise).then(
+        (value) => {
+          signal.removeEventListener('abort', onAbort);
+          resolve(value);
+        },
+        (err) => {
+          signal.removeEventListener('abort', onAbort);
+          reject(err);
+        }
+      );
+    });
+  }
+
+  /**
    * Get or create a translator instance for a language pair.
    */
-  async function getOrCreateTranslateSenseTranslator(sourceLanguage, targetLanguage) {
+  async function getOrCreateTranslateSenseTranslator(sourceLanguage, targetLanguage, signal = null) {
+    if (signal && signal.aborted) {
+      throw createAbortError();
+    }
+
     const key = `${sourceLanguage}->${targetLanguage}`;
     if (activeTranslators.has(key)) {
       return activeTranslators.get(key);
@@ -796,10 +851,19 @@
       throw new Error(errorMessage);
     }
 
-    const translator = await translatorApi.create({
+    const createOptions = {
       sourceLanguage: sourceLanguage,
       targetLanguage: targetLanguage
-    });
+    };
+    if (signal) {
+      createOptions.signal = signal;
+    }
+
+    const translator = await raceWithAbort(translatorApi.create(createOptions), signal);
+
+    if (signal && signal.aborted) {
+      throw createAbortError();
+    }
 
     if (!translator || typeof translator.translate !== 'function') {
       const errorMessage =
@@ -830,7 +894,11 @@
   /**
    * Translate one piece of text using the available Built-in AI Translator.
    */
-  async function translateSingleWithTranslateSenseAi(text, sourceLang, targetLang) {
+  async function translateSingleWithTranslateSenseAi(text, sourceLang, targetLang, signal = null) {
+    if (signal && signal.aborted) {
+      throw createAbortError();
+    }
+
     if (typeof text !== 'string' || text.trim() === '') {
       return text;
     }
@@ -841,15 +909,24 @@
     try {
       const translator = await getOrCreateTranslateSenseTranslator(
         sourceLanguage,
-        targetLanguage
+        targetLanguage,
+        signal
       );
 
-      return await translator.translate(text);
+      if (signal && signal.aborted) {
+        throw createAbortError();
+      }
+
+      const translatePromise = signal
+        ? translator.translate(text, { signal })
+        : translator.translate(text);
+
+      return await raceWithAbort(translatePromise, signal);
     } catch (error) {
       activeTranslators.delete(`${sourceLanguage}->${targetLanguage}`);
 
-      if (error && error.name === 'AbortError') {
-        console.error(error);
+      if (isAbortError(error)) {
+        throw error;
       }
       console.error(
         error && error.message ? error.message : 'The Built-in AI translation failed.'
@@ -861,18 +938,23 @@
   /**
    * Translate text while preserving HTML structure.
    */
-  async function translateTranslateSenseHtml(core, sourceText, sourceLang, targetLang) {
+  async function translateTranslateSenseHtml(core, sourceText, sourceLang, targetLang, signal = null) {
+    if (signal && signal.aborted) {
+      throw createAbortError();
+    }
+
     if (
       core &&
       typeof core.translateTextPreservingHtml === 'function'
     ) {
       return core.translateTextPreservingHtml(
         sourceText,
-        (cleanText) => translateSingleWithTranslateSenseAi(cleanText, sourceLang, targetLang)
+        (cleanText) => translateSingleWithTranslateSenseAi(cleanText, sourceLang, targetLang, signal),
+        signal
       );
     }
 
-    return translateSingleWithTranslateSenseAi(sourceText, sourceLang, targetLang);
+    return translateSingleWithTranslateSenseAi(sourceText, sourceLang, targetLang, signal);
   }
 
   const browserType = detectTranslateSenseAiBrowser();
@@ -913,7 +995,11 @@
         );
       },
 
-      translate: async function ({ items, sourceLang, targetLang }, onProgressCallback) {
+      translate: async function ({ items, sourceLang, targetLang, signal = null }, onProgressCallback) {
+        if (signal && signal.aborted) {
+          throw createAbortError();
+        }
+
         if (!Array.isArray(items) || items.length === 0) {
           return [];
         }
@@ -921,6 +1007,10 @@
         const results = [];
 
         for (let index = 0; index < items.length; index++) {
+          if (signal && signal.aborted) {
+            throw createAbortError();
+          }
+
           const item = items[index] || {};
           const sourceText = item.content || item.source || '';
 
@@ -929,8 +1019,13 @@
               core,
               sourceText,
               sourceLang,
-              targetLang
+              targetLang,
+              signal
             );
+
+            if (signal && signal.aborted) {
+              throw createAbortError();
+            }
 
             const result = {
               hash: item.hash || '',
@@ -944,8 +1039,8 @@
               onProgressCallback(result);
             }
           } catch (error) {
-            if (error && error.name === 'AbortError') {
-              console.error(error);
+            if (isAbortError(error) || (signal && signal.aborted)) {
+              throw isAbortError(error) ? error : createAbortError();
             }
 
             const errorMessage =

@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { getEvaluatedProviders } from '../../services/providers/providerService';
+import { getEvaluatedProviders, isBrowserAiProvider } from '../../services/providers/providerService';
+import { getCoreInstance } from '../../services/core/coreService';
 import { startBulkTranslation, skipBulkPost, retryFailedBatch } from '../services/bulkService';
 import { getActiveBatches, getBatchStatus } from '../services/batchService';
 import { parseHideReviewNotice } from '../../services/api/reviewService';
@@ -91,44 +92,55 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
 
   const pollTimerRef = useRef(null);
   const isPollingRef = useRef(false);
+  const bulkRunTokenRef = useRef(0);
+  const bulkAbortControllerRef = useRef(null);
 
-  // Runtime browser detection: taxonomy/media runtime sessions and Chrome AI require keeping the window open
-  const isQueueChromeAi = useMemo(() => {
+  // Provider capability detection: Chrome Built-in AI and Edge Built-in AI run in the active browser session
+  const isBrowserAiSession = useMemo(() => {
     if (progressSessionType === 'new_queue') {
-      return selectedProvider === 'chrome_ai' || isStandaloneRuntime;
+      return isBrowserAiProvider(selectedProvider);
     }
 
     const activeBatch = currentBatch || (activeBatches && activeBatches.find((b) => b.batch_id === currentBatchId));
     if (activeBatch) {
-      if (activeBatch.provider === 'chrome_ai' || activeBatch.provider === 'chrome_local_ai') {
+      if (isBrowserAiProvider(activeBatch.provider)) {
         return true;
       }
       if (Array.isArray(activeBatch.items)) {
-        const hasActiveChrome = activeBatch.items.some((item) => {
-          const isChrome = item.provider === 'chrome_ai' || item.provider === 'chrome_local_ai';
+        const hasActiveBrowserAi = activeBatch.items.some((item) => {
           const isActive = item.status === 'pending' || item.status === 'running' || item.status === 'processing';
-          return isChrome && isActive;
+          return isBrowserAiProvider(item.provider) && isActive;
         });
-        if (hasActiveChrome) return true;
+        if (hasActiveBrowserAi) return true;
       }
     }
 
     for (const post of Object.values(postResultsMap || {})) {
-      if (post.provider === 'chrome_ai' || post.provider === 'chrome_local_ai') {
+      if (isBrowserAiProvider(post.provider)) {
         const hasActiveTrans = Object.values(post.translations || {}).some(
           (t) => t.status === 'pending' || t.status === 'running' || t.status === 'processing'
         );
         if (hasActiveTrans) return true;
       }
       for (const t of Object.values(post.translations || {})) {
-        const isChrome = t.provider === 'chrome_ai' || t.provider === 'chrome_local_ai';
         const isActive = t.status === 'pending' || t.status === 'running' || t.status === 'processing';
-        if (isChrome && isActive) return true;
+        if (isBrowserAiProvider(t.provider) && isActive) return true;
       }
     }
 
     return false;
-  }, [progressSessionType, selectedProvider, isStandaloneRuntime, currentBatch, activeBatches, currentBatchId, postResultsMap]);
+  }, [progressSessionType, selectedProvider, currentBatch, activeBatches, currentBatchId, postResultsMap]);
+
+  // Runtime browser detection: browser-AI providers and standalone taxonomy/media runtime run sequentially in-browser
+  const isQueueChromeAi = useMemo(() => {
+    if (isBrowserAiSession) {
+      return true;
+    }
+    if (progressSessionType === 'new_queue') {
+      return isStandaloneRuntime;
+    }
+    return false;
+  }, [isBrowserAiSession, progressSessionType, isStandaloneRuntime]);
 
 
   // Load providers and active background batches (posts only) on mount
@@ -148,8 +160,41 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
     return () => {
       mounted = false;
       if (pollTimerRef.current) clearTimeout(pollTimerRef.current);
+      bulkRunTokenRef.current += 1;
+      if (bulkAbortControllerRef.current) {
+        try {
+          if (!bulkAbortControllerRef.current.signal.aborted) {
+            bulkAbortControllerRef.current.abort('Component unmounted');
+          }
+        } catch {
+          // Ignore abort error on cleanup
+        }
+        const core = getCoreInstance();
+        if (core && typeof core.releaseAbortController === 'function') {
+          core.releaseAbortController(bulkAbortControllerRef.current);
+        }
+        bulkAbortControllerRef.current = null;
+      }
     };
   }, [isStandaloneRuntime]);
+
+  // Register browser tab close warning only while browser-based AI bulk translation is actively running
+  useEffect(() => {
+    if (!isTranslating || !isBrowserAiSession || typeof window === 'undefined') {
+      return undefined;
+    }
+
+    const handleBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+      return '';
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, [isTranslating, isBrowserAiSession]);
 
   useEffect(() => {
     if (!postResultsMap || Object.keys(postResultsMap).length === 0) return;
@@ -165,6 +210,32 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
     }
     isPollingRef.current = false;
   }, []);
+
+  // Cancel any active browser-based bulk translation run immediately
+  const cancelBulkTranslation = useCallback(() => {
+    bulkRunTokenRef.current += 1;
+
+    if (bulkAbortControllerRef.current) {
+      try {
+        if (!bulkAbortControllerRef.current.signal.aborted) {
+          bulkAbortControllerRef.current.abort('Translation cancelled by user');
+        }
+      } catch {
+        // Ignore abort errors
+      }
+      const core = getCoreInstance();
+      if (core && typeof core.releaseAbortController === 'function') {
+        core.releaseAbortController(bulkAbortControllerRef.current);
+      }
+      bulkAbortControllerRef.current = null;
+    }
+
+    stopPolling();
+    stopTimer();
+    setEndpointLoading(null);
+    setIsTranslating(false);
+    setStatusText(__('Bulk translation stopped.', 'translatesense'));
+  }, [stopPolling, stopTimer]);
 
   // Populate map from batch
   const populateMapFromBatch = useCallback((batchData, replace = false) => {
@@ -508,13 +579,83 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
   };
 
   const runBulkTranslation = useCallback(
-    async (jobsList, batchId, providerOverride = null) => {
-      await runBulkTranslationWorkflow(
-        jobsList,
-        batchId,
-        providerOverride || selectedProvider || 'chrome_ai',
-        bulkTranslationContext
-      );
+    async (jobsList, batchId, providerOverride = null, existingRun = null) => {
+      const activeProvider = providerOverride || selectedProvider || 'chrome_ai';
+      const core = isBrowserAiProvider(activeProvider) ? getCoreInstance() : null;
+
+      let runToken = existingRun?.runToken;
+      let controller = existingRun?.controller;
+
+      if (!controller) {
+        if (bulkAbortControllerRef.current) {
+          try {
+            if (!bulkAbortControllerRef.current.signal.aborted) {
+              bulkAbortControllerRef.current.abort('Superseded by new run');
+            }
+          } catch {
+            // Ignore
+          }
+        }
+        runToken = ++bulkRunTokenRef.current;
+        controller =
+          core && typeof core.createAbortController === 'function'
+            ? core.createAbortController()
+            : new AbortController();
+        bulkAbortControllerRef.current = controller;
+      }
+
+      const isCancelled = () =>
+        runToken !== bulkRunTokenRef.current || controller.signal.aborted;
+
+      const guardedContext = {
+        ...bulkTranslationContext,
+        signal: controller.signal,
+        isCancelled,
+        updatePostTranslation: (pId, tLang, updates) => {
+          if (isCancelled()) return;
+          updatePostTranslation(pId, tLang, updates);
+        },
+        populateMapFromBatch: (batchData, replace) => {
+          if (isCancelled()) return;
+          populateMapFromBatch(batchData, replace);
+        },
+        setTotalJobsCount: (count) => {
+          if (isCancelled()) return;
+          setTotalJobsCount(count);
+        },
+        setProgressPercent: (pct) => {
+          if (isCancelled()) return;
+          setProgressPercent(pct);
+        },
+        setStatusText: (txt) => {
+          if (isCancelled()) return;
+          setStatusText(txt);
+        },
+        setIsTranslating: (val) => {
+          if (val && isCancelled()) return;
+          setIsTranslating(val);
+        },
+        setIsCompleted: (val) => {
+          if (isCancelled()) return;
+          setIsCompleted(val);
+        },
+      };
+
+      try {
+        await runBulkTranslationWorkflow(
+          jobsList,
+          batchId,
+          activeProvider,
+          guardedContext
+        );
+      } finally {
+        if (core && typeof core.releaseAbortController === 'function') {
+          core.releaseAbortController(controller);
+        }
+        if (bulkAbortControllerRef.current === controller) {
+          bulkAbortControllerRef.current = null;
+        }
+      }
     },
     [
       selectedProvider,
@@ -545,7 +686,29 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
     setProgressPercent(0);
     resetTimer();
 
-    const isChromeAi = selectedProvider === 'chrome_ai';
+    const isChromeAi = isBrowserAiProvider(selectedProvider);
+    let runToken = null;
+    let controller = null;
+    let core = null;
+
+    if (isChromeAi || isStandaloneRuntime) {
+      if (bulkAbortControllerRef.current) {
+        try {
+          if (!bulkAbortControllerRef.current.signal.aborted) {
+            bulkAbortControllerRef.current.abort('Superseded by new run');
+          }
+        } catch {
+          // Ignore
+        }
+      }
+      runToken = ++bulkRunTokenRef.current;
+      core = isChromeAi ? getCoreInstance() : null;
+      controller =
+        core && typeof core.createAbortController === 'function'
+          ? core.createAbortController()
+          : new AbortController();
+      bulkAbortControllerRef.current = controller;
+    }
 
     // Initialize map
     const initialMap = {};
@@ -578,13 +741,20 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
     setTotalJobsCount(postIds.length * selectedLanguages.length);
 
     try {
-      const batchRes = await startBulkTranslation({
-        post_ids: postIds,
-        target_languages: selectedLanguages,
-        provider: selectedProvider,
-        type: itemType,
-        subtype,
-      });
+      const batchRes = await startBulkTranslation(
+        {
+          post_ids: postIds,
+          target_languages: selectedLanguages,
+          provider: selectedProvider,
+          type: itemType,
+          subtype,
+        },
+        controller ? { signal: controller.signal } : undefined
+      );
+
+      if (controller && (controller.signal.aborted || runToken !== bulkRunTokenRef.current)) {
+        return;
+      }
 
       setEndpointLoading(null);
       setHideReviewNotice(parseHideReviewNotice(batchRes));
@@ -594,6 +764,12 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
       const batchJobs = Array.isArray(batchRes.jobs) ? batchRes.jobs : [];
 
       if (!batchJobs || !batchJobs.length) {
+        if (controller && bulkAbortControllerRef.current === controller) {
+          if (core && typeof core.releaseAbortController === 'function') {
+            core.releaseAbortController(controller);
+          }
+          bulkAbortControllerRef.current = null;
+        }
         setEndpointLoading(null);
         setHideReviewNotice(true);
         setIsTranslating(false);
@@ -619,7 +795,10 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
       setProgressPercent(Math.round(getOverallProgress(batchJobs)));
 
       if (isChromeAi || isStandaloneRuntime) {
-        runBulkTranslation(batchJobs, batchRes.batch_id, selectedProvider);
+        runBulkTranslation(batchJobs, batchRes.batch_id, selectedProvider, {
+          runToken,
+          controller,
+        });
       } else {
         const hasQueueJobs = batchJobs.some((job) => job.status !== 'already_exists' && job.status !== 'skipped');
 
@@ -633,6 +812,25 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
         }
       }
     } catch (err) {
+      if (controller && (err?.name === 'AbortError' || controller.signal.aborted || runToken !== bulkRunTokenRef.current)) {
+        if (core && typeof core.releaseAbortController === 'function') {
+          core.releaseAbortController(controller);
+        }
+        if (bulkAbortControllerRef.current === controller) {
+          bulkAbortControllerRef.current = null;
+        }
+        setEndpointLoading(null);
+        setIsTranslating(false);
+        return;
+      }
+      if (controller) {
+        if (core && typeof core.releaseAbortController === 'function') {
+          core.releaseAbortController(controller);
+        }
+        if (bulkAbortControllerRef.current === controller) {
+          bulkAbortControllerRef.current = null;
+        }
+      }
       setEndpointLoading(null);
       setHideReviewNotice(true);
       setIsTranslating(false);
@@ -777,6 +975,8 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
     progressModalSource,
     setProgressModalSource,
     isQueueChromeAi,
+    isBrowserAiSession,
+    cancelBulkTranslation,
     hideReviewNotice,
     handleDismissReviewNotice,
     endpointLoading,

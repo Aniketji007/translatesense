@@ -61,6 +61,33 @@ export function getProviderMeta(id, config = getConfig()) {
 }
 
 /**
+ * Determine whether a provider executes in the browser and requires an active session.
+ * Covers Chrome Built-in AI and Edge Built-in AI.
+ *
+ * @param {string|Object} providerOrId Provider object or provider ID.
+ * @returns {boolean}
+ */
+export function isBrowserAiProvider(providerOrId) {
+  if (!providerOrId) return false;
+
+  if (typeof providerOrId === 'object') {
+    if (providerOrId.category === 'browser') {
+      return true;
+    }
+    const id = providerOrId.id || '';
+    return id === 'chrome_ai' || id === 'chrome_local_ai';
+  }
+
+  const id = String(providerOrId);
+  if (id === 'chrome_ai' || id === 'chrome_local_ai') {
+    return true;
+  }
+
+  const registered = getRegisteredProviders(false).find((provider) => provider.id === id);
+  return Boolean(registered && registered.category === 'browser');
+}
+
+/**
  * Evaluates full provider list with support checks for language pair
  *
  * @param {string} [sourceLang='en']
@@ -78,7 +105,7 @@ export async function getEvaluatedProviders(sourceLang = 'en', targetLang = 'es'
   const list = providers.map((p) => ({ ...p }));
 
   for (const p of list) {
-    const isFrontend = p.id === 'chrome_ai' || p.id === 'chrome_local_ai';
+    const isFrontend = isBrowserAiProvider(p);
     const statusMeta = getProviderMeta(p.id, config);
     p.statusMeta = statusMeta;
 

@@ -56,6 +56,8 @@ export function BulkWizard({
     progressSessionType,
     progressModalSource,
     isQueueChromeAi,
+    isBrowserAiSession,
+    cancelBulkTranslation,
     hideReviewNotice,
     handleDismissReviewNotice,
     endpointLoading,
@@ -76,6 +78,13 @@ export function BulkWizard({
     }
   }, [isOpen]);
 
+  // Dismiss running-translation stop confirmation automatically if browser AI finishes
+  useEffect(() => {
+    if (currentStep === 2 && !isTranslating && showCloseConfirm) {
+      setShowCloseConfirm(false);
+    }
+  }, [currentStep, isTranslating, showCloseConfirm]);
+
   const showBackButton =
     progressSessionType === 'existing_queue' &&
     progressModalSource === 'language_selection_view_progress';
@@ -89,6 +98,21 @@ export function BulkWizard({
       onClose();
     }
   }, [onClose]);
+
+  const handleProgressCloseRequest = useCallback(() => {
+    if (isTranslating && isBrowserAiSession) {
+      setShowCloseConfirm(true);
+      return;
+    }
+    handleModalClose();
+  }, [isTranslating, isBrowserAiSession, handleModalClose]);
+
+  const handleConfirmClose = useCallback(() => {
+    if (currentStep === 2 && isTranslating && isBrowserAiSession && cancelBulkTranslation) {
+      cancelBulkTranslation();
+    }
+    handleModalClose();
+  }, [currentStep, isTranslating, isBrowserAiSession, cancelBulkTranslation, handleModalClose]);
 
   const handleBackFromProgress = useCallback(() => {
     setCompactStep(1);
@@ -109,36 +133,25 @@ export function BulkWizard({
       setErrorModal({ isOpen: false, title: '', message: '', errorObj: null, reasonHTML: '' });
       return;
     }
-    if (currentStep === 2 && isTranslating && isQueueChromeAi) {
-      return; // Do not close while on-device translation is actively processing
+    if (currentStep === 2) {
+      if (isTranslating && isBrowserAiSession) {
+        setShowCloseConfirm(true);
+        return;
+      }
+      handleModalClose();
+      return;
     }
     setShowCloseConfirm(true);
   };
 
   const getCloseConfirmCopy = () => {
-    if (currentStep === 2) {
-      if (emptyBatchesState) {
-        return {
-          cancelText: __('Continue Viewing', 'translatesense'),
-          description: __(
-            'If you close now, you will dismiss this bulk translation guide.',
-            'translatesense'
-          ),
-        };
-      }
-      if (isCompleted) {
-        return {
-          cancelText: __('Continue Reviewing', 'translatesense'),
-          description: __(
-            'If you close now, you will leave the bulk translation summary and miss reviewing item statuses or retrying failed items from this view.',
-            'translatesense'
-          ),
-        };
-      }
+    if (currentStep === 2 && isTranslating && isBrowserAiSession) {
       return {
-        cancelText: __('Continue Monitoring', 'translatesense'),
+        title: __('Stop Bulk Translation?', 'translatesense'),
+        okText: __('Stop Translation', 'translatesense'),
+        cancelText: __('Continue Translation', 'translatesense'),
         description: __(
-          'If you close now, live progress updates in this window will stop. Background translation jobs will continue running and you can reopen the monitor later.',
+          'Your selected AI provider is running directly in your browser.\n\nIf you close this modal or browser tab, the bulk translation process will stop.\n\nTo continue translating, keep this modal and browser tab open until the translation is completed.\n\nDo you want to stop the bulk translation process?',
           'translatesense'
         ),
       };
@@ -146,6 +159,8 @@ export function BulkWizard({
 
     if (isCompact && compactStep === 1) {
       return {
+        title: __('Close Modal?', 'translatesense'),
+        okText: __('Close', 'translatesense'),
         cancelText: __('Continue Selecting Languages', 'translatesense'),
         description: __(
           'If you close now, your selected target languages will be discarded and bulk translation will not start.',
@@ -156,6 +171,8 @@ export function BulkWizard({
 
     if (isCompact && compactStep === 2) {
       return {
+        title: __('Close Modal?', 'translatesense'),
+        okText: __('Close', 'translatesense'),
         cancelText: __('Continue Choosing Provider', 'translatesense'),
         description: __(
           'If you close now, your selected languages and AI provider choice will be lost without starting bulk translation.',
@@ -165,6 +182,8 @@ export function BulkWizard({
     }
 
     return {
+      title: __('Close Modal?', 'translatesense'),
+      okText: __('Close', 'translatesense'),
       cancelText: __('Continue Bulk Setup', 'translatesense'),
       description: __(
         'If you close now, your selected target languages and AI provider setup will be lost and bulk translation will not start.',
@@ -328,7 +347,7 @@ export function BulkWizard({
         /* Progress & Results Modal */
         <BulkProgressModal
           isOpen={true}
-          onClose={handleModalClose}
+          onClose={handleProgressCloseRequest}
           isTranslating={isTranslating}
           isCompleted={isCompleted}
           statusText={statusText}
@@ -389,11 +408,11 @@ export function BulkWizard({
 
       <AlertPopup
         isOpen={showCloseConfirm}
-        title={__('Close Modal?', 'translatesense')}
+        title={closeConfirmCopy.title}
         description={closeConfirmCopy.description}
-        okText={__('Close', 'translatesense')}
+        okText={closeConfirmCopy.okText}
         cancelText={closeConfirmCopy.cancelText}
-        onConfirm={handleModalClose}
+        onConfirm={handleConfirmClose}
         onCancel={() => setShowCloseConfirm(false)}
       />
     </div>
