@@ -27,7 +27,7 @@ class Utils {
 	 *
 	 * @var string[]
 	 */
-	const BROWSER_PROVIDERS = array( 'chrome_ai', 'chrome_local_ai', 'edge_ai' );
+	const BROWSER_PROVIDERS = array( 'chrome_ai', 'edge_ai' );
 
 	/**
 	 * Supported slug translation modes.

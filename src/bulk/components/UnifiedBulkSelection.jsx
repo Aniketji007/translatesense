@@ -219,7 +219,7 @@ export function UnifiedBulkSelection({
       p.badgeType === 'error' ||
       (p.isSupported && p.isSupported.available === false);
 
-    if (hasError && (p.id === 'chrome_ai' || p.id === 'chrome_local_ai')) {
+    if (hasError && (p.id === 'chrome_ai')) {
       e.stopPropagation();
       if (onViewError) onViewError(p);
       return;
@@ -271,7 +271,7 @@ export function UnifiedBulkSelection({
     }
 
     // 3. If Chrome Built-in AI is supported and available: display On Device badge
-    if (p.id === 'chrome_ai' || p.id === 'chrome_local_ai') {
+    if (p.id === 'chrome_ai') {
       return (
         <div className="ts-badge-with-info">
           <span className="ts-provider-badge on-device-badge">{__('On Device', 'translatesense')}</span>

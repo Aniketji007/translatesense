@@ -75,11 +75,11 @@ export function isBrowserAiProvider(providerOrId) {
       return true;
     }
     const id = providerOrId.id || '';
-    return id === 'chrome_ai' || id === 'chrome_local_ai';
+    return id === 'chrome_ai';
   }
 
   const id = String(providerOrId);
-  if (id === 'chrome_ai' || id === 'chrome_local_ai') {
+  if (id === 'chrome_ai') {
     return true;
   }
 
@@ -119,34 +119,34 @@ export async function getEvaluatedProviders(sourceLang = 'en', targetLang = 'es'
       }
       p.isAvailable = !(p.isSupported && p.isSupported.available === false);
       p.badgeType = p.isAvailable ? 'on-device' : 'error';
-      p.badgeText = p.isAvailable ? __( 'On-device', 'translatesense' ) : __( 'View Error', 'translatesense' );
+      p.badgeText = p.isAvailable ? __('On-device', 'translatesense') : __('View Error', 'translatesense');
     } else if (statusMeta.connectors && statusMeta.isProviderInstall) {
       if (!statusMeta.isProviderActive) {
         p.isAvailable = false;
         p.badgeType = 'action';
-        p.badgeText = __( 'Activate Provider', 'translatesense' );
+        p.badgeText = __('Activate Provider', 'translatesense');
         p.actionUrl = statusMeta.targetUrl;
       } else if (!statusMeta.isConnected) {
         p.isAvailable = false;
         p.badgeType = 'action';
-        p.badgeText = __( 'API key required', 'translatesense' );
+        p.badgeText = __('API key required', 'translatesense');
         p.actionUrl = statusMeta.targetUrl;
       } else {
         p.isAvailable = true;
         p.badgeType = 'ready';
-        p.badgeText = __( 'Available', 'translatesense' );
+        p.badgeText = __('Available', 'translatesense');
       }
     } else {
       // Direct API
       if (!statusMeta.isConnected) {
         p.isAvailable = false;
         p.badgeType = 'action';
-        p.badgeText = __( 'API key required', 'translatesense' );
+        p.badgeText = __('API key required', 'translatesense');
         p.actionUrl = statusMeta.targetUrl;
       } else {
         p.isAvailable = true;
         p.badgeType = 'ready';
-        p.badgeText = __( 'Available', 'translatesense' );
+        p.badgeText = __('Available', 'translatesense');
       }
     }
   }
