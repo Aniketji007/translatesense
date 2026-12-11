@@ -155,6 +155,9 @@
   var sourceEditorName = sourceEditor.charAt(0).toUpperCase() + sourceEditor.slice(1);
 
   var modalOverlay = null;
+  var modalContentSlot = null;
+  var alertPopupEl = null;
+  var isCloseConfirmOpen = false;
   var isDismissingPrompt = false;
 
   function dismissInitialPrompt(targetPostId) {
@@ -399,6 +402,7 @@
     overlay.style.display = 'none';
 
     overlay.innerHTML =
+      '<div class="ts-modal-content-slot is-visible" aria-hidden="false">' +
       '<div class="ts-modal-container" style="max-width: 580px;" role="dialog" aria-modal="true">' +
       '<!-- Header -->' +
       '<div class="ts-modal-header ts-common-header">' +
@@ -469,16 +473,65 @@
       '<span>' + sprintf( /* translators: %s: Editor name. */ __( 'Translate in %s', 'translatesense' ), safeEditorName ) + ' &rarr;</span>' +
       '</button>' +
       '</div>' +
+      '</div>' +
+      '</div>' +
+
+      '<!-- Close Confirmation AlertPopup -->' +
+      '<div class="ts-alert-popup is-closed" role="alertdialog" aria-modal="true" aria-hidden="true" aria-labelledby="ts-editor-alert-title" aria-describedby="ts-editor-alert-desc">' +
+      '<div class="ts-alert-popup-header">' +
+      '<div class="ts-alert-popup-icon" aria-hidden="true">' +
+      '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+      '<circle cx="12" cy="12" r="10" />' +
+      '<line x1="12" y1="8" x2="12" y2="12" />' +
+      '<line x1="12" y1="16" x2="12.01" y2="16" />' +
+      '</svg>' +
+      '</div>' +
+      '<div class="ts-alert-popup-content">' +
+      '<h3 id="ts-editor-alert-title" class="ts-alert-popup-title">' + escapeHtml( __( 'Close Modal?', 'translatesense' ) ) + '</h3>' +
+      '<p id="ts-editor-alert-desc" class="ts-alert-popup-description">' +
+      sprintf(
+        /* translators: %s: Editor name such as Elementor. */
+        __( 'If you close now, this %s translation guide will be dismissed for this page. You can still start translation later from the Auto Translate button.', 'translatesense' ),
+        safeEditorName
+      ) +
+      '</p>' +
+      '</div>' +
+      '</div>' +
+      '<div class="ts-alert-popup-actions">' +
+      '<button type="button" class="ts-alert-popup-btn ts-alert-popup-btn-cancel" tabindex="-1">' + escapeHtml( __( 'Continue Translation Setup', 'translatesense' ) ) + '</button>' +
+      '<button type="button" class="ts-alert-popup-btn ts-alert-popup-btn-ok" tabindex="-1">' + escapeHtml( __( 'Close', 'translatesense' ) ) + '</button>' +
+      '</div>' +
       '</div>';
 
     portalRoot.appendChild(overlay);
     modalOverlay = overlay;
+    modalContentSlot = overlay.querySelector('.ts-modal-content-slot');
+    alertPopupEl = overlay.querySelector('.ts-alert-popup');
 
     // Bind modal actions
+    var modalContainer = overlay.querySelector('.ts-modal-container');
     var closeBtn = overlay.querySelector('#ts-editor-modal-skip-btn');
     var xBtn = overlay.querySelector('#ts-editor-modal-x-btn');
     var translateBtn = overlay.querySelector('#ts-editor-modal-translate-btn');
+    var alertCancelBtn = alertPopupEl ? alertPopupEl.querySelector('.ts-alert-popup-btn-cancel') : null;
+    var alertOkBtn = alertPopupEl ? alertPopupEl.querySelector('.ts-alert-popup-btn-ok') : null;
 
+    if (modalContainer) {
+      modalContainer.addEventListener('click', function (e) {
+        e.stopPropagation();
+      });
+    }
+    if (alertPopupEl) {
+      alertPopupEl.addEventListener('click', function (e) {
+        e.stopPropagation();
+      });
+    }
+    if (alertCancelBtn) {
+      alertCancelBtn.addEventListener('click', hideCloseConfirm);
+    }
+    if (alertOkBtn) {
+      alertOkBtn.addEventListener('click', closeModal);
+    }
     if (closeBtn) closeBtn.addEventListener('click', closeModal);
     if (xBtn) xBtn.addEventListener('click', closeModal);
 
@@ -526,17 +579,53 @@
     }
 
     overlay.addEventListener('click', function (e) {
-      if (e.target === overlay) {
-        closeModal();
-      }
+      if (e.target !== overlay) return;
+      if (isCloseConfirmOpen) return;
+      showCloseConfirm();
     });
 
     return overlay;
   }
 
+  function showCloseConfirm() {
+    if (isCloseConfirmOpen || !modalContentSlot || !alertPopupEl) return;
+    isCloseConfirmOpen = true;
+    modalContentSlot.classList.remove('is-visible');
+    modalContentSlot.classList.add('is-hidden');
+    modalContentSlot.setAttribute('aria-hidden', 'true');
+    alertPopupEl.classList.remove('is-closed');
+    alertPopupEl.classList.add('is-open');
+    alertPopupEl.setAttribute('aria-hidden', 'false');
+
+    var cancelBtn = alertPopupEl.querySelector('.ts-alert-popup-btn-cancel');
+    var okBtn = alertPopupEl.querySelector('.ts-alert-popup-btn-ok');
+    if (cancelBtn) cancelBtn.tabIndex = 0;
+    if (okBtn) okBtn.tabIndex = 0;
+  }
+
+  function hideCloseConfirm() {
+    if (!modalContentSlot || !alertPopupEl) return;
+    isCloseConfirmOpen = false;
+    modalContentSlot.classList.remove('is-hidden');
+    modalContentSlot.classList.add('is-visible');
+    modalContentSlot.setAttribute('aria-hidden', 'false');
+    alertPopupEl.classList.remove('is-open');
+    alertPopupEl.classList.add('is-closed');
+    alertPopupEl.setAttribute('aria-hidden', 'true');
+
+    var cancelBtn = alertPopupEl.querySelector('.ts-alert-popup-btn-cancel');
+    var okBtn = alertPopupEl.querySelector('.ts-alert-popup-btn-ok');
+    if (cancelBtn) cancelBtn.tabIndex = -1;
+    if (okBtn) okBtn.tabIndex = -1;
+  }
+
   function handleKeyDown(e) {
     if (e.key === 'Escape' || e.keyCode === 27) {
-      closeModal();
+      if (isCloseConfirmOpen) {
+        hideCloseConfirm();
+      } else {
+        closeModal();
+      }
     }
   }
 
@@ -544,12 +633,14 @@
     TranslateSenseEditorModal.bindTranslateSenseElementorEditor();
     var overlay = createModalDOM();
     if (overlay) {
+      hideCloseConfirm();
       overlay.style.display = 'flex';
       document.addEventListener('keydown', handleKeyDown);
     }
   }
 
   function closeModal() {
+    hideCloseConfirm();
     dismissInitialPrompt(postId);
     if (modalOverlay) {
       modalOverlay.style.display = 'none';
