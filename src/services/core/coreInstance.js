@@ -441,81 +441,29 @@ class TranslateSenseCore {
         return { maskedText, tokenMap };
     }
 
-    maskUrlsAndEmails(text) {
-        return TranslateSenseCore.maskUrlsAndEmails(text);
-    }
-
-    /**
-     * Restore masked URL and email placeholder tokens with their original values.
-     * 
-     * @param {string} text Translated text containing placeholder tokens.
-     * @param {Object} tokenMap Map of token => original string.
-     * @returns {string} Text with original URLs and emails restored.
-     */
-    static unmaskUrlsAndEmails(text, tokenMap) {
-        if (!text || typeof text !== 'string' || !tokenMap || typeof tokenMap !== 'object') {
-            return text || '';
-        }
-
-        let restored = text;
-
-        for (const [token, originalVal] of Object.entries(tokenMap)) {
-            const match = token.match(/TS_[A-Z]+_\d+/i);
-
-            if (!match) {
-                continue;
-            }
-
-            const id = match[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-            const tokenRegex = new RegExp(
-                `[_*\\s]*@\\s*__\\s*${id}\\s*__\\s*@[_*\\s]*`,
-                'gi'
-            );
-
-            restored = restored.replace(tokenRegex, () => String(originalVal));
-        }
-
-        return restored;
-    }
-
     /**
      * Helper: Translate text preserving exact HTML tags, structure, and inline URLs/emails.
      * Splits sourceText into HTML tags/comments and plain text segments, masks inline URLs/emails,
      * executes translateCallback on clean text segments, and returns the reconstructed string.
      *
      * @param {string} sourceText Source string potentially containing HTML tags/comments and inline URLs.
-     * @param {Function} translateCallback Async or sync callback: async (cleanText: string) => translatedText
      * @returns {Promise<string>} Translated string with exact HTML tags, spacing, and URLs preserved.
      */
-    async translateTextPreservingHtml(sourceText, translateCallback, signal = null) {
-        if (signal && signal.aborted) {
-            const abortErr = new Error('Translation cancelled by user');
-            abortErr.name = 'AbortError';
-            throw abortErr;
-        }
+    translateTextPreservingHtml(sourceText) {
 
         if (!sourceText || typeof sourceText !== 'string' || sourceText.trim() === '') {
             return sourceText || '';
         }
 
-        if (typeof translateCallback !== 'function') {
-            return sourceText;
-        }
-
         // Match HTML tags, HTML comments, and WordPress shortcode tags.
-        const tagRegex = /(<!--[\s\S]*?-->|<[^>]+>|\[(?:[^\[\]]*)\])/g;
+        const tagRegex = /(<code\b[^>]*>[\s\S]*?<\/code\s*>|<!--[\s\S]*?-->|<[^>]+>|\[(?:[^\[\]]*)\])/gi;
         const parts = sourceText.split(tagRegex);
 
         let result = '';
 
-        for (let i = 0; i < parts.length; i++) {
-            if (signal && signal.aborted) {
-                const abortErr = new Error('Translation cancelled by user');
-                abortErr.name = 'AbortError';
-                throw abortErr;
-            }
+        let tempEle = document.createElement('div');
 
+        for (let i = 0; i < parts.length; i++) {
             const part = parts[i];
 
             if (!part) {
@@ -527,7 +475,7 @@ class TranslateSenseCore {
                 (part.startsWith('<') && part.endsWith('>')) ||
                 (part.startsWith('[') && part.endsWith(']'))
             ) {
-                result += part;
+                this.appendNoTranslateSpanEle(part, tempEle);
                 continue;
             }
 
@@ -544,9 +492,10 @@ class TranslateSenseCore {
                 continue;
             }
 
-            // Preserve standalone URLs and email addresses.
             if (isEmailOrUrl(cleanText)) {
-                result += leadingSpace + cleanText + trailingSpace;
+                this.appendNoTranslateSpanEle(leadingSpace, tempEle);
+                this.appendNoTranslateSpanEle(cleanText, tempEle);
+                this.appendNoTranslateSpanEle(trailingSpace, tempEle);
                 continue;
             }
 
@@ -554,27 +503,54 @@ class TranslateSenseCore {
             const { maskedText, tokenMap } =
                 TranslateSenseCore.maskUrlsAndEmails(cleanText);
 
-            let translated = await translateCallback(maskedText);
+            this.appendNoTranslateSpanEle(leadingSpace, tempEle);
 
-            if (signal && signal.aborted) {
-                const abortErr = new Error('Translation cancelled by user');
-                abortErr.name = 'AbortError';
-                throw abortErr;
-            }
+            if (maskedText.includes('_@__TS_LINK_') || Object.values(tokenMap).length > 0) {
+                const parts = maskedText.split(/(_@__TS_LINK_\d+__@_)/g);
 
-            if (translated !== undefined && translated !== null) {
-                translated = TranslateSenseCore.unmaskUrlsAndEmails(
-                    translated,
-                    tokenMap
-                );
+                for (let p of parts) {
+                    if (p.includes('_@__TS_LINK_')) {
+                        this.appendNoTranslateSpanEle(tokenMap[p], tempEle);
+                    } else {
+                        // Preserve leading and trailing whitespace.
+                        const leadingSpace = p.match(/^\s*/);
+                        const trailingMatch = p.match(/\s*$/);
+
+                        this.appendNoTranslateSpanEle(leadingSpace, tempEle);
+                        tempEle.appendChild(document.createTextNode(p));
+                        this.appendNoTranslateSpanEle(trailingMatch, tempEle);
+                    }
+                }
             } else {
-                translated = cleanText;
+                tempEle.appendChild(document.createTextNode(maskedText));
             }
 
-            result += leadingSpace + translated + trailingSpace;
+            this.appendNoTranslateSpanEle(trailingSpace, tempEle);
         }
 
-        return result;
+        return tempEle;
+    }
+
+    appendNoTranslateSpanEle(content, ele = null) {
+        const wrapEle = this.createNoTranslateEle(content);
+
+        if (!wrapEle) {
+            return;
+        }
+
+        ele.appendChild(wrapEle);
+    }
+
+    createNoTranslateEle(content) {
+        if (undefined === content || null === content || content === '') {
+            return false;
+        }
+
+        const span = document.createElement('span');
+        span.className = 'no-translate'
+        span.textContent = content
+
+        return span;
     }
 
     /**
