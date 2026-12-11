@@ -35,7 +35,8 @@ export function DashboardApp() {
     providerModels,
     connectorsUrl,
     cacheCounts,
-    loading,
+    widgetsLoading,
+    settingsLoading,
     notice,
     showNotice,
     dismissNotice,
@@ -183,7 +184,14 @@ export function DashboardApp() {
     }
   };
 
-  if (loading) {
+  const isActiveTabLoading =
+    activeTab === 'home'
+      ? false
+      : activeTab === 'gutenberg' || activeTab === 'elementor'
+        ? widgetsLoading
+        : settingsLoading;
+
+  if (isActiveTabLoading) {
     return (
       <div className="translatesense-dashboard">
         <TopHeader
@@ -261,21 +269,24 @@ export function DashboardApp() {
 
             <button
               type="button"
-              className={`ts-tab-btn ${activeTab === 'settings' ? 'active' : ''}`}
+              className={`ts-tab-btn ${activeTab === 'settings' ? 'active' : ''} ${settingsLoading ? 'is-loading' : ''}`}
+              aria-busy={settingsLoading || undefined}
               onClick={() => changeTab('settings')}
             >
               { __( 'General Settings', 'translatesense' ) }
+              {settingsLoading && <span className="ts-tab-loading-spinner" aria-hidden="true" />}
             </button>
 
             {activeBuilders.gutenberg && (
               <button
                 type="button"
-                className={`ts-tab-btn ${activeTab === 'gutenberg' ? 'active' : ''}`}
+                className={`ts-tab-btn ${activeTab === 'gutenberg' ? 'active' : ''} ${widgetsLoading ? 'is-loading' : ''}`}
+                aria-busy={widgetsLoading || undefined}
                 onClick={() => changeTab('gutenberg')}
               >
                 { sprintf( /* translators: %s: Editor brand name. */ __( '%s Blocks', 'translatesense' ), 'Gutenberg' ) }
-                <span className="ts-tab-count">
-                  {widgetsData.gutenberg ? widgetsData.gutenberg.length : 0}
+                <span className={`ts-tab-count ${widgetsLoading ? 'is-skeleton' : ''}`}>
+                  {widgetsLoading ? '' : (widgetsData.gutenberg ? widgetsData.gutenberg.length : 0)}
                 </span>
               </button>
             )}
@@ -283,27 +294,29 @@ export function DashboardApp() {
             {activeBuilders.elementor && (
               <button
                 type="button"
-                className={`ts-tab-btn ${activeTab === 'elementor' ? 'active' : ''}`}
+                className={`ts-tab-btn ${activeTab === 'elementor' ? 'active' : ''} ${widgetsLoading ? 'is-loading' : ''}`}
+                aria-busy={widgetsLoading || undefined}
                 onClick={() => changeTab('elementor')}
               >
                 { sprintf( /* translators: %s: Page builder brand name. */ __( '%s Widgets', 'translatesense' ), 'Elementor' ) }
-                <span className="ts-tab-count">
-                  {widgetsData.elementor ? widgetsData.elementor.length : 0}
+                <span className={`ts-tab-count ${widgetsLoading ? 'is-skeleton' : ''}`}>
+                  {widgetsLoading ? '' : (widgetsData.elementor ? widgetsData.elementor.length : 0)}
                 </span>
               </button>
             )}
 
             <button
               type="button"
-              className={`ts-tab-btn ${activeTab === 'cache' ? 'active' : ''}`}
+              className={`ts-tab-btn ${activeTab === 'cache' ? 'active' : ''} ${settingsLoading ? 'is-loading' : ''}`}
+              aria-busy={settingsLoading || undefined}
               onClick={() => changeTab('cache')}
             >
               <span className="ts-tab-icon" style={{ display: 'inline-flex', marginRight: '6px' }}>
                 {DashboardIcons.database({ size: 14 })}
               </span>
               { __( 'Cache', 'translatesense' ) }
-              <span className="ts-tab-count">
-                {totalCacheRecords.toLocaleString()}
+              <span className={`ts-tab-count ${settingsLoading ? 'is-skeleton' : ''}`}>
+                {settingsLoading ? '' : totalCacheRecords.toLocaleString()}
               </span>
             </button>
           </nav>

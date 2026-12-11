@@ -1,3 +1,39 @@
 @import './variables.scss';
 @import './components.scss';
 @import '../../assets/css/admin/dashboard.css';
+
+// Tab loading indicators while background dashboard requests are pending
+.ts-tab-btn.is-loading {
+  opacity: 0.78;
+}
+
+.ts-tab-loading-spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid $ts-border;
+  border-top-color: $ts-primary;
+  border-radius: 50%;
+  animation: tsSpin 0.75s linear infinite;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.ts-tab-count.is-skeleton {
+  display: inline-block;
+  min-width: 24px;
+  height: 16px;
+  padding: 0;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e2e8f0 50%, #f1f5f9 75%);
+  background-size: 200% 100%;
+  animation: tsTabSkeletonShimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes tsTabSkeletonShimmer {
+  0% {
+    background-position: -200% 0;
+  }
+
+  100% {
+    background-position: 200% 0;
+  }
+}

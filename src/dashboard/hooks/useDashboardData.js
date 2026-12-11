@@ -35,7 +35,9 @@ export function useDashboardData() {
   const [activeProviders, setActiveProviders] = useState(localizedData.activeProviders || {});
   const [providerModels, setProviderModels] = useState(localizedData.providerModels || {});
   const [connectorsUrl] = useState(localizedData.connectorsUrl || 'options-connectors.php');
-  const [loading, setLoading] = useState(true);
+  const [widgetsLoading, setWidgetsLoading] = useState(true);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const loading = widgetsLoading || settingsLoading;
   const [notice, setNotice] = useState(null);
   const [cacheCounts, setCacheCounts] = useState({
     strings: 0,
@@ -159,28 +161,39 @@ export function useDashboardData() {
   );
 
   const loadData = useCallback(async () => {
-    try {
-      const [widgetsRes, settingsRes] = await Promise.allSettled([
-        dashboardService.fetchWidgets(),
-        dashboardService.fetchSettings(),
-      ]);
-
-      if (widgetsRes.status === 'fulfilled' && widgetsRes.value) {
-        setWidgetsData(widgetsRes.value);
-      }
-
-      if (settingsRes.status === 'fulfilled' && settingsRes.value) {
-        applySettingsResponse(settingsRes.value);
-        if (!settingsRes.value.cache_counts) {
-          refreshCacheStats().catch(() => {});
+    const widgetsPromise = dashboardService
+      .fetchWidgets()
+      .then((res) => {
+        if (res) {
+          setWidgetsData(res);
         }
-      }
-    } catch (err) {
-      showNotice(__( 'Something went wrong while fetching the data.', 'translatesense' ), 'error');
-      console.warn('[TranslateSense] Dashboard data fetch error:', err);
-    } finally {
-      setLoading(false);
-    }
+      })
+      .catch((err) => {
+        console.warn('[TranslateSense] Dashboard widgets fetch error:', err);
+      })
+      .finally(() => {
+        setWidgetsLoading(false);
+      });
+
+    const settingsPromise = dashboardService
+      .fetchSettings()
+      .then((res) => {
+        if (res) {
+          applySettingsResponse(res);
+          if (!res.cache_counts) {
+            refreshCacheStats().catch(() => {});
+          }
+        }
+      })
+      .catch((err) => {
+        showNotice(__( 'Something went wrong while fetching the data.', 'translatesense' ), 'error');
+        console.warn('[TranslateSense] Dashboard settings fetch error:', err);
+      })
+      .finally(() => {
+        setSettingsLoading(false);
+      });
+
+    await Promise.allSettled([widgetsPromise, settingsPromise]);
   }, [applySettingsResponse, refreshCacheStats, showNotice]);
 
   useEffect(() => {
@@ -202,6 +215,8 @@ export function useDashboardData() {
     cacheCounts,
     setCacheCounts,
     loading,
+    widgetsLoading,
+    settingsLoading,
     notice,
     showNotice,
     dismissNotice,
