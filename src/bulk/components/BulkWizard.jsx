@@ -352,6 +352,7 @@ export function BulkWizard({
           orderedPostIds={orderedPostIds}
           postResultsMap={postResultsMap}
           allLanguages={allLanguages}
+          selectedLanguages={selectedLanguages}
           selectedFilters={statusFilters}
           onFilterChange={setStatusFilters}
           onSkipPost={(pId, bId) =>

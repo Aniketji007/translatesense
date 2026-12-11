@@ -33,6 +33,7 @@ export function BulkProgressModal({
   orderedPostIds = [],
   postResultsMap = {},
   allLanguages = [],
+  selectedLanguages = [],
   selectedFilters,
   onFilterChange,
   onSkipPost,
@@ -70,9 +71,9 @@ export function BulkProgressModal({
   }, [postResultsMap]);
 
   const filterOptions = [
-    failedCount > 0 ? { key: 'failed', label: __( 'Show Failed', 'translatesense' ) } : null,
-    completedCount > 0 ? { key: 'completed', label: __( 'Show Completed', 'translatesense' ) } : null,
-    skipExistCount > 0 ? { key: 'skip_exist', label: __( 'Show Skip/Exist', 'translatesense' ) } : null,
+    failedCount > 0 ? { key: 'failed', label: __('Show Failed', 'translatesense') } : null,
+    completedCount > 0 ? { key: 'completed', label: __('Show Completed', 'translatesense') } : null,
+    skipExistCount > 0 ? { key: 'skip_exist', label: __('Show Skip/Exist', 'translatesense') } : null,
   ].filter(Boolean);
 
   const showStatusFilters = filterOptions.length >= 2;
@@ -106,8 +107,8 @@ export function BulkProgressModal({
       dataStep={3}
       header={
         <ModalHeader
-          title={ __( 'Bulk Translation', 'translatesense' ) }
-          subtitle={ __( 'Monitor translation progress', 'translatesense' ) }
+          title={__('Bulk Translation', 'translatesense')}
+          subtitle={__('Monitor translation progress', 'translatesense')}
           onClose={onClose}
           closeClass="ts-bulk-close"
         />
@@ -122,7 +123,7 @@ export function BulkProgressModal({
                 id="ts-progress-back-btn"
                 className="ts-bulk-progress-back-btn"
               >
-                { __( '← Back', 'translatesense' ) }
+                {__('← Back', 'translatesense')}
               </Button>
             )}
             {showStatusFilters && (
@@ -147,10 +148,10 @@ export function BulkProgressModal({
                 variant="secondary"
                 className="ts-translate-again-btn"
                 onClick={onTranslateAgain}
-                title={ __( 'Retry and translate remaining failed items', 'translatesense' ) }
+                title={__('Retry and translate remaining failed items', 'translatesense')}
               >
                 <span className="dashicons dashicons-update" />
-                { __( 'Translate Again', 'translatesense' ) }
+                {__('Translate Again', 'translatesense')}
               </Button>
             )}
             <Button
@@ -159,15 +160,24 @@ export function BulkProgressModal({
               onClick={() => {
                 onClose();
                 if (isCompleted) {
+                  if (Array.isArray(selectedLanguages) && selectedLanguages.length === 1 && selectedLanguages[0] && completedCount > 0) {
+                    const url = new URL(window.location.href);
+                    url.searchParams.set('lang', selectedLanguages[0]);
+                    const nextUrl = url.toString();
+                    if (nextUrl !== window.location.href) {
+                      window.location.href = nextUrl;
+                      return;
+                    }
+                  }
                   window.location.reload();
                 }
               }}
             >
               {isTranslating && isChromeAi
-                ? __( 'Translation In Progress...', 'translatesense' )
+                ? __('Translation In Progress...', 'translatesense')
                 : isCompleted
-                  ? __( 'Done (Reload)', 'translatesense' )
-                  : __( 'Close', 'translatesense' )}
+                  ? __('Done (Reload)', 'translatesense')
+                  : __('Close', 'translatesense')}
             </Button>
           </div>
         </ModalFooter>
@@ -185,9 +195,9 @@ export function BulkProgressModal({
             <div className="ts-empty-batches-icon">
               <span className="dashicons dashicons-translation" />
             </div>
-            <h3 className="ts-empty-batches-title">{ __( 'No Active Batches Found', 'translatesense' ) }</h3>
+            <h3 className="ts-empty-batches-title">{__('No Active Batches Found', 'translatesense')}</h3>
             <p className="ts-empty-batches-desc">
-              { __( 'There are no active translation batches right now. Follow these steps to start bulk translation:', 'translatesense' ) }
+              {__('There are no active translation batches right now. Follow these steps to start bulk translation:', 'translatesense')}
             </p>
 
             <div className="ts-empty-steps-list">
@@ -202,15 +212,15 @@ export function BulkProgressModal({
                   <h4 className="ts-empty-step-title">
                     {sprintf(
                       /* translators: %s: Item type in plural, such as Posts. */
-                      __( 'Select %s', 'translatesense' ),
-                      itemPluralTitle || __( 'Posts', 'translatesense' )
+                      __('Select %s', 'translatesense'),
+                      itemPluralTitle || __('Posts', 'translatesense')
                     )}
                   </h4>
                   <p className="ts-empty-step-text">
                     {sprintf(
                       /* translators: %s: Item type in plural, in lowercase, such as posts. */
-                      __( 'Select the %s you want to translate by clicking their checkboxes in the list table.', 'translatesense' ),
-                      (itemPlural || __( 'posts', 'translatesense' )).toLowerCase()
+                      __('Select the %s you want to translate by clicking their checkboxes in the list table.', 'translatesense'),
+                      (itemPlural || __('posts', 'translatesense')).toLowerCase()
                     )}
                   </p>
                 </div>
@@ -224,10 +234,10 @@ export function BulkProgressModal({
                   <svg xmlns="http://www.w3.org/2000/svg" width={18} height={18} viewBox="0 0 448 512"><path d="M91.2 36.9c-12.4-6.8-27.4-6.5-39.6 .7S32 57.9 32 72l0 368c0 14.1 7.5 27.2 19.6 34.4s27.2 7.5 39.6 .7l336-184c12.8-7 20.8-20.5 20.8-35.1s-8-28.1-20.8-35.1l-336-184z" /></svg>
                 </div>
                 <div className="ts-empty-step-content">
-                  <h4 className="ts-empty-step-title">{ __( 'Bulk Translate', 'translatesense' ) }</h4>
+                  <h4 className="ts-empty-step-title">{__('Bulk Translate', 'translatesense')}</h4>
                   <p className="ts-empty-step-text">
                     {createInterpolateElement(
-                      __( 'Click the <badge>Bulk Translate</badge> button to select your target languages and translation provider, then start bulk translation.', 'translatesense' ),
+                      __('Click the <badge>Bulk Translate</badge> button to select your target languages and translation provider, then start bulk translation.', 'translatesense'),
                       { badge: <span className="ts-empty-step-badge" /> }
                     )}
                   </p>
