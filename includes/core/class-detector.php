@@ -53,22 +53,42 @@ class Detector {
 	 * Excluded from search, archives, menus, and admin menu list.
 	 */
 	public static function register_post_type() {
-		$args = array(
+		$can_manage = current_user_can( 'manage_options' );
+		$args       = array(
 			'labels'              => array(
 				'name'          => __( 'TranslateSense Config Posts', 'translatesense' ),
 				'singular_name' => __( 'TranslateSense Config Post', 'translatesense' ),
 			),
 			'public'              => false,
-			'publicly_queryable'  => true,
-			'show_ui'             => true,
+			'publicly_queryable'  => $can_manage,
+			'show_ui'             => $can_manage,
 			'show_in_menu'        => false,
 			'show_in_nav_menus'   => false,
 			'show_in_admin_bar'   => false,
 			'exclude_from_search' => true,
 			'has_archive'         => false,
-			'query_var'           => true,
+			'query_var'           => $can_manage,
 			'rewrite'             => false,
 			'show_in_rest'        => true,
+			'capability_type'     => self::POST_TYPE,
+			'map_meta_cap'        => false,
+			'capabilities'        => array(
+				'edit_post'              => 'manage_options',
+				'read_post'              => 'manage_options',
+				'delete_post'            => 'manage_options',
+				'edit_posts'             => 'manage_options',
+				'edit_others_posts'      => 'manage_options',
+				'delete_posts'           => 'manage_options',
+				'publish_posts'          => 'manage_options',
+				'read_private_posts'     => 'manage_options',
+				'read'                   => 'manage_options',
+				'delete_private_posts'   => 'manage_options',
+				'delete_published_posts' => 'manage_options',
+				'delete_others_posts'    => 'manage_options',
+				'edit_private_posts'     => 'manage_options',
+				'edit_published_posts'   => 'manage_options',
+				'create_posts'           => 'manage_options',
+			),
 			'supports'            => array( 'title', 'editor', 'custom-fields', 'elementor' ),
 		);
 
@@ -85,6 +105,9 @@ class Detector {
 	 * @param mixed $cpt Custom post type.
 	 */
 	public static function filter_elementor_cpt_support( $cpt ) {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return $cpt;
+		}
 		if ( ! is_array( $cpt ) ) {
 			$cpt = array( 'post', 'page' );
 		}
@@ -95,10 +118,10 @@ class Detector {
 	}
 
 	/**
-	 * Restrict frontend access of config post type to editors/admins only.
+	 * Restrict frontend access of config post type to administrators only.
 	 */
 	public static function protect_frontend_access() {
-		if ( is_singular( self::POST_TYPE ) && ! current_user_can( 'edit_posts' ) ) {
+		if ( ( is_singular( self::POST_TYPE ) || is_post_type_archive( self::POST_TYPE ) ) && ! current_user_can( 'manage_options' ) ) {
 			wp_safe_redirect( home_url() );
 			exit;
 		}
@@ -164,6 +187,10 @@ class Detector {
 	 * @return int Post ID of the config sandbox post
 	 */
 	public static function get_or_create_config_post( string $builder = 'gutenberg' ): int {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return 0;
+		}
+
 		$builder = sanitize_key( $builder );
 
 		// Check cached option first.
@@ -240,10 +267,11 @@ class Detector {
 		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
 			return;
 		}
-		if ( wp_is_post_revision( $post_id ) ) {
+		$post_id = absint( $post_id );
+		if ( $post_id <= 0 || wp_is_post_revision( $post_id ) || ! $post instanceof \WP_Post ) {
 			return;
 		}
-		if ( ! current_user_can( 'edit_post', $post_id ) ) {
+		if ( ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_post', $post_id ) ) {
 			return;
 		}
 
@@ -266,7 +294,7 @@ class Detector {
 	 * @param int   $depth Nesting depth.
 	 */
 	public static function scan_blocks_for_mapping( $blocks, $depth = 0 ) {
-		if ( ! is_array( $blocks ) || empty( $blocks ) || $depth > 25 ) {
+		if ( ! current_user_can( 'manage_options' ) || ! is_array( $blocks ) || empty( $blocks ) || $depth > 25 ) {
 			return;
 		}
 
@@ -311,7 +339,15 @@ class Detector {
 	 * @param mixed $data Data array.
 	 */
 	public static function handle_elementor_save( $document, $data ) {
-		$post_id = $document->get_id();
+		if ( ! is_object( $document ) || ! method_exists( $document, 'get_id' ) ) {
+			return $data;
+		}
+
+		$post_id = absint( $document->get_id() );
+		if ( $post_id <= 0 || ! current_user_can( 'manage_options' ) || ! current_user_can( 'edit_post', $post_id ) ) {
+			return $data;
+		}
+
 		if ( ! self::is_translatesense_config_post( $post_id ) ) {
 			return $data;
 		}
@@ -330,7 +366,7 @@ class Detector {
 	 * @param array $elements Elements.
 	 * @param int   $depth Nesting depth.
 	 */
-	public static function scan_elementor_elements( $elements, $depth = 0 ) {
+	private static function scan_elementor_elements( $elements, $depth = 0 ) {
 		if ( ! is_array( $elements ) || empty( $elements ) || $depth > 25 ) {
 			return;
 		}

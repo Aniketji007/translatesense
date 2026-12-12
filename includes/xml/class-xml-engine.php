@@ -1103,6 +1103,15 @@ class Xml_Engine {
 			return true;
 		}
 
+		$is_cron = function_exists( 'wp_doing_cron' ) && wp_doing_cron();
+		if ( ! current_user_can( 'manage_options' ) && ! $is_cron ) {
+			return new WP_Error(
+				'rest_forbidden',
+				__( 'You are not allowed to modify XML translation rules.', 'translatesense' ),
+				array( 'status' => 403 )
+			);
+		}
+
 		$target_builder = in_array( $builder, self::BUILDERS, true ) ? $builder : 'gutenberg';
 		$builder_obj    = self::get_builder( $target_builder );
 		if ( ! $builder_obj ) {
