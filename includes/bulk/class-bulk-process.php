@@ -502,6 +502,164 @@ class Bulk_Process {
 	}
 
 	/**
+	 * Authorize a user to retry a queued job row.
+	 *
+	 * Verifies batch ownership (or `manage_options` for cross-user/legacy batches)
+	 * and validates that the retrying user holds all required source, target creation,
+	 * taxonomy, or media capabilities for the job's item type.
+	 *
+	 * @param array $row     Queue job row.
+	 * @param int   $user_id Retrying user ID.
+	 * @return true|WP_Error
+	 */
+	public static function authorize_retry_job_row( array $row, int $user_id ) {
+		$user = $user_id > 0 ? get_userdata( $user_id ) : null;
+		if ( ! $user instanceof \WP_User || ! $user->exists() ) {
+			return new WP_Error(
+				'rest_forbidden',
+				__( 'You must be logged in to retry translation jobs.', 'translatesense' ),
+				array( 'status' => 401 )
+			);
+		}
+
+		$row_created_by = isset( $row['created_by'] ) ? absint( $row['created_by'] ) : 0;
+		if ( ( $row_created_by <= 0 || $row_created_by !== $user_id ) && ! user_can( $user, 'manage_options' ) ) {
+			return new WP_Error(
+				'rest_forbidden',
+				__( 'You are not allowed to retry a translation batch created by another user.', 'translatesense' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		$post_id     = isset( $row['post_id'] ) ? absint( $row['post_id'] ) : 0;
+		$target_lang = isset( $row['target_language'] ) ? sanitize_key( (string) $row['target_language'] ) : '';
+		$item_type   = ! empty( $row['item_type'] ) ? sanitize_key( (string) $row['item_type'] ) : 'post';
+		$provider    = isset( $row['provider'] ) ? sanitize_key( (string) $row['provider'] ) : '';
+
+		if ( '' === $target_lang ) {
+			return new WP_Error(
+				'rest_invalid_target_language',
+				__( 'A valid target language is required to retry this job.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		if ( 'taxonomy' === $item_type ) {
+			$source_term = $post_id > 0 ? get_term( $post_id ) : null;
+			if ( ! $source_term instanceof \WP_Term || ! Taxonomy_Parser::is_translatable_taxonomy( (string) $source_term->taxonomy ) ) {
+				return new WP_Error(
+					'rest_term_not_found',
+					__( 'A taxonomy term associated with this batch could not be found.', 'translatesense' ),
+					array( 'status' => 404 )
+				);
+			}
+
+			return Taxonomy_Translator::check_terms_permissions(
+				array( $post_id ),
+				(string) $source_term->taxonomy,
+				$target_lang,
+				$user_id
+			);
+		}
+
+		if ( 'media' === $item_type ) {
+			if ( ! Polylang_Bridge::is_media_translation_enabled() ) {
+				return new WP_Error(
+					'translatesense_media_translation_disabled',
+					__( 'Polylang Media translation is not enabled.', 'translatesense' ),
+					array( 'status' => 400 )
+				);
+			}
+
+			if ( $post_id <= 0 || ! Media_Parser::is_valid_attachment( $post_id ) ) {
+				return new WP_Error(
+					'rest_attachment_not_found',
+					__( 'A media attachment associated with this batch could not be found.', 'translatesense' ),
+					array( 'status' => 404 )
+				);
+			}
+
+			return Media_Translator::check_attachments_permissions(
+				array( $post_id ),
+				$target_lang,
+				$user_id
+			);
+		}
+
+		if ( 'post' !== $item_type ) {
+			return new WP_Error(
+				'rest_invalid_type',
+				__( 'Invalid item type specified.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$source_post = $post_id > 0 ? get_post( $post_id ) : null;
+		if ( ! $source_post instanceof \WP_Post ) {
+			return new WP_Error(
+				'rest_post_not_found',
+				__( 'One or more requested posts could not be found.', 'translatesense' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		if ( ! user_can( $user, 'edit_post', $post_id ) ) {
+			return new WP_Error(
+				'rest_forbidden',
+				__( 'You are not allowed to translate one or more requested posts.', 'translatesense' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		$post_type_obj = get_post_type_object( $source_post->post_type );
+		if ( ! $post_type_obj ) {
+			return new WP_Error(
+				'rest_invalid_post_type',
+				__( 'A requested post has an invalid post type.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$target_post_id = self::get_existing_translation_post_id( $post_id, $target_lang );
+		if ( $target_post_id > 0 && $target_post_id !== $post_id ) {
+			if ( ! get_post( $target_post_id ) ) {
+				return new WP_Error(
+					'rest_target_post_not_found',
+					__( 'A translation target associated with this post could not be found.', 'translatesense' ),
+					array( 'status' => 404 )
+				);
+			}
+			if ( ! user_can( $user, 'edit_post', $target_post_id ) ) {
+				return new WP_Error(
+					'rest_forbidden',
+					__( 'You are not allowed to update one or more target translation posts.', 'translatesense' ),
+					array( 'status' => 403 )
+				);
+			}
+		} else {
+			$create_capability = ! empty( $post_type_obj->cap->create_posts )
+				? $post_type_obj->cap->create_posts
+				: 'edit_posts';
+			if ( ! user_can( $user, $create_capability ) ) {
+				return new WP_Error(
+					'rest_forbidden',
+					__( 'You are not allowed to create one or more target translation posts.', 'translatesense' ),
+					array( 'status' => 403 )
+				);
+			}
+		}
+
+		if ( ! Utils::is_browser_provider( $provider ) ) {
+			$taxonomy_auth = Taxonomy_Translator::check_post_permissions( $post_id, $target_lang, $user_id );
+			if ( is_wp_error( $taxonomy_auth ) ) {
+				return $taxonomy_auth;
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * Retry failed and language-unassigned translation jobs for a specific batch.
 	 *
 	 * @param string $batch_id Batch UUID.
@@ -510,8 +668,20 @@ class Bulk_Process {
 	public static function retry_failed_batch( string $batch_id ): array {
 		global $wpdb;
 
-		$table    = self::get_table_name();
-		$batch_id = sanitize_text_field( $batch_id );
+		$table           = self::get_table_name();
+		$batch_id        = sanitize_text_field( $batch_id );
+		$current_user_id = absint( get_current_user_id() );
+		if ( $current_user_id <= 0 ) {
+			return array(
+				'success'          => false,
+				'retried_count'    => 0,
+				'unassigned_count' => 0,
+				'retried_jobs'     => array(),
+				'batch'            => array(),
+				'message'          => __( 'You must be logged in to retry translation jobs.', 'translatesense' ),
+			);
+		}
+
 		if ( empty( $batch_id ) ) {
 			return array(
 				'success'          => false,
@@ -550,19 +720,16 @@ class Bulk_Process {
 		$now_utc           = gmdate( 'Y-m-d H:i:s' );
 
 		foreach ( $rows as $row ) {
-			$job_id       = (int) $row['id'];
-			$post_id      = (int) $row['post_id'];
-			$target_lang  = sanitize_key( (string) $row['target_language'] );
-			$item_type    = ! empty( $row['item_type'] ) ? sanitize_key( (string) $row['item_type'] ) : 'post';
-			$is_term      = ( 'taxonomy' === $item_type );
-			$is_media     = ( 'media' === $item_type );
-			$provider     = sanitize_key( (string) $row['provider'] );
-			$required_cap = $is_term ? 'edit_term' : 'edit_post';
+			$job_id      = (int) $row['id'];
+			$post_id     = (int) $row['post_id'];
+			$target_lang = sanitize_key( (string) $row['target_language'] );
+			$item_type   = ! empty( $row['item_type'] ) ? sanitize_key( (string) $row['item_type'] ) : 'post';
+			$is_term     = ( 'taxonomy' === $item_type );
+			$is_media    = ( 'media' === $item_type );
+			$provider    = sanitize_key( (string) $row['provider'] );
 
-			if ( $post_id <= 0 || ! current_user_can( $required_cap, $post_id ) ) {
-				continue;
-			}
-			if ( $is_media && ! Polylang_Bridge::is_media_translation_enabled() ) {
+			$auth = self::authorize_retry_job_row( $row, $current_user_id );
+			if ( is_wp_error( $auth ) ) {
 				continue;
 			}
 
@@ -626,6 +793,7 @@ class Bulk_Process {
 				'completed_strings' => $is_already_exists ? (int) $row['total_strings'] : 0,
 				'error_message'     => null,
 				'target_post_id'    => $target_id,
+				'created_by'        => $current_user_id,
 				'updated_at'        => $now_utc,
 			);
 
@@ -644,7 +812,7 @@ class Bulk_Process {
 				$table,
 				$update_data,
 				$retry_where,
-				array( '%s', '%s', '%d', '%s', '%d', '%s' ),
+				array( '%s', '%s', '%d', '%s', '%d', '%d', '%s' ),
 				$retry_where_format
 			);
 			if ( $is_client_driven && 1 !== $updated ) {

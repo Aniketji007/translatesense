@@ -745,7 +745,7 @@ class Rest_Api {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'bulk_retry' ),
-				'permission_callback' => array( __CLASS__, 'permission_bulk_status' ),
+				'permission_callback' => array( __CLASS__, 'permission_bulk_retry' ),
 				'args'                => array(
 					'batch_id' => array(
 						'required'          => true,
@@ -1855,6 +1855,83 @@ class Rest_Api {
 				return self::permission_error(
 					__( 'You are not allowed to access this batch.', 'translatesense' )
 				);
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Permission: POST /bulk-retry.
+	 *
+	 * Revalidates batch ownership (or `manage_options` for cross-user retries)
+	 * and verifies that the retrying user holds all required source, target
+	 * creation, taxonomy, and media capabilities for retryable jobs.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return true|WP_Error
+	 */
+	public static function permission_bulk_retry( WP_REST_Request $request ) {
+		$status_perm = self::permission_bulk_status( $request );
+		if ( is_wp_error( $status_perm ) ) {
+			return $status_perm;
+		}
+
+		$current_user_id = absint( get_current_user_id() );
+		if ( $current_user_id <= 0 ) {
+			return self::permission_error(
+				__( 'You must be logged in to retry translation jobs.', 'translatesense' ),
+				'rest_forbidden',
+				401
+			);
+		}
+
+		$params   = $request->get_json_params();
+		$batch_id = sanitize_text_field( (string) $request->get_param( 'batch_id' ) );
+		if ( '' === $batch_id && is_array( $params ) && ! empty( $params['batch_id'] ) ) {
+			$batch_id = sanitize_text_field( (string) $params['batch_id'] );
+		}
+
+		global $wpdb;
+		$table = Bulk_Process::get_table_name();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, item_type, post_id, target_post_id, target_language, provider, status, error_message, created_by FROM {$table} WHERE batch_id = %s ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$batch_id
+			),
+			ARRAY_A
+		);
+
+		if ( ! is_array( $rows ) || empty( $rows ) ) {
+			return self::permission_error(
+				__( 'Batch not found.', 'translatesense' ),
+				'rest_batch_not_found',
+				404
+			);
+		}
+
+		$is_admin = current_user_can( 'manage_options' );
+		foreach ( $rows as $row ) {
+			$row_created_by = isset( $row['created_by'] ) ? absint( $row['created_by'] ) : 0;
+			if ( ( $row_created_by <= 0 || $row_created_by !== $current_user_id ) && ! $is_admin ) {
+				return self::permission_error(
+					__( 'You are not allowed to retry a translation batch created by another user.', 'translatesense' )
+				);
+			}
+
+			$status        = (string) ( $row['status'] ?? '' );
+			$error_message = (string) ( $row['error_message'] ?? '' );
+			$is_retryable  = ( 'failed' === $status ) || ( 'skipped' === $status && 'no_language' === $error_message );
+
+			if ( ! $is_retryable ) {
+				continue;
+			}
+
+			$auth = Bulk_Process::authorize_retry_job_row( $row, $current_user_id );
+			if ( is_wp_error( $auth ) ) {
+				return $auth;
 			}
 		}
 
