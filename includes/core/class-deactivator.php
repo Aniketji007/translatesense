@@ -9,6 +9,8 @@ declare(strict_types=1);
 
 namespace TranslateSense\Includes\Core;
 
+use TranslateSense\Includes\Bulk\Bulk_Process;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -23,7 +25,6 @@ class Deactivator {
 	 */
 	public static function deactivate() {
 		wp_clear_scheduled_hook( 'translatesense_cache_cleanup' );
-		wp_clear_scheduled_hook( 'translatesense_bulk_process_cron' );
-		wp_clear_scheduled_hook( 'translatesense_bulk_process_now' );
+		Bulk_Process::unschedule_actions();
 	}
 }

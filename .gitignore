@@ -1,4 +1,10 @@
 node_modules/
 *.map
-/vendor/
+/vendor/*
+!/vendor/woocommerce/
+/vendor/woocommerce/*
+!/vendor/woocommerce/action-scheduler/
+/vendor/**/README.md
+/vendor/**/LICENSE
+/vendor/**/*.txt
 composer.lock

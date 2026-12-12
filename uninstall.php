@@ -39,10 +39,31 @@ delete_transient( 'translatesense_active_plugins_list' );
 delete_transient( 'translatesense_merged_xml_gutenberg' );
 delete_transient( 'translatesense_merged_xml_elementor' );
 
-// Clear scheduled cron events.
+// Clear scheduled cron events and Action Scheduler actions.
 wp_clear_scheduled_hook( 'translatesense_cache_cleanup' );
 wp_clear_scheduled_hook( 'translatesense_bulk_process_cron' );
 wp_clear_scheduled_hook( 'translatesense_bulk_process_now' );
+
+$translatesense_as_already_loaded = class_exists( 'ActionScheduler', false );
+$translatesense_as_bootstrap      = plugin_dir_path( __FILE__ ) . 'vendor/woocommerce/action-scheduler/action-scheduler.php';
+if ( ! $translatesense_as_already_loaded && file_exists( $translatesense_as_bootstrap ) && is_readable( $translatesense_as_bootstrap ) ) {
+	require_once $translatesense_as_bootstrap;
+}
+
+if ( function_exists( 'as_unschedule_all_actions' ) && class_exists( 'ActionScheduler', false ) && ActionScheduler::is_initialized() ) {
+	as_unschedule_all_actions( 'translatesense_bulk_process', array(), 'translatesense' );
+}
+
+if (
+	! $translatesense_as_already_loaded
+	&& class_exists( 'ActionScheduler', false )
+	&& ! ( function_exists( 'as_supports' ) && as_supports( 'uninstall_bootstrap' ) )
+) {
+	$translatesense_as_runner = ActionScheduler::runner();
+	if ( is_object( $translatesense_as_runner ) && method_exists( $translatesense_as_runner, 'unhook_dispatch_async_request' ) ) {
+		$translatesense_as_runner->unhook_dispatch_async_request();
+	}
+}
 
 // Drop plugin database tables.
 global $wpdb;

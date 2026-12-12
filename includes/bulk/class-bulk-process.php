@@ -36,34 +36,37 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Bulk_Process {
 
-	const CRON_HOOK            = 'translatesense_bulk_process_cron';
-	const IMMEDIATE_CRON_HOOK  = 'translatesense_bulk_process_now';
-	const CRON_INTERVAL        = 'translatesense_batch_interval';
-	const TAXONOMY_JOB_TIMEOUT = 30 * MINUTE_IN_SECONDS;
+	const AS_HOOK                    = 'translatesense_bulk_process';
+	const AS_GROUP                   = 'translatesense';
+	const LEGACY_CRON_HOOK           = 'translatesense_bulk_process_cron';
+	const LEGACY_IMMEDIATE_CRON_HOOK = 'translatesense_bulk_process_now';
+	const TAXONOMY_JOB_TIMEOUT       = 30 * MINUTE_IN_SECONDS;
 
 	/**
 	 * Initialize hooks.
 	 */
 	public static function init() {
-		// phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval -- Intentional one-minute tick that drains the translation queue in small batches.
-		add_filter( 'cron_schedules', array( __CLASS__, 'add_cron_intervals' ) );
-		add_action( self::CRON_HOOK, array( __CLASS__, 'process_cron_tick' ) );
-		add_action( self::IMMEDIATE_CRON_HOOK, array( __CLASS__, 'process_cron_tick' ) );
+		add_action( self::AS_HOOK, array( __CLASS__, 'process_cron_tick' ) );
+		add_action( 'init', array( __CLASS__, 'maybe_migrate_legacy_cron' ), 20 );
 	}
 
 	/**
-	 * Add custom batch intervals (every minute / 30 seconds).
+	 * Migrate any legacy WP-Cron bulk translation events to Action Scheduler.
 	 *
-	 * @param mixed $schedules Existing cron schedules.
+	 * @return void
 	 */
-	public static function add_cron_intervals( $schedules ) {
-		if ( ! isset( $schedules[ self::CRON_INTERVAL ] ) ) {
-			$schedules[ self::CRON_INTERVAL ] = array(
-				'interval' => MINUTE_IN_SECONDS,
-				'display'  => __( 'Every Minute (TranslateSense Bulk Queue)', 'translatesense' ),
-			);
+	public static function maybe_migrate_legacy_cron(): void {
+		$has_legacy = wp_next_scheduled( self::LEGACY_CRON_HOOK ) || wp_next_scheduled( self::LEGACY_IMMEDIATE_CRON_HOOK );
+		if ( ! $has_legacy ) {
+			return;
 		}
-		return $schedules;
+
+		wp_clear_scheduled_hook( self::LEGACY_CRON_HOOK );
+		wp_clear_scheduled_hook( self::LEGACY_IMMEDIATE_CRON_HOOK );
+
+		if ( self::has_pending_backend_jobs() ) {
+			self::schedule_dispatcher( 0 );
+		}
 	}
 
 	/**
@@ -501,7 +504,7 @@ class Bulk_Process {
 			}
 		}
 
-		// If backend post queue needs WP-Cron, schedule and trigger immediately.
+		// If backend post queue needs Action Scheduler, enqueue and trigger dispatch.
 		if ( $is_backend && $has_pending_jobs && self::has_pending_or_running_jobs() ) {
 			self::schedule_cron_if_needed();
 			self::trigger_async_cron();
@@ -896,34 +899,162 @@ class Bulk_Process {
 	}
 
 	/**
-	 * Schedule cron if needed for backend jobs.
+	 * Check whether Action Scheduler public APIs are available and initialized.
+	 *
+	 * @return bool
+	 */
+	private static function is_action_scheduler_ready(): bool {
+		return ( function_exists( 'as_enqueue_async_action' ) || function_exists( 'as_schedule_single_action' ) )
+			&& ( function_exists( 'as_has_scheduled_action' ) || function_exists( 'as_next_scheduled_action' ) )
+			&& function_exists( 'as_unschedule_all_actions' )
+			&& class_exists( 'ActionScheduler', false )
+			&& \ActionScheduler::is_initialized();
+	}
+
+	/**
+	 * Ensure Action Scheduler is loaded and initialized before calling its APIs.
+	 *
+	 * @return bool
+	 */
+	private static function ensure_action_scheduler_initialized(): bool {
+		if ( self::is_action_scheduler_ready() ) {
+			return true;
+		}
+
+		$bootstrap = TRANSLATESENSE_PLUGIN_DIR . 'vendor/woocommerce/action-scheduler/action-scheduler.php';
+
+		if ( ! class_exists( 'ActionScheduler', false ) && file_exists( $bootstrap ) && is_readable( $bootstrap ) ) {
+			require_once $bootstrap;
+		}
+
+		// Action Scheduler initializes itself on `init` priority 1; avoid calling APIs earlier.
+		if ( ! did_action( 'init' ) ) {
+			return self::is_action_scheduler_ready();
+		}
+
+		if ( ! class_exists( 'ActionScheduler', false ) && did_action( 'plugins_loaded' ) && class_exists( 'ActionScheduler_Versions', false ) ) {
+			$versions = \ActionScheduler_Versions::instance();
+			if ( ! $versions->latest_version() && function_exists( 'action_scheduler_register_3_dot_9_dot_3' ) ) {
+				action_scheduler_register_3_dot_9_dot_3();
+			}
+			if ( $versions->latest_version() ) {
+				\ActionScheduler_Versions::initialize_latest_version();
+			}
+		}
+
+		return self::is_action_scheduler_ready();
+	}
+
+	/**
+	 * Check whether any dispatcher action (pending or in-progress) is scheduled.
+	 *
+	 * @return bool
+	 */
+	private static function has_scheduled_dispatcher_action(): bool {
+		if ( function_exists( 'as_has_scheduled_action' ) ) {
+			return (bool) as_has_scheduled_action( self::AS_HOOK, null, self::AS_GROUP );
+		}
+
+		if ( function_exists( 'as_next_scheduled_action' ) ) {
+			return false !== as_next_scheduled_action( self::AS_HOOK, null, self::AS_GROUP );
+		}
+
+		return false;
+	}
+
+	/**
+	 * Check whether a pending dispatcher action is already queued in Action Scheduler.
+	 *
+	 * @return bool
+	 */
+	private static function has_pending_dispatcher_action(): bool {
+		if ( ! self::ensure_action_scheduler_initialized() ) {
+			return false;
+		}
+
+		if ( function_exists( 'as_get_scheduled_actions' ) ) {
+			$pending_actions = as_get_scheduled_actions(
+				array(
+					'hook'     => self::AS_HOOK,
+					'group'    => self::AS_GROUP,
+					'status'   => 'pending',
+					'per_page' => 1,
+					'orderby'  => 'none',
+				),
+				'ids'
+			);
+
+			return ! empty( $pending_actions );
+		}
+
+		return false !== as_next_scheduled_action( self::AS_HOOK, null, self::AS_GROUP );
+	}
+
+	/**
+	 * Schedule the Action Scheduler bulk dispatcher if no pending action exists.
+	 *
+	 * @param int $delay Optional delay in seconds before the action runs.
+	 * @return int Scheduled action ID, or 0 if not scheduled.
+	 */
+	private static function schedule_dispatcher( int $delay = 0 ): int {
+		if ( ! self::ensure_action_scheduler_initialized() ) {
+			return 0;
+		}
+
+		if ( self::has_pending_dispatcher_action() ) {
+			return 0;
+		}
+
+		$use_unique = ! self::has_scheduled_dispatcher_action();
+
+		if ( $delay <= 0 && function_exists( 'as_enqueue_async_action' ) ) {
+			return (int) as_enqueue_async_action( self::AS_HOOK, array(), self::AS_GROUP, $use_unique );
+		}
+
+		if ( function_exists( 'as_schedule_single_action' ) ) {
+			return (int) as_schedule_single_action( time() + max( 0, $delay ), self::AS_HOOK, array(), self::AS_GROUP, $use_unique );
+		}
+
+		return 0;
+	}
+
+	/**
+	 * Schedule Action Scheduler dispatcher if needed for backend jobs.
 	 */
 	public static function schedule_cron_if_needed(): void {
-		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
-			wp_schedule_event( time() + MINUTE_IN_SECONDS, self::CRON_INTERVAL, self::CRON_HOOK );
+		self::schedule_dispatcher( 0 );
+	}
+
+	/**
+	 * Unschedule all bulk translation dispatcher actions and legacy WP-Cron hooks.
+	 *
+	 * @return void
+	 */
+	public static function unschedule_actions(): void {
+		wp_clear_scheduled_hook( self::LEGACY_CRON_HOOK );
+		wp_clear_scheduled_hook( self::LEGACY_IMMEDIATE_CRON_HOOK );
+
+		if ( self::ensure_action_scheduler_initialized() ) {
+			as_unschedule_all_actions( self::AS_HOOK, array(), self::AS_GROUP );
 		}
 	}
 
 	/**
-	 * Remove queue cron events only when no backend jobs remain.
+	 * Remove queue dispatcher actions only when no backend jobs remain.
 	 */
 	public static function unschedule_cron_if_idle(): void {
 		if ( self::has_pending_or_running_jobs() ) {
 			return;
 		}
 
-		wp_clear_scheduled_hook( self::CRON_HOOK );
-		wp_clear_scheduled_hook( self::IMMEDIATE_CRON_HOOK );
+		self::unschedule_actions();
 	}
 
 	/**
-	 * Schedule an immediate single event and ask WP-Cron to spawn asynchronously.
-	 * This is called from the batch-creation request, not from the worker itself.
+	 * Ensure the async dispatcher is queued and nudge WP-Cron if Action Scheduler's runner is due.
 	 */
 	public static function trigger_async_cron(): void {
-		if ( ! wp_next_scheduled( self::IMMEDIATE_CRON_HOOK ) ) {
-			wp_schedule_single_event( time(), self::IMMEDIATE_CRON_HOOK );
-		}
+		self::schedule_dispatcher( 0 );
 
 		if ( function_exists( 'spawn_cron' ) ) {
 			spawn_cron();
@@ -988,16 +1119,13 @@ class Bulk_Process {
 			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
 		}
 
-		if ( $has_more_jobs || self::has_pending_or_running_jobs() ) {
-			// Keep the one-minute recurring event as a safety net. Under normal
-			// conditions the current worker drains the queue without waiting for it.
-			self::schedule_cron_if_needed();
-
-			// Continue shortly when the worker reaches its job limit.
-			// If memory is high, let the recurring event retry after approximately 60s.
-			if ( ! $paused_for_memory && $has_more_jobs && $processed_jobs >= $max_jobs ) {
-				self::schedule_worker_continuation();
-			}
+		if ( $has_more_jobs ) {
+			/*
+			 * If PHP memory is nearly exhausted, schedule a short delayed single
+			 * action so the current request can exit and release memory before
+			 * resuming; otherwise enqueue an async continuation immediately.
+			 */
+			self::schedule_dispatcher( $paused_for_memory ? 15 : 0 );
 		} else {
 			self::unschedule_cron_if_idle();
 		}
@@ -1018,19 +1146,6 @@ class Bulk_Process {
 		);
 
 		return ! empty( $job_id );
-	}
-
-	/**
-	 * Schedule a short continuation when a healthy worker reaches its job cap.
-	 * WP-Cron's own lock may defer spawning until the current cron request exits;
-	 * the recurring event remains the reliable fallback.
-	 *
-	 * @return void
-	 */
-	private static function schedule_worker_continuation(): void {
-		if ( ! wp_next_scheduled( self::IMMEDIATE_CRON_HOOK ) ) {
-			wp_schedule_single_event( time() + 5, self::IMMEDIATE_CRON_HOOK );
-		}
 	}
 
 	/**
