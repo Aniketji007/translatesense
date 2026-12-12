@@ -3866,8 +3866,13 @@ class Rest_Api {
 			: 'es';
 
 		$provider = isset( $params['provider'] )
-			? sanitize_key( $params['provider'] )
+			? Utils::normalize_provider( (string) $params['provider'] )
 			: '';
+
+		$provider_check = Utils::validate_enabled_provider( $provider, Utils::SERVER_PROVIDERS );
+		if ( is_wp_error( $provider_check ) ) {
+			return $provider_check;
+		}
 
 		if ( empty( $strings ) || ! is_array( $strings ) ) {
 			return new WP_Error(
@@ -3932,8 +3937,15 @@ class Rest_Api {
 			: '';
 
 		$provider = isset( $params['provider'] )
-			? sanitize_key( $params['provider'] )
+			? Utils::normalize_provider( (string) $params['provider'] )
 			: '';
+
+		if ( '' !== $provider ) {
+			$provider_check = Utils::validate_enabled_provider( $provider );
+			if ( is_wp_error( $provider_check ) ) {
+				return $provider_check;
+			}
+		}
 
 		$in_memory_translations = isset(
 			$params['in_memory_translations']
@@ -4036,8 +4048,13 @@ class Rest_Api {
 			is_array( $params ) &&
 			isset( $params['provider'] )
 		)
-			? sanitize_key( $params['provider'] )
+			? Utils::normalize_provider( (string) $params['provider'] )
 			: 'openai';
+
+		$provider_check = Utils::validate_enabled_provider( $provider );
+		if ( is_wp_error( $provider_check ) ) {
+			return $provider_check;
+		}
 
 		if ( empty( $post_ids ) || ! is_array( $post_ids ) ) {
 			return new WP_Error(
@@ -4697,10 +4714,17 @@ class Rest_Api {
 		$term_id         = absint( $request->get_param( 'term_id' ) );
 		$taxonomy        = sanitize_key( (string) $request->get_param( 'taxonomy' ) );
 		$target_lang     = sanitize_key( (string) $request->get_param( 'target_lang' ) );
-		$provider        = sanitize_key( (string) $request->get_param( 'provider' ) );
+		$provider        = Utils::normalize_provider( (string) $request->get_param( 'provider' ) );
 		$job_id          = absint( (string) $request->get_param( 'job_id' ) );
 		$raw_memory      = $request->get_param( 'in_memory_translations' );
 		$current_user_id = get_current_user_id();
+
+		if ( '' !== $provider ) {
+			$provider_check = Utils::validate_enabled_provider( $provider );
+			if ( is_wp_error( $provider_check ) ) {
+				return $provider_check;
+			}
+		}
 
 		if ( function_exists( 'pll_get_term_language' ) && empty( pll_get_term_language( $term_id, 'slug' ) ) ) {
 			return new WP_Error(
@@ -4777,10 +4801,17 @@ class Rest_Api {
 
 		$attachment_id   = absint( $request->get_param( 'attachment_id' ) );
 		$target_lang     = sanitize_key( (string) $request->get_param( 'target_lang' ) );
-		$provider        = sanitize_key( (string) $request->get_param( 'provider' ) );
+		$provider        = Utils::normalize_provider( (string) $request->get_param( 'provider' ) );
 		$job_id          = absint( (string) $request->get_param( 'job_id' ) );
 		$raw_memory      = $request->get_param( 'in_memory_translations' );
 		$current_user_id = get_current_user_id();
+
+		if ( '' !== $provider ) {
+			$provider_check = Utils::validate_enabled_provider( $provider );
+			if ( is_wp_error( $provider_check ) ) {
+				return $provider_check;
+			}
+		}
 
 		if ( '' === Media_Parser::get_attachment_language( $attachment_id ) ) {
 			return new WP_Error(

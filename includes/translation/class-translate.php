@@ -592,21 +592,12 @@ class Translate {
 	 * @return array|\WP_Error
 	 */
 	public static function translate_batch( $strings_array, $source_lang, $target_lang, $custom_options = array() ) {
-		// Validate provider.
-		$provider = isset( $custom_options['provider'] )
-		? sanitize_key( (string) $custom_options['provider'] )
-		: '';
-
-		if ( 'google' === $provider ) {
-			$provider = 'gemini';
-		}
-
-		if ( ! in_array( $provider, array( 'openai', 'gemini' ), true ) ) {
-			return new \WP_Error(
-				'invalid_provider',
-				__( 'Invalid translation provider.', 'translatesense' ),
-				array( 'status' => 400 )
-			);
+		// Validate provider allowlist and enabled status.
+		$raw_provider   = isset( $custom_options['provider'] ) ? (string) $custom_options['provider'] : '';
+		$provider       = Utils::normalize_provider( $raw_provider );
+		$provider_check = Utils::validate_enabled_provider( $provider, Utils::SERVER_PROVIDERS );
+		if ( is_wp_error( $provider_check ) ) {
+			return $provider_check;
 		}
 
 		$results      = array();

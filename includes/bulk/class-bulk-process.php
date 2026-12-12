@@ -192,11 +192,12 @@ class Bulk_Process {
 	public static function create_batch( array $post_ids, array $target_languages, string $provider = 'openai', array $options = array() ): array {
 		global $wpdb;
 
-		$table    = self::get_table_name();
-		$batch_id = wp_generate_uuid4();
-		$provider = sanitize_key( $provider );
+		$table          = self::get_table_name();
+		$batch_id       = wp_generate_uuid4();
+		$provider       = Utils::normalize_provider( $provider );
+		$provider_check = Utils::validate_enabled_provider( $provider );
 
-		if ( '' === $provider ) {
+		if ( is_wp_error( $provider_check ) ) {
 			return array(
 				'batch_id'   => '',
 				'total_jobs' => 0,
@@ -204,7 +205,7 @@ class Bulk_Process {
 				'post_ids'   => array(),
 				'is_backend' => false,
 				'provider'   => '',
-				'error'      => __( 'Please select a valid translation provider.', 'translatesense' ),
+				'error'      => $provider_check->get_error_message(),
 			);
 		}
 

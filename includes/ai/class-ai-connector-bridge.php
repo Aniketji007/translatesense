@@ -16,6 +16,7 @@ use WP_Error;
 use WordPress\AiClient\AiClient;
 use WordPress\AiClient\Providers\Models\Enums\CapabilityEnum;
 use TranslateSense\Includes\Content\Parser\Dom_Filter;
+use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Translation\Translate;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -130,11 +131,10 @@ class Ai_Connector_Bridge {
 			return $custom_error;
 		}
 
-		$provider = sanitize_key( (string) $provider );
-
-		if ( ! in_array( $provider, array( 'openai', 'gemini' ), true ) ) {
-			$custom_error->add( 'invalid_provider', __( 'Invalid Provider', 'translatesense' ) );
-			return $custom_error;
+		$provider       = Utils::normalize_provider( (string) $provider );
+		$provider_check = Utils::validate_enabled_provider( $provider, Utils::SERVER_PROVIDERS );
+		if ( is_wp_error( $provider_check ) ) {
+			return $provider_check;
 		}
 
 		// Set default prompt if not supplied.
