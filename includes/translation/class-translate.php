@@ -890,6 +890,8 @@ class Translate {
 	public static function translate_slug( string $slug, string $title, string $source_lang, string $target_lang, array $custom_opts = array(), string $key = 'post_name' ): string {
 		$mode = Utils::get_slug_translation();
 
+		$slug = rawurldecode( $slug );
+
 		if ( 'keep_orignal' === $mode ) {
 			return empty( trim( $slug ) ) ? Dom_Filter::decode_html_string( $title ) : Dom_Filter::decode_html_string( $slug );
 		} elseif ( 'title_based' === $mode ) {

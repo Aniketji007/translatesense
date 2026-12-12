@@ -258,7 +258,7 @@ class Media_Parser {
 					'title'       => (string) $attachment->post_title,
 				);
 				if ( 'slug_translate' === Utils::get_slug_translation() ) {
-					$fields['post_name'] = (string) $attachment->post_name;
+					$fields['post_name'] = (string) rawurldecode( $attachment->post_name );
 				}
 
 				foreach ( $fields as $field => $raw_val ) {

@@ -233,7 +233,8 @@ class Content_Parser {
 
 				// 2. Post Name (Slug) - Extracted only when slug translation is enabled.
 				if ( 'slug_translate' === Utils::get_slug_translation() ) {
-					$slug = $post_obj->post_name;
+					$slug = rawurldecode( $post_obj->post_name );
+
 					if ( ! empty( $slug ) && '' !== trim( (string) $slug ) && ! in_array( 'post_name', $existing_names, true ) ) {
 						$slug_hash   = Hashing_Db::generate_hash( 'post_name', $slug );
 						$string_hash = md5( $slug );

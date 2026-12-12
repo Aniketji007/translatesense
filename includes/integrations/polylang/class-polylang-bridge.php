@@ -411,7 +411,8 @@ class Polylang_Bridge {
 		// Slugs are creation-time data. Never include post_name in an update
 		// for an existing translation, even if a caller accidentally passes it.
 		if ( ! $is_existing ) {
-			$requested_slug = isset( $args['post_name'] ) ? sanitize_title( (string) $args['post_name'] ) : '';
+			$requested_slug = isset( $args['post_name'] ) ? sanitize_title( (string) rawurldecode( $args['post_name'] ) ) : '';
+
 			if ( '' === $requested_slug && isset( $args['post_title'] ) && ! empty( $args['post_title'] ) ) {
 				$requested_slug = sanitize_title( $args['post_title'] );
 			}
