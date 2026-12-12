@@ -40,14 +40,75 @@ class Bulk_Process {
 	const AS_GROUP                   = 'translatesense';
 	const LEGACY_CRON_HOOK           = 'translatesense_bulk_process_cron';
 	const LEGACY_IMMEDIATE_CRON_HOOK = 'translatesense_bulk_process_now';
+	const WATCHDOG_HOOK              = 'translatesense_bulk_watchdog';
+	const WATCHDOG_INTERVAL          = 'translatesense_bulk_watchdog_interval';
+	const RUNNING_JOB_TIMEOUT        = 10 * MINUTE_IN_SECONDS;
+	const MAX_RETRY_ATTEMPTS         = 3;
+	const RETRY_META_OPTION          = 'translatesense_bulk_retry_meta';
+	const DIAGNOSTICS_OPTION         = 'translatesense_bulk_diagnostics';
 	const TAXONOMY_JOB_TIMEOUT       = 30 * MINUTE_IN_SECONDS;
+
+	/**
+	 * Tracks whether a backend translation job has already run in this PHP request.
+	 *
+	 * @var bool
+	 */
+	private static $processed_in_current_request = false;
+
+	/**
+	 * Tracks whether an async loopback kick is pending after Action Scheduler releases its batch claim.
+	 *
+	 * @var bool
+	 */
+	private static $pending_after_queue_kick = false;
 
 	/**
 	 * Initialize hooks.
 	 */
 	public static function init() {
 		add_action( self::AS_HOOK, array( __CLASS__, 'process_cron_tick' ) );
+		// phpcs:ignore WordPress.WP.CronInterval.ChangeDetected -- Conservative watchdog fallback interval (default 2 minutes) to recover missed loopback dispatches.
+		add_filter( 'cron_schedules', array( __CLASS__, 'add_watchdog_cron_schedule' ) );
+		add_action( self::WATCHDOG_HOOK, array( __CLASS__, 'run_watchdog' ) );
 		add_action( 'init', array( __CLASS__, 'maybe_migrate_legacy_cron' ), 20 );
+		add_filter( 'action_scheduler_maximum_execution_time_likely_to_be_exceeded', array( __CLASS__, 'limit_queue_runner_after_job' ), 999 );
+		add_action( 'action_scheduler_after_process_queue', array( __CLASS__, 'maybe_kick_after_queue' ) );
+	}
+
+	/**
+	 * Register conservative WP-Cron schedule for the bulk queue watchdog fallback.
+	 *
+	 * @param mixed $schedules Existing cron schedules.
+	 * @return array
+	 */
+	public static function add_watchdog_cron_schedule( $schedules ) {
+		if ( ! is_array( $schedules ) ) {
+			$schedules = array();
+		}
+
+		$interval = (int) apply_filters( 'translatesense_bulk_watchdog_interval', 2 * MINUTE_IN_SECONDS );
+		$interval = max( MINUTE_IN_SECONDS, $interval );
+
+		$schedules[ self::WATCHDOG_INTERVAL ] = array(
+			'interval' => $interval,
+			'display'  => __( 'Every 2 Minutes (TranslateSense Bulk Watchdog)', 'translatesense' ),
+		);
+
+		return $schedules;
+	}
+
+	/**
+	 * Stop Action Scheduler's queue runner after one TranslateSense backend job executes in this request.
+	 *
+	 * @param mixed $likely_exceeded Existing runner limit state.
+	 * @return bool
+	 */
+	public static function limit_queue_runner_after_job( $likely_exceeded ): bool {
+		if ( self::$processed_in_current_request && ! ( defined( 'WP_CLI' ) && WP_CLI ) ) {
+			return true;
+		}
+
+		return (bool) $likely_exceeded;
 	}
 
 	/**
@@ -64,8 +125,13 @@ class Bulk_Process {
 		wp_clear_scheduled_hook( self::LEGACY_CRON_HOOK );
 		wp_clear_scheduled_hook( self::LEGACY_IMMEDIATE_CRON_HOOK );
 
-		if ( self::has_pending_backend_jobs() ) {
-			self::schedule_dispatcher( 0 );
+		$next_delay = self::get_next_backend_dispatch_delay();
+		if ( $next_delay >= 0 ) {
+			self::schedule_dispatcher( $next_delay );
+			self::ensure_watchdog_scheduled();
+			if ( 0 === $next_delay ) {
+				self::kick_async_dispatcher();
+			}
 		}
 	}
 
@@ -350,11 +416,11 @@ class Bulk_Process {
 				$seen_pairs[ $pair_key ] = true;
 
 				if ( ! $is_term && ! $is_media && $item_has_language ) {
-					// A recent pending job already covers this post and language.
+					// A recent pending or active job already covers this post and language.
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 					$pending_job_id = $wpdb->get_var(
 						$wpdb->prepare(
-							"SELECT id FROM {$table} WHERE post_id = %d AND item_type = %s AND target_language = %s AND status = 'pending' AND created_at >= %s AND provider IN ('openai', 'gemini') ORDER BY id DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+							"SELECT id FROM {$table} WHERE post_id = %d AND item_type = %s AND target_language = %s AND status IN ('pending', 'running') AND created_at >= %s AND provider IN ('openai', 'gemini') ORDER BY id DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 							$item_id,
 							$item_type,
 							$target_lang,
@@ -674,6 +740,7 @@ class Bulk_Process {
 			}
 
 			if ( 'pending' === $new_status ) {
+				self::clear_job_retry_meta( $job_id );
 				$is_chrome_ai = Utils::is_browser_provider( $provider );
 				if ( ! $is_chrome_ai && ! $is_client_driven ) {
 					$has_backend_queue = true;
@@ -748,7 +815,47 @@ class Bulk_Process {
 
 		$post_jobs_cleaned = false === $result ? 0 : (int) $result;
 
+		if ( $post_jobs_cleaned > 0 ) {
+			self::prune_retry_meta();
+		}
+
 		return $post_jobs_cleaned + self::recover_stale_taxonomy_jobs();
+	}
+
+	/**
+	 * Remove retry metadata entries for jobs that are no longer pending or running.
+	 *
+	 * @return void
+	 */
+	private static function prune_retry_meta(): void {
+		$map = self::get_retry_meta_map();
+		if ( empty( $map ) ) {
+			return;
+		}
+
+		global $wpdb;
+		$table              = self::get_table_name();
+		$excluded_providers = self::get_browser_provider_sql_list();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$active_ids = $wpdb->get_col(
+			"SELECT id FROM {$table} WHERE status IN ('pending', 'running') AND item_type = 'post' AND provider NOT IN ({$excluded_providers})" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		);
+
+		$active_lookup = array_flip( array_map( 'intval', (array) $active_ids ) );
+		$pruned        = array();
+		foreach ( $map as $jid => $entry ) {
+			$job_id = (int) $jid;
+			if ( isset( $active_lookup[ $job_id ] ) ) {
+				$pruned[ $job_id ] = $entry;
+			}
+		}
+
+		if ( empty( $pruned ) ) {
+			delete_option( self::RETRY_META_OPTION );
+		} elseif ( count( $pruned ) !== count( $map ) ) {
+			update_option( self::RETRY_META_OPTION, $pruned, false );
+		}
 	}
 
 	/**
@@ -842,14 +949,32 @@ class Bulk_Process {
 	}
 
 	/**
+	 * Return SQL-escaped list of browser-only provider slugs excluded from PHP workers.
+	 *
+	 * @return string
+	 */
+	private static function get_browser_provider_sql_list(): string {
+		$providers = array();
+		foreach ( Utils::BROWSER_PROVIDERS as $provider ) {
+			$clean = sanitize_key( (string) $provider );
+			if ( '' !== $clean ) {
+				$providers[] = "'" . esc_sql( $clean ) . "'";
+			}
+		}
+
+		return ! empty( $providers ) ? implode( ', ', $providers ) : "'chrome_ai'";
+	}
+
+	/**
 	 * Check if table has pending or running jobs that require backend processing.
 	 */
 	public static function has_pending_or_running_jobs(): bool {
 		global $wpdb;
-		$table = self::get_table_name();
+		$table              = self::get_table_name();
+		$excluded_providers = self::get_browser_provider_sql_list();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$count = (int) $wpdb->get_var(
-			"SELECT COUNT(id) FROM {$table} WHERE status IN ('pending', 'running') AND item_type = 'post' AND provider NOT IN ('chrome_ai')" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"SELECT COUNT(id) FROM {$table} WHERE status IN ('pending', 'running') AND item_type = 'post' AND provider NOT IN ({$excluded_providers})" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		return $count > 0;
@@ -991,6 +1116,42 @@ class Bulk_Process {
 	}
 
 	/**
+	 * Acquire a short MySQL advisory lock around dispatcher scheduling to prevent duplicate actions.
+	 *
+	 * @param string $lock_name Deterministic site-scoped lock identifier.
+	 * @param int    $timeout   Wait timeout in seconds.
+	 * @return bool
+	 */
+	private static function acquire_db_lock( string $lock_name, int $timeout = 0 ): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$lock = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock_name, max( 0, $timeout ) ) );
+		return '1' === (string) $lock;
+	}
+
+	/**
+	 * Release a previously acquired MySQL advisory lock.
+	 *
+	 * @param string $lock_name Deterministic site-scoped lock identifier.
+	 * @return void
+	 */
+	private static function release_db_lock( string $lock_name ): void {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+	}
+
+	/**
+	 * Build deterministic site-scoped MySQL lock name within the 64-char limit.
+	 *
+	 * @param string $prefix Short lock prefix.
+	 * @return string
+	 */
+	private static function get_lock_name( string $prefix = 'ts_bulk_' ): string {
+		return substr( $prefix, 0, 16 ) . substr( hash( 'sha256', (string) site_url() ), 0, 32 );
+	}
+
+	/**
 	 * Schedule the Action Scheduler bulk dispatcher if no pending action exists.
 	 *
 	 * @param int $delay Optional delay in seconds before the action runs.
@@ -1001,38 +1162,193 @@ class Bulk_Process {
 			return 0;
 		}
 
-		if ( self::has_pending_dispatcher_action() ) {
-			return 0;
-		}
+		$sched_lock    = self::get_lock_name( 'ts_bulk_sched_' );
+		$lock_acquired = self::acquire_db_lock( $sched_lock, 2 );
 
-		$use_unique = ! self::has_scheduled_dispatcher_action();
+		try {
+			if ( self::has_pending_dispatcher_action() ) {
+				return 0;
+			}
 
-		if ( $delay <= 0 && function_exists( 'as_enqueue_async_action' ) ) {
-			return (int) as_enqueue_async_action( self::AS_HOOK, array(), self::AS_GROUP, $use_unique );
-		}
+			/*
+			 * Action Scheduler's $unique flag rejects scheduling while an action with
+			 * the same hook and group is `in-progress`. Use `$unique = true` when no
+			 * dispatcher is pending or running for atomic deduplication; when a
+			 * dispatcher is currently running (e.g. continuation from inside
+			 * `process_cron_tick()` or a concurrent batch creation), the scheduler
+			 * lock serializes queueing of a single pending successor action.
+			 */
+			$use_unique = ! self::has_scheduled_dispatcher_action();
 
-		if ( function_exists( 'as_schedule_single_action' ) ) {
-			return (int) as_schedule_single_action( time() + max( 0, $delay ), self::AS_HOOK, array(), self::AS_GROUP, $use_unique );
+			if ( ! $lock_acquired && ! $use_unique ) {
+				return 0;
+			}
+
+			if ( $delay <= 0 && function_exists( 'as_enqueue_async_action' ) ) {
+				return (int) as_enqueue_async_action( self::AS_HOOK, array(), self::AS_GROUP, $use_unique );
+			}
+
+			if ( function_exists( 'as_schedule_single_action' ) ) {
+				return (int) as_schedule_single_action( time() + max( 0, $delay ), self::AS_HOOK, array(), self::AS_GROUP, $use_unique );
+			}
+		} finally {
+			if ( $lock_acquired ) {
+				self::release_db_lock( $sched_lock );
+			}
 		}
 
 		return 0;
 	}
 
 	/**
-	 * Schedule Action Scheduler dispatcher if needed for backend jobs.
+	 * Isolated adapter to prompt Action Scheduler's async loopback runner safely.
+	 * Falls back to WP-Cron (`spawn_cron`) if loopback dispatch fails.
+	 *
+	 * @return string Dispatch outcome code for diagnostics.
 	 */
-	public static function schedule_cron_if_needed(): void {
-		self::schedule_dispatcher( 0 );
+	private static function kick_async_dispatcher(): string {
+		if ( ! apply_filters( 'translatesense_bulk_allow_async_kick', true ) ) {
+			return 'skipped_filtered';
+		}
+
+		if ( ( defined( 'WP_CLI' ) && WP_CLI ) || defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			return 'skipped_cli_or_uninstall';
+		}
+
+		// When already inside Action Scheduler's own async request handler, AS dispatches on completion.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( wp_doing_ajax() && isset( $_REQUEST['action'] ) && 'as_async_request_queue_runner' === sanitize_key( wp_unslash( $_REQUEST['action'] ) ) ) {
+			return 'deferred_to_as_runner';
+		}
+
+		if ( ! self::ensure_action_scheduler_initialized() || ! has_action( 'action_scheduler_run_queue' ) ) {
+			return 'unavailable';
+		}
+
+		if ( method_exists( '\ActionScheduler', 'runner' ) && \ActionScheduler::runner()->has_maximum_concurrent_batches() ) {
+			return 'skipped_max_batches';
+		}
+
+		if ( method_exists( '\ActionScheduler', 'store' ) && ! \ActionScheduler::store()->has_pending_actions_due() ) {
+			return 'skipped_not_due';
+		}
+
+		if ( ! apply_filters( 'action_scheduler_allow_async_request_runner', true ) ) {
+			return 'skipped_as_filter';
+		}
+
+		$target_url = add_query_arg(
+			array(
+				'action' => 'as_async_request_queue_runner',
+				'nonce'  => wp_create_nonce( 'as_async_request_queue_runner' ),
+			),
+			admin_url( 'admin-ajax.php' )
+		);
+
+		$cookies = array();
+		if ( is_user_logged_in() && ! empty( $_COOKIE ) && is_array( $_COOKIE ) ) {
+			foreach ( $_COOKIE as $cookie_name => $cookie_val ) {
+				if ( is_scalar( $cookie_val ) ) {
+					$cookies[ sanitize_key( (string) $cookie_name ) ] = sanitize_text_field( wp_unslash( (string) $cookie_val ) );
+				}
+			}
+		}
+
+		$response = wp_remote_post(
+			esc_url_raw( $target_url ),
+			array(
+				'timeout'     => 0.01,
+				'blocking'    => false,
+				'redirection' => 0,
+				'cookies'     => $cookies,
+				'sslverify'   => apply_filters( 'https_local_ssl_verify', false ),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			if ( function_exists( 'spawn_cron' ) ) {
+				spawn_cron();
+			}
+			return 'loopback_error:' . sanitize_key( $response->get_error_code() );
+		}
+
+		return 'dispatched';
 	}
 
 	/**
-	 * Unschedule all bulk translation dispatcher actions and legacy WP-Cron hooks.
+	 * Ensure the conservative WP-Cron watchdog fallback event is scheduled while queue work exists.
+	 *
+	 * @return void
+	 */
+	private static function ensure_watchdog_scheduled(): void {
+		if ( ! wp_next_scheduled( self::WATCHDOG_HOOK ) ) {
+			wp_schedule_event( time() + ( 2 * MINUTE_IN_SECONDS ), self::WATCHDOG_INTERVAL, self::WATCHDOG_HOOK );
+		}
+	}
+
+	/**
+	 * Watchdog fallback: restores a missing dispatcher if eligible backend work or stale running jobs remain.
+	 * Never executes translations directly and never duplicates an active dispatcher.
+	 *
+	 * @return void
+	 */
+	public static function run_watchdog(): void {
+		if ( ! self::has_pending_or_running_jobs() ) {
+			self::unschedule_actions();
+			return;
+		}
+
+		if ( ! self::ensure_action_scheduler_initialized() ) {
+			return;
+		}
+
+		// If a dispatcher action is already pending or in-progress, let it handle the queue.
+		if ( self::has_scheduled_dispatcher_action() ) {
+			return;
+		}
+
+		$next_delay = self::get_next_backend_dispatch_delay();
+		if ( $next_delay >= 0 ) {
+			$action_id    = self::schedule_dispatcher( $next_delay );
+			$kick_outcome = ( 0 === $next_delay ) ? self::kick_async_dispatcher() : 'delayed_' . $next_delay;
+			self::record_dispatch_metric( $action_id, $next_delay, 'watchdog:' . $kick_outcome );
+			return;
+		}
+
+		// No pending jobs exist; schedule recovery only if a running job has gone stale.
+		if ( self::has_stale_running_jobs() ) {
+			$action_id    = self::schedule_dispatcher( 0 );
+			$kick_outcome = self::kick_async_dispatcher();
+			self::record_dispatch_metric( $action_id, 0, 'watchdog_stale:' . $kick_outcome );
+		}
+	}
+
+	/**
+	 * Schedule Action Scheduler dispatcher if needed for backend jobs.
+	 */
+	public static function schedule_cron_if_needed(): void {
+		$next_delay = self::get_next_backend_dispatch_delay();
+		if ( $next_delay < 0 ) {
+			$next_delay = 0;
+		}
+
+		$action_id = self::schedule_dispatcher( $next_delay );
+		self::ensure_watchdog_scheduled();
+
+		if ( $action_id > 0 ) {
+			self::record_dispatch_metric( $action_id, $next_delay, 'scheduled' );
+		}
+	}
+
+	/**
+	 * Unschedule all bulk translation dispatcher actions, watchdog fallback, and legacy WP-Cron hooks.
 	 *
 	 * @return void
 	 */
 	public static function unschedule_actions(): void {
 		wp_clear_scheduled_hook( self::LEGACY_CRON_HOOK );
 		wp_clear_scheduled_hook( self::LEGACY_IMMEDIATE_CRON_HOOK );
+		wp_clear_scheduled_hook( self::WATCHDOG_HOOK );
 
 		if ( self::ensure_action_scheduler_initialized() ) {
 			as_unschedule_all_actions( self::AS_HOOK, array(), self::AS_GROUP );
@@ -1051,162 +1367,731 @@ class Bulk_Process {
 	}
 
 	/**
-	 * Ensure the async dispatcher is queued and nudge WP-Cron if Action Scheduler's runner is due.
+	 * Ensure the async dispatcher is queued and request prompt loopback execution.
 	 */
 	public static function trigger_async_cron(): void {
-		self::schedule_dispatcher( 0 );
-
-		if ( function_exists( 'spawn_cron' ) ) {
-			spawn_cron();
+		$next_delay = self::get_next_backend_dispatch_delay();
+		if ( $next_delay < 0 ) {
+			$next_delay = 0;
 		}
+
+		$action_id = self::schedule_dispatcher( $next_delay );
+		self::ensure_watchdog_scheduled();
+
+		if ( 0 === $next_delay ) {
+			$kick_outcome = self::kick_async_dispatcher();
+			self::record_dispatch_metric( $action_id, 0, $kick_outcome );
+		} elseif ( $action_id > 0 ) {
+			self::record_dispatch_metric( $action_id, $next_delay, 'delayed_' . $next_delay );
+		}
+	}
+
+	/**
+	 * Dispatch the deferred async loopback kick once Action Scheduler releases its queue claim.
+	 *
+	 * @return void
+	 */
+	public static function maybe_kick_after_queue(): void {
+		if ( ! self::$pending_after_queue_kick ) {
+			return;
+		}
+
+		self::$pending_after_queue_kick = false;
+		$kick_outcome                   = self::kick_async_dispatcher();
+		self::record_dispatch_metric( 0, 0, $kick_outcome );
 	}
 
 	/**
 	 * Main background worker.
 	 *
-	 * Processes queued jobs within the configured job and time limits.
-	 * Pauses before starting another job when PHP memory is nearly exhausted.
+	 * Processes at most ONE eligible backend translation job per PHP request,
+	 * releases the worker lock after persisting final state, and schedules/kicks
+	 * the next dispatcher when work remains.
 	 *
 	 * @return void
 	 */
 	public static function process_cron_tick(): void {
-		global $wpdb;
-
-		// MySQL advisory lock serializes workers across concurrent WP-Cron requests.
-		$lock_name = 'ts_bulk_' . substr( hash( 'sha256', (string) site_url() ), 0, 32 );
-		$lock      = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock_name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching,
-
-		if ( '1' !== (string) $lock ) {
+		if ( ! self::ensure_action_scheduler_initialized() ) {
 			return;
 		}
 
-		$started_at        = microtime( true );
-		$processed_jobs    = 0;
-		$max_jobs          = (int) apply_filters( 'translatesense_bulk_worker_max_jobs', 25 );
-		$time_budget       = (float) apply_filters( 'translatesense_bulk_worker_time_budget', 50 );
-		$paused_for_memory = false;
-		$has_more_jobs     = false;
+		$lock_name = self::get_lock_name( 'ts_bulk_' );
+		if ( ! self::acquire_db_lock( $lock_name, 0 ) ) {
+			self::increment_diagnostic_counter( 'lock_contentions' );
+			return;
+		}
 
-		$max_jobs    = max( 1, min( 100, $max_jobs ) );
-		$time_budget = max( 5, min( 55, $time_budget ) );
+		$worker_started_at = gmdate( 'Y-m-d H:i:s' );
+		$worker_start_ts   = microtime( true );
+		$job_event         = null;
+		$next_delay        = -1;
+		$has_running       = false;
 
 		try {
 			self::cleanup_expired_jobs();
+			self::recover_stale_running_jobs();
 
-			while ( $processed_jobs < $max_jobs ) {
-				// Do not start another job when PHP memory is nearly exhausted.
-				if ( self::should_pause_processing() ) {
-					$paused_for_memory = true;
-					break;
-				}
-
-				// Leave enough time for WordPress to finish the request cleanly.
-				if ( ( microtime( true ) - $started_at ) >= $time_budget ) {
-					break;
-				}
-
-				if ( ! self::has_pending_backend_jobs() ) {
-					break;
-				}
-
-				self::process_next_backend_job();
-				++$processed_jobs;
-			}
-
-			$has_more_jobs = self::has_pending_backend_jobs();
+			$job_event   = self::process_next_backend_job();
+			$next_delay  = self::get_next_backend_dispatch_delay();
+			$has_running = ( $next_delay < 0 ) ? self::has_pending_or_running_jobs() : true;
 		} finally {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.DirectQuery
-			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
+			self::release_db_lock( $lock_name );
 		}
 
-		if ( $has_more_jobs ) {
-			/*
-			 * If PHP memory is nearly exhausted, schedule a short delayed single
-			 * action so the current request can exit and release memory before
-			 * resuming; otherwise enqueue an async continuation immediately.
-			 */
-			self::schedule_dispatcher( $paused_for_memory ? 15 : 0 );
+		$dispatch_action_id = 0;
+		$kick_outcome       = 'none';
+
+		if ( $next_delay >= 0 ) {
+			$dispatch_action_id = self::schedule_dispatcher( $next_delay );
+			self::ensure_watchdog_scheduled();
+			if ( 0 === $next_delay ) {
+				if ( doing_action( 'action_scheduler_run_queue' ) ) {
+					self::$pending_after_queue_kick = true;
+					$kick_outcome                   = 'deferred_after_queue';
+				} else {
+					$kick_outcome = self::kick_async_dispatcher();
+				}
+			} else {
+				$kick_outcome = 'delayed_' . $next_delay;
+			}
+			self::record_dispatch_metric( $dispatch_action_id, $next_delay, $kick_outcome );
+		} elseif ( $has_running ) {
+			self::ensure_watchdog_scheduled();
 		} else {
 			self::unschedule_cron_if_idle();
+		}
+
+		if ( is_array( $job_event ) ) {
+			$job_event['started_at']         = $job_event['started_at'] ?? $worker_started_at;
+			$job_event['ended_at']           = $job_event['ended_at'] ?? gmdate( 'Y-m-d H:i:s' );
+			$job_event['duration_ms']        = $job_event['duration_ms'] ?? (int) round( ( microtime( true ) - $worker_start_ts ) * 1000 );
+			$job_event['lock_acquired']      = true;
+			$job_event['dispatch_action_id'] = $dispatch_action_id;
+			$job_event['kick_outcome']       = $kick_outcome;
+			self::record_worker_diagnostic_event( $job_event );
 		}
 	}
 
 	/**
-	 * Check for pending backend jobs without running cleanup queries.
+	 * Check for due pending backend jobs without running cleanup queries.
 	 *
 	 * @return bool
 	 */
 	private static function has_pending_backend_jobs(): bool {
+		return 0 === self::get_next_backend_dispatch_delay();
+	}
+
+	/**
+	 * Determine the delay (in seconds) before the next backend job is eligible to run.
+	 *
+	 * @return int -1 when no pending backend jobs exist, 0 when due now, >0 when all pending jobs are backed off.
+	 */
+	private static function get_next_backend_dispatch_delay(): int {
+		global $wpdb;
+		$table              = self::get_table_name();
+		$excluded_providers = self::get_browser_provider_sql_list();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$pending_ids = $wpdb->get_col(
+			"SELECT id FROM {$table} WHERE status = 'pending' AND item_type = 'post' AND provider NOT IN ({$excluded_providers}) ORDER BY id ASC" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		);
+
+		if ( empty( $pending_ids ) ) {
+			return -1;
+		}
+
+		$meta            = self::get_retry_meta_map();
+		$now             = time();
+		$earliest_future = null;
+
+		foreach ( $pending_ids as $raw_id ) {
+			$jid           = (int) $raw_id;
+			$next_retry_at = isset( $meta[ $jid ]['next_retry_at'] ) ? (int) $meta[ $jid ]['next_retry_at'] : 0;
+			if ( $next_retry_at <= $now ) {
+				return 0;
+			}
+			if ( null === $earliest_future || $next_retry_at < $earliest_future ) {
+				$earliest_future = $next_retry_at;
+			}
+		}
+
+		return null !== $earliest_future ? max( 1, $earliest_future - $now ) : 0;
+	}
+
+	/**
+	 * Check whether any backend post jobs have remained in `running` past the stale lease timeout.
+	 *
+	 * @return bool
+	 */
+	private static function has_stale_running_jobs(): bool {
+		global $wpdb;
+		$table              = self::get_table_name();
+		$excluded_providers = self::get_browser_provider_sql_list();
+		$timeout            = self::get_running_job_timeout();
+		$cutoff             = gmdate( 'Y-m-d H:i:s', time() - $timeout );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$stale_id = $wpdb->get_var(
+			$wpdb->prepare(
+				"SELECT id FROM {$table} WHERE status = 'running' AND item_type = 'post' AND updated_at < %s AND provider NOT IN ({$excluded_providers}) LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$cutoff
+			)
+		);
+
+		return ! empty( $stale_id );
+	}
+
+	/**
+	 * Get stale-running recovery timeout in seconds.
+	 *
+	 * @return int
+	 */
+	private static function get_running_job_timeout(): int {
+		$timeout = (int) apply_filters( 'translatesense_bulk_running_job_timeout', self::RUNNING_JOB_TIMEOUT );
+		return max( 2 * MINUTE_IN_SECONDS, $timeout );
+	}
+
+	/**
+	 * Get bounded maximum attempt count for backend translation jobs.
+	 *
+	 * @return int
+	 */
+	private static function get_max_retry_attempts(): int {
+		$max = (int) apply_filters( 'translatesense_bulk_max_attempts', self::MAX_RETRY_ATTEMPTS );
+		return max( 1, min( 5, $max ) );
+	}
+
+	/**
+	 * Recover backend post jobs left in `running` beyond the lease timeout after an unexpected worker exit.
+	 * Must be called while holding the site-wide worker lock.
+	 *
+	 * @return int Number of recovered or finalized stale jobs.
+	 */
+	private static function recover_stale_running_jobs(): int {
+		global $wpdb;
+		$table              = self::get_table_name();
+		$excluded_providers = self::get_browser_provider_sql_list();
+		$cutoff             = gmdate( 'Y-m-d H:i:s', time() - self::get_running_job_timeout() );
+		$now                = gmdate( 'Y-m-d H:i:s' );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$stale_rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, batch_id, provider, updated_at FROM {$table} WHERE status = 'running' AND item_type = 'post' AND updated_at < %s AND provider NOT IN ({$excluded_providers}) ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$cutoff
+			),
+			ARRAY_A
+		);
+
+		if ( empty( $stale_rows ) ) {
+			return 0;
+		}
+
+		$recovered    = 0;
+		$max_attempts = self::get_max_retry_attempts();
+
+		foreach ( $stale_rows as $row ) {
+			$job_id       = (int) $row['id'];
+			$observed_at  = (string) $row['updated_at'];
+			$meta         = self::get_job_retry_meta( $job_id );
+			$next_attempt = (int) ( $meta['attempts'] ?? 0 ) + 1;
+
+			if ( $next_attempt < $max_attempts ) {
+				$updates = array(
+					'status'          => 'pending',
+					'progress_status' => __( 'Recovered interrupted job; retrying...', 'translatesense' ),
+					'error_message'   => __( 'Previous worker stopped unexpectedly; job requeued automatically.', 'translatesense' ),
+					'updated_at'      => $now,
+				);
+			} else {
+				$updates = array(
+					'status'          => 'failed',
+					'progress_status' => __( 'Failed: Worker timed out repeatedly', 'translatesense' ),
+					'error_message'   => __( 'The background translation worker stopped unexpectedly before finishing this job. Please retry.', 'translatesense' ),
+					'updated_at'      => $now,
+				);
+			}
+
+			// Atomic claim on the observed stale timestamp so an active update is never overwritten.
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$updated = $wpdb->update(
+				$table,
+				$updates,
+				array(
+					'id'         => $job_id,
+					'status'     => 'running',
+					'updated_at' => $observed_at,
+				),
+				array( '%s', '%s', '%s', '%s' ),
+				array( '%d', '%s', '%s' )
+			);
+
+			if ( 1 === (int) $updated ) {
+				++$recovered;
+				self::increment_diagnostic_counter( 'stale_jobs_recovered' );
+
+				if ( 'pending' === $updates['status'] ) {
+					self::set_job_retry_meta( $job_id, $next_attempt, time() + 15, 'worker_interrupted' );
+				} else {
+					self::clear_job_retry_meta( $job_id );
+					self::increment_diagnostic_counter( 'jobs_failed' );
+				}
+			}
+		}
+
+		return $recovered;
+	}
+
+	/**
+	 * Load per-job retry metadata map.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function get_retry_meta_map(): array {
+		$raw = get_option( self::RETRY_META_OPTION, array() );
+		return is_array( $raw ) ? $raw : array();
+	}
+
+	/**
+	 * Get retry metadata for a single job ID.
+	 *
+	 * @param int $job_id Queue job ID.
+	 * @return array<string, mixed>
+	 */
+	private static function get_job_retry_meta( int $job_id ): array {
+		$map = self::get_retry_meta_map();
+		return isset( $map[ $job_id ] ) && is_array( $map[ $job_id ] ) ? $map[ $job_id ] : array();
+	}
+
+	/**
+	 * Persist retry metadata for a single job ID.
+	 *
+	 * @param int    $job_id          Queue job ID.
+	 * @param int    $attempts        Number of completed attempts.
+	 * @param int    $next_retry_at   UTC Unix timestamp when the job becomes eligible again.
+	 * @param string $last_error_code Sanitized error category/code.
+	 * @return void
+	 */
+	private static function set_job_retry_meta( int $job_id, int $attempts, int $next_retry_at, string $last_error_code ): void {
+		if ( $job_id <= 0 ) {
+			return;
+		}
+
+		$map            = self::get_retry_meta_map();
+		$map[ $job_id ] = array(
+			'attempts'        => max( 0, $attempts ),
+			'next_retry_at'   => max( 0, $next_retry_at ),
+			'last_error_code' => sanitize_key( $last_error_code ),
+		);
+
+		update_option( self::RETRY_META_OPTION, $map, false );
+	}
+
+	/**
+	 * Remove retry metadata for a finalized or manually retried job ID.
+	 *
+	 * @param int $job_id Queue job ID.
+	 * @return void
+	 */
+	private static function clear_job_retry_meta( int $job_id ): void {
+		if ( $job_id <= 0 ) {
+			return;
+		}
+
+		$map = self::get_retry_meta_map();
+		if ( isset( $map[ $job_id ] ) ) {
+			unset( $map[ $job_id ] );
+			if ( empty( $map ) ) {
+				delete_option( self::RETRY_META_OPTION );
+			} else {
+				update_option( self::RETRY_META_OPTION, $map, false );
+			}
+		}
+	}
+
+	/**
+	 * Return job IDs currently waiting out a retry backoff window.
+	 *
+	 * @param int $now Current UTC Unix timestamp.
+	 * @return int[]
+	 */
+	private static function get_delayed_job_ids( int $now ): array {
+		$map     = self::get_retry_meta_map();
+		$delayed = array();
+
+		foreach ( $map as $jid => $info ) {
+			$job_id = (int) $jid;
+			if ( $job_id > 0 && is_array( $info ) && ! empty( $info['next_retry_at'] ) && (int) $info['next_retry_at'] > $now ) {
+				$delayed[] = $job_id;
+			}
+		}
+
+		return $delayed;
+	}
+
+	/**
+	 * Classify a job failure into retryable (`rate_limit` / `transient`) or `non_retryable`.
+	 *
+	 * @param \Throwable    $e        Caught exception.
+	 * @param WP_Error|null $wp_error Optional originating WP_Error.
+	 * @return array{ retryable: bool, category: string }
+	 */
+	private static function classify_job_failure( \Throwable $e, ?WP_Error $wp_error = null ): array {
+		if ( $e instanceof \UnexpectedValueException ) {
+			return array(
+				'retryable' => false,
+				'category'  => 'invalid_response',
+			);
+		}
+
+		$code         = $wp_error ? sanitize_key( (string) $wp_error->get_error_code() ) : '';
+		$raw_code     = ( 0 === strpos( $code, 'translatesense_ai_' ) ) ? substr( $code, strlen( 'translatesense_ai_' ) ) : $code;
+		$error_data   = $wp_error ? $wp_error->get_error_data() : null;
+		$status       = ( is_array( $error_data ) && isset( $error_data['status'] ) ) ? (int) $error_data['status'] : 0;
+		$original_msg = ( is_array( $error_data ) && ! empty( $error_data['original'] ) ) ? strtolower( (string) $error_data['original'] ) : '';
+		$msg_lower    = strtolower( $e->getMessage() );
+
+		$non_retryable_codes = array(
+			'missing_api_key',
+			'provider_not_connected',
+			'provider_inactive',
+			'invalid_provider',
+			'unsupported_provider',
+			'invalid_model',
+			'empty_strings',
+			'empty_prompt',
+			'openai_json_parse_error',
+			'gemini_json_parse_error',
+			'wp_ai_json_parse_error',
+		);
+
+		if ( in_array( $raw_code, $non_retryable_codes, true ) || in_array( $status, array( 400, 401, 403, 404, 422 ), true ) ) {
+			return array(
+				'retryable' => false,
+				'category'  => '' !== $raw_code ? $raw_code : 'client_error_' . $status,
+			);
+		}
+
+		// Explicit provider-reported billing/quota exhaustion is non-retryable.
+		$quota_haystack = '' !== $original_msg ? $original_msg : $msg_lower;
+		if (
+			false !== strpos( $quota_haystack, 'insufficient_quota' )
+			|| false !== strpos( $quota_haystack, 'billing_not_active' )
+			|| false !== strpos( $quota_haystack, 'exceeded your current quota' )
+		) {
+			return array(
+				'retryable' => false,
+				'category'  => 'quota_exceeded',
+			);
+		}
+
+		if ( 429 === $status || false !== strpos( $msg_lower, 'rate limit' ) || false !== strpos( $msg_lower, 'too many requests' ) || false !== strpos( $msg_lower, 'resource exhausted' ) ) {
+			return array(
+				'retryable' => true,
+				'category'  => 'rate_limit',
+			);
+		}
+
+		$transient_codes = array(
+			'http_request_failed',
+			'openai_empty_content',
+			'gemini_empty_content',
+			'wp_ai_empty_response',
+		);
+
+		if (
+			in_array( $raw_code, $transient_codes, true )
+			|| in_array( $status, array( 408, 409, 425, 500, 502, 503, 504, 520, 521, 522, 523, 524 ), true )
+			|| false !== strpos( $msg_lower, 'timed out' )
+			|| false !== strpos( $msg_lower, 'timeout' )
+			|| false !== strpos( $msg_lower, 'curl error' )
+		) {
+			return array(
+				'retryable' => true,
+				'category'  => 'transient',
+			);
+		}
+
+		return array(
+			'retryable' => false,
+			'category'  => '' !== $raw_code ? $raw_code : 'non_retryable',
+		);
+	}
+
+	/**
+	 * Compute bounded exponential backoff delay in seconds for a retryable failure.
+	 *
+	 * @param string        $category Failure category (`rate_limit` or `transient`).
+	 * @param int           $attempt  Completed attempt number (1-based).
+	 * @param WP_Error|null $wp_error Optional originating WP_Error.
+	 * @return int Delay in seconds.
+	 */
+	private static function calculate_retry_backoff( string $category, int $attempt, ?WP_Error $wp_error = null ): int {
+		$error_data = $wp_error ? $wp_error->get_error_data() : null;
+		if ( is_array( $error_data ) && ! empty( $error_data['retry_after'] ) ) {
+			return max( 5, min( 300, (int) $error_data['retry_after'] ) );
+		}
+
+		$attempt    = max( 1, $attempt );
+		$base       = ( 'rate_limit' === $category ) ? 30 : 15;
+		$max_delay  = ( 'rate_limit' === $category ) ? 300 : 180;
+		$multiplier = (int) pow( 2, $attempt - 1 );
+
+		return (int) min( $max_delay, $base * $multiplier );
+	}
+
+	/**
+	 * Load persisted bulk worker diagnostics metrics without autoloading.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function get_diagnostics(): array {
+		$defaults = array(
+			'worker_requests_total'    => 0,
+			'worker_requests_by_batch' => array(),
+			'lock_contentions'         => 0,
+			'loopback_kicks'           => 0,
+			'loopback_failures'        => 0,
+			'rate_limit_responses'     => 0,
+			'stale_jobs_recovered'     => 0,
+			'jobs_completed'           => 0,
+			'jobs_failed'              => 0,
+			'jobs_retried'             => 0,
+			'total_duration_ms'        => 0,
+			'avg_duration_ms'          => 0,
+			'max_duration_ms'          => 0,
+			'last_dispatch'            => array(),
+			'recent_events'            => array(),
+		);
+
+		$stored = get_option( self::DIAGNOSTICS_OPTION, array() );
+		return is_array( $stored ) ? array_merge( $defaults, $stored ) : $defaults;
+	}
+
+	/**
+	 * Increment a scalar counter in bulk diagnostics.
+	 *
+	 * @param string $key Counter key.
+	 * @return void
+	 */
+	private static function increment_diagnostic_counter( string $key ): void {
+		$diag         = self::get_diagnostics();
+		$diag[ $key ] = isset( $diag[ $key ] ) ? (int) $diag[ $key ] + 1 : 1;
+		update_option( self::DIAGNOSTICS_OPTION, $diag, false );
+	}
+
+	/**
+	 * Record dispatch scheduling and async kick outcome metrics.
+	 *
+	 * @param int    $action_id    Action Scheduler action ID (0 if already queued or unscheduled).
+	 * @param int    $delay        Scheduled delay in seconds.
+	 * @param string $kick_outcome Sanitized kick outcome code.
+	 * @return void
+	 */
+	private static function record_dispatch_metric( int $action_id, int $delay, string $kick_outcome ): void {
+		$diag = self::get_diagnostics();
+
+		if ( false !== strpos( $kick_outcome, 'dispatched' ) ) {
+			++$diag['loopback_kicks'];
+		} elseif ( false !== strpos( $kick_outcome, 'loopback_error' ) ) {
+			++$diag['loopback_failures'];
+		}
+
+		$diag['last_dispatch'] = array(
+			'action_id'    => $action_id,
+			'delay'        => $delay,
+			'kick_outcome' => sanitize_text_field( $kick_outcome ),
+			'timestamp'    => gmdate( 'Y-m-d H:i:s' ),
+		);
+
+		update_option( self::DIAGNOSTICS_OPTION, $diag, false );
+	}
+
+	/**
+	 * Record a sanitized worker execution diagnostic record (no content, prompts, or secrets).
+	 *
+	 * @param array<string, mixed> $event Sanitized event fields.
+	 * @return void
+	 */
+	private static function record_worker_diagnostic_event( array $event ): void {
+		$diag     = self::get_diagnostics();
+		$batch_id = sanitize_text_field( (string) ( $event['batch_id'] ?? '' ) );
+		$duration = max( 0, (int) ( $event['duration_ms'] ?? 0 ) );
+
+		++$diag['worker_requests_total'];
+		if ( '' !== $batch_id ) {
+			if ( ! is_array( $diag['worker_requests_by_batch'] ) ) {
+				$diag['worker_requests_by_batch'] = array();
+			}
+			$diag['worker_requests_by_batch'][ $batch_id ] = isset( $diag['worker_requests_by_batch'][ $batch_id ] )
+				? (int) $diag['worker_requests_by_batch'][ $batch_id ] + 1
+				: 1;
+			if ( count( $diag['worker_requests_by_batch'] ) > 20 ) {
+				$diag['worker_requests_by_batch'] = array_slice( $diag['worker_requests_by_batch'], -20, null, true );
+			}
+		}
+
+		$diag['total_duration_ms'] += $duration;
+		if ( $duration > (int) $diag['max_duration_ms'] ) {
+			$diag['max_duration_ms'] = $duration;
+		}
+		if ( $diag['worker_requests_total'] > 0 ) {
+			$diag['avg_duration_ms'] = (int) round( $diag['total_duration_ms'] / $diag['worker_requests_total'] );
+		}
+
+		$record = array(
+			'batch_id'           => $batch_id,
+			'job_id'             => absint( $event['job_id'] ?? 0 ),
+			'provider'           => sanitize_key( (string) ( $event['provider'] ?? '' ) ),
+			'attempt'            => max( 1, (int) ( $event['attempt'] ?? 1 ) ),
+			'status'             => sanitize_key( (string) ( $event['status'] ?? '' ) ),
+			'error_category'     => sanitize_key( (string) ( $event['error_category'] ?? '' ) ),
+			'started_at'         => sanitize_text_field( (string) ( $event['started_at'] ?? '' ) ),
+			'ended_at'           => sanitize_text_field( (string) ( $event['ended_at'] ?? '' ) ),
+			'duration_ms'        => $duration,
+			'lock_acquired'      => ! empty( $event['lock_acquired'] ),
+			'dispatch_action_id' => absint( $event['dispatch_action_id'] ?? 0 ),
+			'kick_outcome'       => sanitize_text_field( (string) ( $event['kick_outcome'] ?? '' ) ),
+		);
+
+		$events   = is_array( $diag['recent_events'] ) ? $diag['recent_events'] : array();
+		$events[] = $record;
+		if ( count( $events ) > 25 ) {
+			$events = array_slice( $events, -25 );
+		}
+		$diag['recent_events'] = $events;
+
+		update_option( self::DIAGNOSTICS_OPTION, $diag, false );
+
+		/**
+		 * Fires after a bulk worker execution completes with sanitized diagnostic data.
+		 *
+		 * @param array<string, mixed> $record Sanitized worker diagnostic summary.
+		 */
+		do_action( 'translatesense_bulk_worker_diagnostic', $record );
+	}
+
+	/**
+	 * Build a sanitized worker diagnostic event payload.
+	 *
+	 * @param string $batch_id       Batch UUID.
+	 * @param int    $job_id         Queue job ID.
+	 * @param string $provider       Provider slug.
+	 * @param int    $attempt        Attempt number.
+	 * @param string $status         Outcome status.
+	 * @param string $error_category Sanitized error category.
+	 * @param string $started_at_utc Worker start timestamp (UTC).
+	 * @param float  $start_time     Worker start microtime.
+	 * @return array<string, mixed>
+	 */
+	private static function build_worker_event(
+		string $batch_id,
+		int $job_id,
+		string $provider,
+		int $attempt,
+		string $status,
+		string $error_category,
+		string $started_at_utc,
+		float $start_time
+	): array {
+		return array(
+			'batch_id'       => $batch_id,
+			'job_id'         => $job_id,
+			'provider'       => $provider,
+			'attempt'        => $attempt,
+			'status'         => $status,
+			'error_category' => $error_category,
+			'started_at'     => $started_at_utc,
+			'ended_at'       => gmdate( 'Y-m-d H:i:s' ),
+			'duration_ms'    => (int) round( ( microtime( true ) - $start_time ) * 1000 ),
+		);
+	}
+
+	/**
+	 * Finalize a claimed job as skipped if cancellation was requested.
+	 *
+	 * @param int $job_id Queue job ID.
+	 * @return bool True if job was cancelled/skipped, false otherwise.
+	 */
+	private static function maybe_finalize_cancelled_job( int $job_id ): bool {
 		global $wpdb;
 		$table = self::get_table_name();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$job_id = $wpdb->get_var(
-			"SELECT id FROM {$table} WHERE status = 'pending' AND item_type = 'post' AND provider NOT IN ('chrome_ai') ORDER BY id ASC LIMIT 1" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$status = $wpdb->get_var(
+			$wpdb->prepare( "SELECT status FROM {$table} WHERE id = %d", $job_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
-		return ! empty( $job_id );
-	}
-
-	/**
-	 * Check whether PHP memory usage is approaching its limit.
-	 *
-	 * @return bool
-	 */
-	private static function should_pause_processing(): bool {
-		$memory_limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
-
-		if ( $memory_limit <= 0 ) {
+		if ( 'cancelling' !== $status && 'skipped' !== $status ) {
 			return false;
 		}
 
-		return memory_get_usage() >= ( $memory_limit * 0.80 );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE id = %d AND status IN ('cancelling', 'running')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				__( 'Skipped by user', 'translatesense' ),
+				gmdate( 'Y-m-d H:i:s' ),
+				$job_id
+			)
+		);
+
+		self::clear_job_retry_meta( $job_id );
+		return true;
 	}
 
 	/**
-	 * Process exactly one backend job. The public worker owns the global lock
-	 * and decides whether to claim another job in the same execution.
+	 * Process exactly one eligible backend job. The public worker owns the global lock
+	 * and schedules the next dispatcher only after this job is finalized and lock released.
 	 *
-	 * @return void
+	 * @return array<string, mixed>|null Sanitized diagnostic summary for the claimed job, or null if none claimed.
 	 *
 	 * @throws \Exception When the post of a queued job no longer exists.
 	 * @throws \UnexpectedValueException When the translation package or provider response is invalid.
 	 * @throws \RuntimeException When the translation provider request fails.
 	 */
-	private static function process_next_backend_job(): void {
+	private static function process_next_backend_job(): ?array {
 		global $wpdb;
-		$table = self::get_table_name();
+		$table              = self::get_table_name();
+		$excluded_providers = self::get_browser_provider_sql_list();
 
 		// Clean up any stale cancelling jobs older than 10 minutes.
 		$stale_cancelling_cutoff = gmdate( 'Y-m-d H:i:s', time() - ( 10 * MINUTE_IN_SECONDS ) );
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$table} SET status = 'skipped', progress_status = 'Skipped by user', updated_at = %s WHERE status = 'cancelling' AND item_type = 'post' AND updated_at < %s AND provider NOT IN ('chrome_ai')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"UPDATE {$table} SET status = 'skipped', progress_status = 'Skipped by user', updated_at = %s WHERE status = 'cancelling' AND item_type = 'post' AND updated_at < %s AND provider NOT IN ({$excluded_providers})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				gmdate( 'Y-m-d H:i:s' ),
 				$stale_cancelling_cutoff
 			)
 		);
 
+		$delayed_ids = self::get_delayed_job_ids( time() );
+		$not_in_sql  = '';
+		if ( ! empty( $delayed_ids ) ) {
+			$not_in_sql = ' AND id NOT IN (' . implode( ',', array_map( 'absint', $delayed_ids ) ) . ')';
+		}
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$job = $wpdb->get_row(
-			"SELECT * FROM {$table} WHERE status = 'pending' AND item_type = 'post' AND provider NOT IN ('chrome_ai') ORDER BY id ASC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"SELECT * FROM {$table} WHERE status = 'pending' AND item_type = 'post' AND provider NOT IN ({$excluded_providers}){$not_in_sql} ORDER BY id ASC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 			ARRAY_A
 		);
 
 		if ( ! $job ) {
-			// No more pending jobs, remove cron if everything is completed/failed/skipped.
-			self::unschedule_cron_if_idle();
-			return;
+			return null;
 		}
 
 		$job_id                  = (int) $job['id'];
+		$batch_id                = (string) ( $job['batch_id'] ?? '' );
 		$post_id                 = (int) $job['post_id'];
 		$stored_user_id          = isset( $job['created_by'] ) ? absint( $job['created_by'] ) : 0;
 		$target_lang             = $job['target_language'];
 		$provider                = $job['provider'];
 		$existing_target_post_id = absint( $job['target_post_id'] );
 		$is_retranslation        = $existing_target_post_id > 0 && $existing_target_post_id !== $post_id;
+		$retry_meta              = self::get_job_retry_meta( $job_id );
+		$attempt                 = (int) ( $retry_meta['attempts'] ?? 0 ) + 1;
 
 		// Double-check: if queue post is more than 1 day old, fail it immediately and do not translate.
 		$created_ts = ! empty( $job['created_at'] ) ? strtotime( $job['created_at'] . ' UTC' ) : 0;
@@ -1224,11 +2109,8 @@ class Bulk_Process {
 				array( '%s', '%s', '%s', '%s' ),
 				array( '%d' )
 			);
-
-			if ( ! self::has_pending_or_running_jobs() ) {
-				self::unschedule_cron_if_idle();
-			}
-			return;
+			self::clear_job_retry_meta( $job_id );
+			return null;
 		}
 
 		// Atomically claim and mark as running.
@@ -1242,17 +2124,20 @@ class Bulk_Process {
 			)
 		);
 
-		if ( ! $claimed ) {
-			// Job was claimed by another thread or already skipped.
-			if ( ! self::has_pending_or_running_jobs() ) {
-				self::unschedule_cron_if_idle();
-			}
-			return;
+		if ( 1 !== (int) $claimed ) {
+			return null;
 		}
 
-		$start_time  = microtime( true );
-		$total_str   = 0;
-		$total_chars = 0;
+		// Ensure Action Scheduler does not process another TranslateSense job in this same PHP request.
+		self::$processed_in_current_request = true;
+
+		$started_at_utc = gmdate( 'Y-m-d H:i:s' );
+		$start_time     = microtime( true );
+		$total_str      = 0;
+		$total_chars    = 0;
+		$last_wp_error  = null;
+		$final_status   = 'failed';
+		$error_category = '';
 
 		try {
 			$source_post = get_post( $post_id );
@@ -1356,27 +2241,8 @@ class Bulk_Process {
 			$total_str = count( $strings_to_send );
 
 			// Check if cancellation was requested before calling AI.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$pre_ai_status = $wpdb->get_var(
-				$wpdb->prepare( "SELECT status FROM {$table} WHERE id = %d", $job_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			);
-
-			if ( 'cancelling' === $pre_ai_status || 'skipped' === $pre_ai_status ) {
-				// Cancellation requested: skip immediately without calling AI.
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->query(
-					$wpdb->prepare(
-						"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE id = %d AND status IN ('cancelling', 'running')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						__( 'Skipped by user', 'translatesense' ),
-						gmdate( 'Y-m-d H:i:s' ),
-						$job_id
-					)
-				);
-
-				if ( ! self::has_pending_or_running_jobs() ) {
-					self::unschedule_cron_if_idle();
-				}
-				return;
+			if ( self::maybe_finalize_cancelled_job( $job_id ) ) {
+				return self::build_worker_event( $batch_id, $job_id, $provider, $attempt, 'skipped', '', $started_at_utc, $start_time );
 			}
 
 			// Save AI request data with clean source strings array.
@@ -1409,6 +2275,7 @@ class Bulk_Process {
 			);
 
 			if ( is_wp_error( $ai_response ) ) {
+				$last_wp_error = $ai_response;
 				throw new \RuntimeException( 'Failed to translate strings: ' . $ai_response->get_error_message() );
 			}
 			if ( ! is_array( $ai_response ) ) {
@@ -1416,27 +2283,8 @@ class Bulk_Process {
 			}
 
 			// Check if cancellation was requested while AI was processing.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$post_ai_status = $wpdb->get_var(
-				$wpdb->prepare( "SELECT status FROM {$table} WHERE id = %d", $job_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			);
-
-			if ( 'cancelling' === $post_ai_status || 'skipped' === $post_ai_status ) {
-				// Cancellation requested: DO NOT apply AI response to target post and DO NOT save translation.
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->query(
-					$wpdb->prepare(
-						"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE id = %d AND status IN ('cancelling', 'running')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						__( 'Skipped by user', 'translatesense' ),
-						gmdate( 'Y-m-d H:i:s' ),
-						$job_id
-					)
-				);
-
-				if ( ! self::has_pending_or_running_jobs() ) {
-					self::unschedule_cron_if_idle();
-				}
-				return;
+			if ( self::maybe_finalize_cancelled_job( $job_id ) ) {
+				return self::build_worker_event( $batch_id, $job_id, $provider, $attempt, 'skipped', '', $started_at_utc, $start_time );
 			}
 
 			$translated_content     = array();
@@ -1487,30 +2335,20 @@ class Bulk_Process {
 			);
 
 			// Final pre-save check: ensure cancellation was not requested immediately before DB write.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$pre_save_status = $wpdb->get_var(
-				$wpdb->prepare( "SELECT status FROM {$table} WHERE id = %d", $job_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			);
-
-			if ( 'cancelling' === $pre_save_status || 'skipped' === $pre_save_status ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->query(
-					$wpdb->prepare(
-						"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE id = %d AND status IN ('cancelling', 'running')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						__( 'Skipped by user', 'translatesense' ),
-						gmdate( 'Y-m-d H:i:s' ),
-						$job_id
-					)
-				);
-
-				if ( ! self::has_pending_or_running_jobs() ) {
-					self::unschedule_cron_if_idle();
-				}
-				return;
+			if ( self::maybe_finalize_cancelled_job( $job_id ) ) {
+				return self::build_worker_event( $batch_id, $job_id, $provider, $attempt, 'skipped', '', $started_at_utc, $start_time );
 			}
 
 			// Revalidate initiating user capabilities right before applying translations.
 			$perm_context = self::validate_cron_job_permissions( $stored_user_id, $post_id, $target_lang, $existing_target_post_id );
+
+			// Heartbeat before applying post translation to keep the running lease fresh.
+			self::update_job(
+				$job_id,
+				array(
+					'updated_at' => gmdate( 'Y-m-d H:i:s' ),
+				)
+			);
 
 			// 4. Execute post translation.
 			$result = self::execute_post_translation_sync(
@@ -1526,6 +2364,7 @@ class Bulk_Process {
 			);
 
 			if ( is_wp_error( $result ) ) {
+				$last_wp_error = $result;
 				throw new \RuntimeException( $result->get_error_message() );
 			}
 			if ( ! is_array( $result ) || empty( $result['target_post_id'] ) ) {
@@ -1579,49 +2418,82 @@ class Bulk_Process {
 					'request_id'       => 'bulk_cron_job_' . $job_id,
 				)
 			);
+
+			self::clear_job_retry_meta( $job_id );
+			self::increment_diagnostic_counter( 'jobs_completed' );
+			$final_status = 'completed';
 		} catch ( \Throwable $e ) {
-			// Check if failure occurred during or after a cancellation request.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$err_status = $wpdb->get_var(
-				$wpdb->prepare( "SELECT status FROM {$table} WHERE id = %d", $job_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			);
-
-			if ( 'cancelling' === $err_status || 'skipped' === $err_status ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->query(
-					$wpdb->prepare(
-						"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE id = %d AND status IN ('cancelling', 'running')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						__( 'Skipped by user', 'translatesense' ),
-						gmdate( 'Y-m-d H:i:s' ),
-						$job_id
-					)
-				);
+			if ( self::maybe_finalize_cancelled_job( $job_id ) ) {
+				$final_status = 'skipped';
 			} else {
-				self::update_job(
-					$job_id,
-					array(
-						'status'          => 'failed',
-						'progress_status' => 'Failed: ' . substr( $e->getMessage(), 0, 80 ),
-						'error_message'   => $e->getMessage(),
-						'updated_at'      => gmdate( 'Y-m-d H:i:s' ),
-					)
-				);
+				$classification = self::classify_job_failure( $e, $last_wp_error );
+				$error_category = $classification['category'];
+				$max_attempts   = self::get_max_retry_attempts();
 
-				$elapsed_ms = isset( $start_time ) ? (int) round( ( microtime( true ) - $start_time ) * 1000 ) : 0;
-				Statics::update_translation_statistics(
-					array(
-						'status'           => 'failed',
-						'total_characters' => 0,
-						'total_strings'    => 0,
-						'provider'         => $provider,
-						'time_take'        => $elapsed_ms,
-						'request_id'       => 'bulk_cron_job_' . $job_id,
-					)
-				);
+				if ( 'rate_limit' === $error_category ) {
+					self::increment_diagnostic_counter( 'rate_limit_responses' );
+				}
+
+				if ( $classification['retryable'] && $attempt < $max_attempts ) {
+					$backoff = self::calculate_retry_backoff( $error_category, $attempt, $last_wp_error );
+					self::set_job_retry_meta( $job_id, $attempt, time() + $backoff, $error_category );
+
+					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+					$wpdb->update(
+						$table,
+						array(
+							'status'          => 'pending',
+							'progress_status' => sprintf(
+								/* translators: 1: next attempt number, 2: max attempts, 3: delay in seconds */
+								__( 'Retrying (%1$d/%2$d) after %3$ds...', 'translatesense' ),
+								$attempt + 1,
+								$max_attempts,
+								$backoff
+							),
+							'error_message'   => $e->getMessage(),
+							'updated_at'      => gmdate( 'Y-m-d H:i:s' ),
+						),
+						array(
+							'id'     => $job_id,
+							'status' => 'running',
+						),
+						array( '%s', '%s', '%s', '%s' ),
+						array( '%d', '%s' )
+					);
+
+					self::increment_diagnostic_counter( 'jobs_retried' );
+					$final_status = 'retry_scheduled';
+				} else {
+					self::clear_job_retry_meta( $job_id );
+					self::update_job(
+						$job_id,
+						array(
+							'status'          => 'failed',
+							'progress_status' => 'Failed: ' . substr( $e->getMessage(), 0, 80 ),
+							'error_message'   => $e->getMessage(),
+							'updated_at'      => gmdate( 'Y-m-d H:i:s' ),
+						)
+					);
+
+					$elapsed_ms = isset( $start_time ) ? (int) round( ( microtime( true ) - $start_time ) * 1000 ) : 0;
+					Statics::update_translation_statistics(
+						array(
+							'status'           => 'failed',
+							'total_characters' => 0,
+							'total_strings'    => 0,
+							'provider'         => $provider,
+							'time_take'        => $elapsed_ms,
+							'request_id'       => 'bulk_cron_job_' . $job_id,
+						)
+					);
+
+					self::increment_diagnostic_counter( 'jobs_failed' );
+					$final_status = 'failed';
+				}
 			}
 		}
 
-		// The outer worker decides whether to process another job or pause.
+		return self::build_worker_event( $batch_id, $job_id, $provider, $attempt, $final_status, $error_category, $started_at_utc, $start_time );
 	}
 
 	/**

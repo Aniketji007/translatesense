@@ -24,6 +24,8 @@ delete_option( 'translatesense_statics' );
 delete_option( 'translatesense_hide_review' );
 delete_option( 'translatesense_activation_date' );
 delete_option( 'translatesense_activation_version' );
+delete_option( 'translatesense_bulk_retry_meta' );
+delete_option( 'translatesense_bulk_diagnostics' );
 
 // Clear transients.
 delete_transient( 'translatesense_polylang_missing_notice' );
@@ -43,6 +45,7 @@ delete_transient( 'translatesense_merged_xml_elementor' );
 wp_clear_scheduled_hook( 'translatesense_cache_cleanup' );
 wp_clear_scheduled_hook( 'translatesense_bulk_process_cron' );
 wp_clear_scheduled_hook( 'translatesense_bulk_process_now' );
+wp_clear_scheduled_hook( 'translatesense_bulk_watchdog' );
 
 $translatesense_as_already_loaded = class_exists( 'ActionScheduler', false );
 $translatesense_as_bootstrap      = plugin_dir_path( __FILE__ ) . 'vendor/woocommerce/action-scheduler/action-scheduler.php';
