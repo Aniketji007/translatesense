@@ -159,7 +159,10 @@ class Reference_Replacer {
 				&& is_string( $item ) ) {
 				$target = $url_map[ $item ] ?? $url_map[ rawurldecode( $item ) ] ?? null;
 				if ( null !== $target ) {
-					$item = $target;
+					$safe_target = function_exists( 'esc_url_raw' ) ? esc_url_raw( $target ) : $target;
+					if ( '' !== $safe_target ) {
+						$item = $safe_target;
+					}
 				}
 				continue;
 			}
@@ -255,8 +258,11 @@ class Reference_Replacer {
 							$val    = $attrs[ $l_key ];
 							$target = $url_map[ $val ] ?? $url_map[ rawurldecode( $val ) ] ?? null;
 							if ( null !== $target ) {
-								$attrs[ $l_key ] = $target;
-								$modified        = true;
+								$safe_target = function_exists( 'esc_url_raw' ) ? esc_url_raw( $target ) : $target;
+								if ( '' !== $safe_target ) {
+									$attrs[ $l_key ] = $safe_target;
+									$modified        = true;
+								}
 							}
 						}
 					}
@@ -463,11 +469,18 @@ class Reference_Replacer {
 					continue;
 				}
 
+				$safe_url = function_exists( 'esc_url' )
+					? esc_url( $trans_url )
+					: htmlspecialchars( (string) $trans_url, ENT_QUOTES, 'UTF-8' );
+				if ( '' === $safe_url || $orig_url === $safe_url ) {
+					continue;
+				}
+
 				$pattern = '/(?<![a-zA-Z0-9_])' . preg_quote( $orig_url, '/' ) . '(?![a-zA-Z0-9_\-\/?#&=%~+@])/iu';
 				$content = preg_replace_callback(
 					$pattern,
-					static function () use ( $trans_url ) {
-						return $trans_url;
+					static function () use ( $safe_url ) {
+						return $safe_url;
 					},
 					$content
 				);
