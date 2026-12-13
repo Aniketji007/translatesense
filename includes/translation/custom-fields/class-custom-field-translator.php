@@ -42,6 +42,11 @@ class Custom_Field_Translator {
 		bool $is_existing = false,
 		array $custom_opts = array()
 	): array {
+
+		if ( ! isset( $custom_opts['translate_links'] ) ) {
+			$custom_opts['translate_links'] = true;
+		}
+
 		if ( $source_post_id <= 0 || $target_post_id <= 0 || empty( $target_lang ) ) {
 			return array();
 		}

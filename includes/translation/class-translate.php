@@ -21,6 +21,8 @@ use TranslateSense\Includes\AI\Ai_Connector_Bridge;
 use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
 use TranslateSense\Includes\Translation\Custom_Fields\Custom_Field_Translator;
+use TranslateSense\Includes\Translation\InternalLinks\Internal_Link_Translator;
+
 use WP_Error;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -154,6 +156,8 @@ class Translate {
 			);
 		}
 
+		$is_translate_links = ( isset( $custom_options['translate_links'] ) && true === $custom_options['translate_links'] );
+
 		// Filter DOM content to extract translatable substring (matching Content_Parser extraction).
 		$filtered_string = $source_string;
 
@@ -165,7 +169,7 @@ class Translate {
 				$translated_text = self::sanitize_string( $source_string, $custom_options['in_memory_translations'][ $hash ] );
 
 				return array(
-					'translated' => Dom_Filter::replace_filtered_content( (string) $source_string, $translated_text ),
+					'translated' => self::replace_filtered_content( (string) $source_string, $translated_text, $is_translate_links, $target_lang ),
 					'cached'     => false,
 					'hash'       => $hash,
 				);
@@ -180,7 +184,7 @@ class Translate {
 					$translated_text = self::sanitize_string( $filtered_string, $custom_options['in_memory_translations'][ $filtered_hash ] );
 
 					return array(
-						'translated' => Dom_Filter::replace_filtered_content( (string) $source_string, $translated_text ),
+						'translated' => self::replace_filtered_content( (string) $source_string, $translated_text, $is_translate_links, $target_lang ),
 						'cached'     => false,
 						'hash'       => $filtered_hash,
 					);
@@ -195,7 +199,7 @@ class Translate {
 			$cached = Hashing_Db::get_cached_translation( $filtered_hash, $target_lang );
 			if ( null !== $cached ) {
 				return array(
-					'translated' => Dom_Filter::replace_filtered_content( (string) $source_string, self::sanitize_string( $filtered_string, $cached ) ),
+					'translated' => self::replace_filtered_content( (string) $source_string, self::sanitize_string( $filtered_string, $cached ), $is_translate_links, $target_lang ),
 					'cached'     => true,
 					'hash'       => $filtered_hash,
 				);
@@ -207,6 +211,30 @@ class Translate {
 			'cached'     => false,
 			'hash'       => $hash,
 		);
+	}
+
+	/**
+	 * Replace filtered content.
+	 *
+	 * @param string  $source_string - source string.
+	 * @param string  $translated_string - translated string.
+	 * @param boolean $is_translate_links - flag if the links should be translated.
+	 * @param string  $lang - target language.
+	 * @return string
+	 */
+	private static function replace_filtered_content( string $source_string, string $translated_string, bool $is_translate_links = false, string $lang = 'en' ) {
+		$filtered_content = Dom_Filter::replace_filtered_content( $source_string, $translated_string );
+
+		if ( true === $is_translate_links && $source_string !== $filtered_content && ! empty( $filtered_content ) ) {
+			$translator       = new Internal_Link_Translator();
+			$translated_batch = $translator->translate_batch( array( 'content' => $filtered_content ), $lang );
+
+			if ( isset( $translated_batch['content'] ) && ! empty( $translated_batch['content'] ) && is_string( $translated_batch['content'] ) ) {
+				$filtered_content = $translated_batch['content'];
+			}
+		}
+
+		return $filtered_content;
 	}
 
 	/**
@@ -944,7 +972,7 @@ class Translate {
 		$front_page_id = absint( get_option( 'page_on_front' ) );
 
 		if ( $front_page_id && in_array( $front_page_id, array( $source_id, $post_id ), true ) ) {
-			$post_name           = get_post_field( 'post_name', $post_id );
+			$post_name           = rawurldecode( get_post_field( 'post_name', $post_id ) );
 			$elementor_post_name = 'elementor-' . $post_id;
 
 			if ( $post_name === $elementor_post_name ) {
