@@ -258,10 +258,11 @@ TranslateSense is open source under the GPLv2 or later license. Explore the sour
 == Changelog ==
 
 = 1.0.1 =
-
 * Added a Translation Context Awareness setting and removed the Prompt Customization setting.
 * Added Action Scheduler support for WooCommerce bulk translations to improve background processing and performance.
 * Added confirmation alerts when clicking outside a modal or its overlay, helping prevent accidental modal closures.
+* Fixed post slug formatting when translating encoded source slugs to posts in any target language.
+* Fixed bulk translation of WYSIWYG field content.
 * Fixed an issue where WooCommerce product variation downloadable file names were not translated.
 * Fixed an issue where HTML content inside `code` tags was translated when using browser-based translation providers.
 * Fixed an issue where shortcode content was not translated correctly. Only the content between shortcode opening and closing tags is now translated.
