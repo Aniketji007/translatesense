@@ -87,7 +87,7 @@ if ( ! class_exists( __NAMESPACE__ . '\Feedback_Form' ) ) {
 
 			$this->plugin_slug = 'translatesense';
 
-			$this->plugin_version = defined( 'TRANSLATESENSE_VERSION' ) ? TRANSLATESENSE_VERSION : '1.0.0';
+			$this->plugin_version = defined( 'TRANSLATESENSE_VERSION' ) ? TRANSLATESENSE_VERSION : '1.0.1';
 
 			add_action( 'wp_ajax_ts_send_feedback', array( $this, 'ts_send_feedback' ) );
 

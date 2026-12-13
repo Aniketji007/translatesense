@@ -366,6 +366,7 @@ trait Bulk_Process_Dispatcher_Trait {
 			return 'skipped_not_due';
 		}
 
+		// phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 		if ( ! apply_filters( 'action_scheduler_allow_async_request_runner', true ) ) {
 			return 'skipped_as_filter';
 		}
@@ -394,7 +395,7 @@ trait Bulk_Process_Dispatcher_Trait {
 				'blocking'    => false,
 				'redirection' => 0,
 				'cookies'     => $cookies,
-				'sslverify'   => apply_filters( 'https_local_ssl_verify', false ),
+				'sslverify'   => apply_filters( 'https_local_ssl_verify', false ), // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound
 			)
 		);
 
