@@ -270,7 +270,7 @@ TranslateSense is open source under the GPLv2 or later license. Explore the sour
 * Fixed an issue where the Bulk Translate button appeared on the Trash page.
 * Fixed an issue where `post_excerpt` was not translated in the Elementor editor.
 * Fixed JavaScript errors affecting Bulk Translation, Editor Translation, and the dashboard.
-* Fixed PHP object injection risks in serialized metadata and hardened HTML parsing. (@shailu25)
+* Fixed PHP object injection risks in serialized metadata and hardened HTML parsing. (@alkesh7)
 * Fixed a PHP warning caused by accessing dynamic properties on `$feedback_data` in the feedback notice. (@shailu25)
 * Fixed Chrome Built-in AI `formatCode()` to preserve Traditional Chinese language codes (`zh-hant`, `zh-tw`, and `zh-hk`) instead of converting them to `zh`. (@shailu25)
 * Improved WooCommerce linked product deletion synchronization.
