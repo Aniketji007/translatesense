@@ -102,8 +102,8 @@ class Gutenberg_Builder extends Base_Builder {
 				}
 				continue;
 			}
-			$keys         = $gutenberg_rules[ $name ]['keys'] ?? array();
-			$xpaths       = array();
+			$keys   = $gutenberg_rules[ $name ]['keys'] ?? array();
+			$xpaths = array();
 			if ( ! empty( $gutenberg_rules[ $name ]['xpaths'] ) && is_array( $gutenberg_rules[ $name ]['xpaths'] ) ) {
 				$xpaths = $gutenberg_rules[ $name ]['xpaths'];
 			} elseif ( ! empty( $gutenberg_rules[ $name ]['xpath'] ) ) {

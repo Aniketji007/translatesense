@@ -23,18 +23,17 @@ class Reference_Replacer {
 	/**
 	 * Apply replacement maps across all content items in the batch.
 	 *
-	 * @param array  $content_batch Content batch.
-	 * @param array  $maps {
-	 *     Replacement maps.
+	 * @param array $content_batch Content batch.
+	 * @param array $maps {
+	 *    Replacement maps.
 	 *
 	 *     @type array<string, string> $url_map       Old URL to new URL.
 	 *     @type array<int, int>       $media_id_map  Old attachment ID to new attachment ID.
 	 *     @type array<string, string> $media_url_map Old media URL to new media URL.
 	 * }
-	 * @param string $target_language Target language code.
 	 * @return array Updated content batch preserving original keys and types.
 	 */
-	public function replace_batch( array $content_batch, array $maps, string $target_language ): array {
+	public function replace_batch( array $content_batch, array $maps ): array {
 		$url_map       = ! empty( $maps['url_map'] ) ? (array) $maps['url_map'] : array();
 		$media_id_map  = ! empty( $maps['media_id_map'] ) ? (array) $maps['media_id_map'] : array();
 		$media_url_map = ! empty( $maps['media_url_map'] ) ? (array) $maps['media_url_map'] : array();
@@ -46,7 +45,7 @@ class Reference_Replacer {
 
 		$result = array();
 		foreach ( $content_batch as $key => $content ) {
-			$result[ $key ] = $this->replace_content( $content, $url_map, $media_id_map, $media_url_map, $target_language );
+			$result[ $key ] = $this->replace_content( $content, $url_map, $media_id_map, $media_url_map );
 		}
 
 		return $result;
@@ -55,14 +54,15 @@ class Reference_Replacer {
 	/**
 	 * Replace references in a single content item (string or array).
 	 *
-	 * @param mixed  $content Content to process.
-	 * @param array  $url_map URL map.
-	 * @param array  $media_id_map Media ID map.
-	 * @param array  $media_url_map Media URL map.
-	 * @param string $target_language Target language code.
+	 * @param mixed $content Content to process.
+	 * @param array $url_map URL map.
+	 * @param array $media_id_map Media ID map.
+	 * @param array $media_url_map Media URL map.
+	 * @param bool  $in_media_context Whether a parent array node established media context.
+	 * @param bool  $in_link_context  Whether a parent array node established link context.
 	 * @return mixed
 	 */
-	public function replace_content( $content, array $url_map, array $media_id_map, array $media_url_map, string $target_language, bool $in_media_context = false, bool $in_link_context = false ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by the callback signature or kept for API compatibility.
+	public function replace_content( $content, array $url_map, array $media_id_map, array $media_url_map, bool $in_media_context = false, bool $in_link_context = false ) {
 		if ( null === $content || '' === $content || is_bool( $content ) || is_int( $content ) || is_float( $content ) ) {
 			return $content;
 		}
@@ -178,7 +178,7 @@ class Reference_Replacer {
 				$item = $this->replace_array_references( $item, $url_map, $media_id_map, $media_url_map, $key_str, $depth + 1, $child_media_ctx, $child_link_ctx );
 			} elseif ( is_string( $item ) ) {
 				// Inner JSON or HTML content inside an array field.
-				$item = $this->replace_content( $item, $url_map, $media_id_map, $media_url_map, '', $child_media_ctx, $child_link_ctx );
+				$item = $this->replace_content( $item, $url_map, $media_id_map, $media_url_map, $child_media_ctx, $child_link_ctx );
 			}
 		}
 		unset( $item );

@@ -55,6 +55,7 @@ class Reference_Collector {
 	 * @param string[] $media_urls Media urls.
 	 * @param string   $parent_key Parent key.
 	 * @param int      $depth Nesting depth.
+	 * @param bool     $in_media_context Whether a parent array node established media context.
 	 */
 	protected function extract_from_value( $value, array &$urls, array &$attachment_ids, array &$media_urls, string $parent_key = '', int $depth = 0, bool $in_media_context = false ): void {
 		if ( $depth > 30 || null === $value ) {

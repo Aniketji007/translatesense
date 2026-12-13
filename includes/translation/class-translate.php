@@ -339,12 +339,23 @@ class Translate {
 		return $output;
 	}
 
-	/** Determine whether a value contains recognizable HTML markup. */
+	/**
+	 * Determine whether a value contains recognizable HTML markup.
+	 *
+	 * @param string $value - value.
+	 * @return bool
+	 */
 	private static function contains_html_markup( string $value ): bool {
 		return 1 === preg_match( '~(?:<!--|<!\\[CDATA\\[|<!DOCTYPE\\b|</?[a-z][a-z0-9:-]*(?:\\s|/?>))~i', $value );
 	}
 
-	/** Escape a translated HTML text node and retain source edge whitespace. */
+	/**
+	 * Sanitize translated text node.
+	 *
+	 * @param string $source_value - source value.
+	 * @param string $translated_value - translated value.
+	 * @return string
+	 */
 	private static function sanitize_translated_text_node( string $source_value, string $translated_value ): string {
 		$source_decoded = html_entity_decode( $source_value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
 		$target_decoded = html_entity_decode( $translated_value, ENT_QUOTES | ENT_HTML5, 'UTF-8' );
@@ -370,7 +381,13 @@ class Translate {
 		return $leading . esc_html( $core ) . $trailing;
 	}
 
-	/** Preserve leading and trailing whitespace from the source string. */
+	/**
+	 * Preserve leading and trailing whitespace from the source string.
+	 *
+	 * @param string $source - source.
+	 * @param string $translated - translated.
+	 * @return string
+	 */
 	private static function preserve_outer_whitespace( string $source, string $translated ): string {
 		$leading  = '';
 		$trailing = '';
@@ -383,7 +400,13 @@ class Translate {
 		return $leading . trim( $translated ) . $trailing;
 	}
 
-	/** Protect literal less-than characters without hiding real HTML tags. */
+	/**
+	 * Protect literal less-than characters without hiding real HTML tags.
+	 *
+	 * @param string $value - value.
+	 * @param string $token - token.
+	 * @return string
+	 */
 	private static function protect_non_tag_lt( string $value, string $token ): string {
 		if ( false === strpos( $value, '<' ) ) {
 			return $value;
@@ -398,7 +421,13 @@ class Translate {
 		return null === $result ? $value : $result;
 	}
 
-	/** Merge only approved translated attributes already present on the source tag. */
+	/**
+	 * Merge only approved translated attributes already present on the source tag.
+	 *
+	 * @param string $source_tag - source tag.
+	 * @param string $translated_tag - translated tag.
+	 * @return string
+	 */
 	private static function merge_translatable_tag_attributes( string $source_tag, string $translated_tag ): string {
 		$parsed = self::parse_html_tag( $source_tag );
 		if ( false === $parsed || $parsed['closing'] || $parsed['declaration'] || $source_tag === $translated_tag ) {
@@ -434,7 +463,12 @@ class Translate {
 		return $result;
 	}
 
-	/** Tokenize a fragment without splitting quoted attribute values. */
+	/**
+	 * Tokenize a fragment without splitting quoted attribute values.
+	 *
+	 * @param string $html - html.
+	 * @return array
+	 */
 	private static function tokenize_html( string $html ): array {
 		$tokens = array();
 		$length = strlen( $html );
@@ -520,7 +554,12 @@ class Translate {
 		return $tokens;
 	}
 
-	/** Parse and validate one HTML tag token. */
+	/**
+	 * Parse and validate one HTML tag token.
+	 *
+	 * @param string $tag - tag.
+	 * @return array|false
+	 */
 	private static function parse_html_tag( string $tag ) {
 		if ( preg_match( '~^<!|^<\\?~', $tag ) ) {
 			return array(
@@ -558,7 +597,12 @@ class Translate {
 		);
 	}
 
-	/** Validate balanced nesting and reject malformed or unsupported structures. */
+	/**
+	 * Validate balanced nesting and reject malformed or unsupported structures.
+	 *
+	 * @param array $tokens - tokens.
+	 * @return bool
+	 */
 	private static function validate_html_structure( array $tokens ): bool {
 		$stack = array();
 		foreach ( $tokens as $token ) {
@@ -587,7 +631,12 @@ class Translate {
 		return empty( $stack );
 	}
 
-	/** Return a normalized structural signature, ignoring attribute values. */
+	/**
+	 * Return a normalized structural signature, ignoring attribute values.
+	 *
+	 * @param string $tag - tag.
+	 * @return string
+	 */
 	private static function get_tag_signature( string $tag ): string {
 		$parsed = self::parse_html_tag( $tag );
 		if ( false === $parsed ) {
@@ -636,7 +685,8 @@ class Translate {
 		// PASS 1: hash everything once, short-circuit trivial strings, collect the rest.
 		foreach ( $strings_array as $idx => $str ) {
 			$str_cast       = (string) $str;
-			$hashes[ $idx ] = $hash = md5( $str_cast );
+			$hash           = md5( $str_cast );
+			$hashes[ $idx ] = $hash;
 
 			if ( $is_same_lang || '' === trim( $str_cast ) || self::is_email_or_url( $str_cast ) ) {
 				$results[ $idx ] = array(

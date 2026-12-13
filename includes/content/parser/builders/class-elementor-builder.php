@@ -332,6 +332,7 @@ class Elementor_Builder extends Base_Builder {
 	 * @param string $lang Language code.
 	 * @param array  $extracted Extracted output accumulator.
 	 * @param array  $discovered_rules Discovered XML rule fields accumulator.
+	 * @param string $repeater_key Repeater key.
 	 */
 	protected function discover_nested_settings_recursive( $data, string $path_prefix, string $widget_name, array $mapped_rule_paths, int $post_id, string $lang, array &$extracted, array &$discovered_rules, string $repeater_key = '' ): void {
 		if ( is_string( $data ) ) {
@@ -515,7 +516,11 @@ class Elementor_Builder extends Base_Builder {
 
 		$meta         = $this->widget_metadata_cache[ $widget_name ];
 		$controls     = $meta['controls'];
-		$widget_label = $clean( $meta['title'] ) ?: $humanize( $widget_name );
+		$widget_label = $clean( $meta['title'] );
+
+		if ( ! $widget_label ) {
+			$widget_label = $humanize( $widget_name );
+		}
 
 		$setting_key = '' !== $repeater_key
 			? (string) strtok( 0 === strpos( $field_path, $repeater_key . '>' ) ? substr( $field_path, strlen( $repeater_key ) + 1 ) : $field_path, '>' )
@@ -538,7 +543,12 @@ class Elementor_Builder extends Base_Builder {
 			$raw_label = (string) $controls[ $setting_key ]['label'];
 		}
 
-		$setting_label = $clean( $raw_label ) ?: $humanize( $setting_key );
+		$setting_label = $clean( $raw_label );
+
+		if ( ! $setting_label ) {
+			$setting_label = $humanize( $setting_key );
+		}
+
 		return sprintf( '%s: %s', $widget_label, $setting_label );
 	}
 

@@ -157,6 +157,7 @@ class Custom_Field_Parser {
 	 * @param array $fields List of fields.
 	 * @param array $resolved_rules Resolved rules.
 	 * @param int   $max_depth Max depth.
+	 * @param array $user_rules User custom field rules.
 	 */
 	public static function extract_strings(
 		int $post_id,

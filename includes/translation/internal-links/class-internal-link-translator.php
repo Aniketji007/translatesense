@@ -133,6 +133,6 @@ class Internal_Link_Translator {
 		}
 
 		// 3. Apply replacement maps across all content items
-		return $this->replacer->replace_batch( $content_batch, $maps, $target_language );
+		return $this->replacer->replace_batch( $content_batch, $maps );
 	}
 }

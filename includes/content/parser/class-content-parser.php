@@ -689,7 +689,7 @@ class Content_Parser {
 				$delete_keys[] = 'post_title';
 			} elseif ( 'post_name' === $row['widget_name'] && '' !== $current_slug && $current_slug !== (string) $row['source_string'] ) {
 				$delete_keys[] = 'post_name';
-			} elseif ( 'post_excerpt' === $row['widget_name'] && $current_excerpt !== trim( (string) $row['source_string'] ) ) {
+			} elseif ( 'post_excerpt' === $row['widget_name'] && trim( (string) $row['source_string'] ) !== $current_excerpt ) {
 				$delete_keys[] = 'post_excerpt';
 			}
 		}

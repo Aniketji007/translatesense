@@ -347,7 +347,13 @@ class Elementor_Builder extends Base_Builder {
 			if ( 'fields' === $child->nodeName ) {
 				$fields_elem = $child;
 			} elseif ( 'fields-in-item' === $child->nodeName ) {
-				$fii_key                        = trim( (string) ( $child->getAttribute( 'key' ) ?: $child->getAttribute( 'items_of' ) ) );
+				$fii_key = $child->getAttribute( 'key' );
+
+				if ( $fii_key ) {
+					$fii_key = $child->getAttribute( 'items_of' );
+				}
+
+				$fii_key                        = trim( (string) $fii_key );
 				$existing_fii_elems[ $fii_key ] = $child;
 			}
 		}
