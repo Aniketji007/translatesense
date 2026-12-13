@@ -2,1297 +2,1479 @@
 # This file is distributed under the GPL-2.0+.
 msgid ""
 msgstr ""
-"Project-Id-Version: TranslateSense – AI Translation for Polylang 0.2.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/translatesense/\n"
+"Project-Id-Version: TranslateSense – AI Translation for Polylang 1.0.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/translatesense\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-24T10:49:25+00:00\n"
+"POT-Creation-Date: 2026-12-04T10:07:49+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: translatesense\n"
 
 #. Plugin Name of the plugin
-#: translatesense.php:3
+#: translatesense.php
 msgid "TranslateSense – AI Translation for Polylang"
 msgstr ""
 
 #. Description of the plugin
-#: translatesense.php:4
+#: translatesense.php
 msgid "A high-performance automatic translation addon for Polylang with Gutenberg & Elementor XML mapping, auto-detection, and DB caching."
 msgstr ""
 
 #. Author of the plugin
-#: translatesense.php:6
+#: translatesense.php
 msgid "dragwyb"
 msgstr ""
 
 #. Author URI of the plugin
-#: translatesense.php:7
+#: translatesense.php
 msgid "https://dragwyb.com/"
 msgstr ""
 
-#: includes/admin/class-admin-menu.php:83
+#: includes/admin/class-admin-menu.php:93
 msgid "Security check failed."
 msgstr ""
 
-#: includes/admin/class-admin-menu.php:92
+#: includes/admin/class-admin-menu.php:102
 msgid "You do not have permission to perform this action."
 msgstr ""
 
-#: includes/admin/class-admin-menu.php:104
+#: includes/admin/class-admin-menu.php:114
 msgid "Invalid review notice action."
 msgstr ""
 
-#: includes/admin/class-admin-menu.php:115
+#: includes/admin/class-admin-menu.php:125
 msgid "Unable to save review notice preference."
 msgstr ""
 
-#: includes/admin/class-admin-menu.php:138
-#: includes/admin/class-admin-menu.php:147
-msgid "TranslateSense Config"
+#. translators: %s: Plugin brand name.
+#: includes/admin/class-admin-menu.php:149
+#: includes/admin/class-admin-menu.php:159
+#, php-format
+msgid "%s Config"
 msgstr ""
 
-#: includes/admin/class-admin-menu.php:139
-#: includes/admin/class-admin-menu.php:148
-#: includes/admin/class-editor-integration.php:728
-#: assets/build/dashboard/index.js:1
-msgid "TranslateSense"
-msgstr ""
-
-#: includes/admin/class-admin-menu.php:296
-#: assets/build/dashboard/index.js:9
+#: includes/admin/class-admin-menu.php:310
 msgid "Loading TranslateSense Dashboard..."
 msgstr ""
 
-#: includes/admin/class-editor-integration.php:765
-#: includes/admin/class-editor-integration.php:799
+#: includes/admin/class-editor-integration.php:779
+#: includes/admin/class-editor-integration.php:815
 #: assets/build/page/index.js:1
 msgid "Auto Translate"
 msgstr ""
 
 #. translators: %1$s source language flag, %2$s source language name, %3$s target langauge flag, %4$s target langauge name.
-#: includes/admin/class-editor-integration.php:770
+#: includes/admin/class-editor-integration.php:784
 #, php-format
 msgid "Language: %1$s (%2$s) to %3$s (%4$s)"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:111
+#: includes/admin/feedback/class-feedback-form.php:119
 msgid "Technical difficulties with the plugin"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:115
+#: includes/admin/feedback/class-feedback-form.php:123
 msgid "Please describe the technical issues you encountered."
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:122
+#: includes/admin/feedback/class-feedback-form.php:130
 msgid "Switched to another plugin"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:126
+#: includes/admin/feedback/class-feedback-form.php:134
 msgid "Which plugin are you using instead?"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:133
+#: includes/admin/feedback/class-feedback-form.php:141
 msgid "Difficulty with plugin configuration"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:137
+#: includes/admin/feedback/class-feedback-form.php:145
 msgid "What configuration issue did you experience?"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:144
+#: includes/admin/feedback/class-feedback-form.php:152
 msgid "Temporarily disabling the plugin"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:152
+#: includes/admin/feedback/class-feedback-form.php:160
 msgid "Other reason"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:156
+#: includes/admin/feedback/class-feedback-form.php:164
 msgid "Please tell us why you are deactivating the plugin."
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:177
+#: includes/admin/feedback/class-feedback-form.php:185
 msgid "Help us improve"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:186
+#: includes/admin/feedback/class-feedback-form.php:194
 msgid "Why are you deactivating this plugin?"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:198
+#: includes/admin/feedback/class-feedback-form.php:206
 msgid "Close feedback form"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:226
+#: includes/admin/feedback/class-feedback-form.php:234
 msgid "Please select a reason before submitting your feedback."
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:235
+#: includes/admin/feedback/class-feedback-form.php:243
 msgid "Select a reason"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:277
+#: includes/admin/feedback/class-feedback-form.php:285
 msgid "Tell us more"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:285
-#: includes/admin/feedback/class-feedback-form.php:338
+#: includes/admin/feedback/class-feedback-form.php:293
+#: includes/admin/feedback/class-feedback-form.php:346
 msgid "(Optional)"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:298
+#: includes/admin/feedback/class-feedback-form.php:306
+#: includes/admin/feedback/assets/js/ts-feedback-form.js:180
 msgid "Tell us more about your experience..."
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:330
+#: includes/admin/feedback/class-feedback-form.php:338
 msgid "Share technical details for debugging"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:348
+#: includes/admin/feedback/class-feedback-form.php:356
 msgid "If enabled, we may collect your admin email, site URL, plugin version, WordPress version, and PHP version to help diagnose issues."
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:360
+#: includes/admin/feedback/class-feedback-form.php:368
 msgid "Read more"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:383
+#: includes/admin/feedback/class-feedback-form.php:391
 msgid "Skip & Deactivate"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:397
+#: includes/admin/feedback/class-feedback-form.php:405
 msgid "Submit Feedback"
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:475
+#: includes/admin/feedback/class-feedback-form.php:491
 msgid "You do not have permission to submit feedback."
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:505
+#: includes/admin/feedback/class-feedback-form.php:521
 msgid "Please select a valid feedback reason."
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:584
+#: includes/admin/feedback/class-feedback-form.php:600
+#: includes/admin/feedback/assets/js/ts-feedback-form.js:372
+#: includes/admin/feedback/assets/js/ts-feedback-form.js:384
+#: includes/admin/feedback/assets/js/ts-feedback-form.js:485
 msgid "Unable to send feedback. Please try again."
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:602
+#: includes/admin/feedback/class-feedback-form.php:618
 msgid "The feedback server could not process your request."
 msgstr ""
 
-#: includes/admin/feedback/class-feedback-form.php:613
+#: includes/admin/feedback/class-feedback-form.php:629
 msgid "Thank you for your feedback."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:124
+#: includes/ai/class-ai-connector-bridge.php:129
 msgid "No provider specified"
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:129
+#: includes/ai/class-ai-connector-bridge.php:134
 msgid "Invalid Provider"
 msgstr ""
 
 #. translators: %s: Provider name
-#: includes/ai/class-ai-connector-bridge.php:155
+#: includes/ai/class-ai-connector-bridge.php:160
 #, php-format
 msgid "Provider %s is not connected or configured in WordPress AI Connectors."
 msgstr ""
 
 #. translators: %s: Provider name
-#: includes/ai/class-ai-connector-bridge.php:168
+#: includes/ai/class-ai-connector-bridge.php:173
 #, php-format
 msgid "Provider connector plugin for %s is not active."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:264
+#: includes/ai/class-ai-connector-bridge.php:269
 msgid "No strings were provided for translation."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:273
+#: includes/ai/class-ai-connector-bridge.php:278
 msgid "No translation prompt was provided."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:284
+#: includes/ai/class-ai-connector-bridge.php:289
 msgid "Invalid AI provider."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:301
+#: includes/ai/class-ai-connector-bridge.php:306
 msgid "The WordPress AI Client is not available."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:341
+#: includes/ai/class-ai-connector-bridge.php:346
 msgid "The WordPress AI Client registry is not available."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:354
+#: includes/ai/class-ai-connector-bridge.php:359
 msgid "The selected AI provider is not configured."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:371
+#: includes/ai/class-ai-connector-bridge.php:376
 msgid "The selected AI provider is invalid."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:384
+#: includes/ai/class-ai-connector-bridge.php:389
 msgid "Unable to initialize the WordPress AI Client."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:401
+#: includes/ai/class-ai-connector-bridge.php:406
 msgid "The selected AI model is invalid."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:430
+#: includes/ai/class-ai-connector-bridge.php:435
 msgid "Empty response received from the WordPress AI Client."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:448
+#: includes/ai/class-ai-connector-bridge.php:453
 msgid "Failed to parse translations from the WordPress AI response."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:462
+#: includes/ai/class-ai-connector-bridge.php:467
 msgid "An error occurred while processing the AI translation request."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:505
+#: includes/ai/class-ai-connector-bridge.php:510
 msgid "OpenAI API key is missing. Please configure it in TranslateSense Settings."
 msgstr ""
 
 #. translators: %d: HTTP status code
-#: includes/ai/class-ai-connector-bridge.php:550
+#: includes/ai/class-ai-connector-bridge.php:555
 #, php-format
 msgid "OpenAI HTTP Error %d"
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:555
+#: includes/ai/class-ai-connector-bridge.php:560
 msgid "OpenAI returned an empty content choice."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:560
+#: includes/ai/class-ai-connector-bridge.php:565
 msgid "Could not parse JSON translations from OpenAI response."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:570
+#: includes/ai/class-ai-connector-bridge.php:575
 msgid "Google Gemini API key is missing. Please configure it in TranslateSense Settings."
 msgstr ""
 
 #. translators: %d: HTTP status code
-#: includes/ai/class-ai-connector-bridge.php:611
+#: includes/ai/class-ai-connector-bridge.php:616
 #, php-format
 msgid "Gemini HTTP Error %d"
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:616
+#: includes/ai/class-ai-connector-bridge.php:621
 msgid "Gemini returned an empty response candidate."
 msgstr ""
 
-#: includes/ai/class-ai-connector-bridge.php:621
+#: includes/ai/class-ai-connector-bridge.php:626
 msgid "Could not parse JSON translations from Gemini response."
 msgstr ""
 
 #. translators: %s: Provider slug
-#: includes/ai/class-ai-connector-bridge.php:634
+#: includes/ai/class-ai-connector-bridge.php:639
 #, php-format
 msgid "Translation provider \"%s\" is not supported by TranslateSense or WordPress Core."
 msgstr ""
 
+#. translators: %1$d: Number of translations, %2$d: Number of keys, %3$s: Response
+#: includes/ai/class-ai-connector-bridge.php:673
+#, php-format
+msgid "Number of translations (%1$d) does not match the number of input keys (%2$d). Returned response: %3$s"
+msgstr ""
+
 #. translators: %s: Provider name in uppercase
-#: includes/ai/class-ai-connector-bridge.php:854
+#: includes/ai/class-ai-connector-bridge.php:871
 #, php-format
 msgid "API Quota / Rate Limit reached for %s. Please verify your billing plan or API quota limits."
 msgstr ""
 
 #. translators: %s: Provider name in uppercase
-#: includes/ai/class-ai-connector-bridge.php:858
+#: includes/ai/class-ai-connector-bridge.php:875
 #, php-format
 msgid "Authentication failed for %s. Please verify that your API key is correct in TranslateSense Settings."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:48
+#: includes/bulk/class-bulk-process.php:63
 msgid "Every Minute (TranslateSense Bulk Queue)"
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:202
+#: includes/bulk/class-bulk-process.php:226
 msgid "Please select a valid translation provider."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:232
-#: includes/rest/class-rest-api.php:1479
+#: includes/bulk/class-bulk-process.php:260
+#: includes/rest/class-rest-api.php:1580
 msgid "The selected taxonomy is not registered or supported for translation in Polylang."
 msgstr ""
 
+#: includes/bulk/class-bulk-process.php:274
+#: includes/rest/class-rest-api.php:1318
+#: includes/rest/class-rest-api.php:1632
+#: includes/rest/class-rest-api.php:1933
+#: includes/rest/class-rest-api.php:2354
+#: includes/translation/media/class-media-translator.php:110
+msgid "Polylang Media translation is not enabled."
+msgstr ""
+
 #. translators: %s: Target language name
-#: includes/bulk/class-bulk-process.php:370
+#: includes/bulk/class-bulk-process.php:423
 #, php-format
 msgid "This post already has a %s translation in the Trash. Delete the existing translated post first if you want to translate it again."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:458
+#: includes/bulk/class-bulk-process.php:515
 msgid "No new translation jobs were added. The selected items may already be translated or could not be queued."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:484
+#: includes/bulk/class-bulk-process.php:541
 msgid "Invalid batch ID."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:504
+#: includes/bulk/class-bulk-process.php:561
 msgid "No failed or language-unassigned jobs to retry in this batch."
 msgstr ""
 
 #. translators: %d: number of retried jobs
-#: includes/bulk/class-bulk-process.php:631
+#: includes/bulk/class-bulk-process.php:699
 #, php-format
 msgid "%d translation job restarted."
 msgid_plural "%d translation jobs restarted."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/bulk/class-bulk-process.php:635
+#: includes/bulk/class-bulk-process.php:703
 msgid "Selected items still do not have a language assigned in Polylang. Please assign a language first."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:636
+#: includes/bulk/class-bulk-process.php:704
 msgid "No failed jobs were restarted."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:662
+#: includes/bulk/class-bulk-process.php:730
 msgid "Translation job expired: it remained pending for more than 1 day."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:663
+#: includes/bulk/class-bulk-process.php:731
+#: assets/build/bulk/index.js:15
 msgid "Failed: Job expired (more than 1 day old)"
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:719
+#: includes/bulk/class-bulk-process.php:790
+msgid "Failed: Media job could not be recovered"
+msgstr ""
+
+#: includes/bulk/class-bulk-process.php:790
 msgid "Failed: Taxonomy job could not be recovered"
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:720
-msgid "The taxonomy source term or target language is no longer valid."
+#: includes/bulk/class-bulk-process.php:791
+msgid "The source item or target language is no longer valid."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:728
+#: includes/bulk/class-bulk-process.php:803
 msgid "Completed successfully (recovered)"
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:736
+#: includes/bulk/class-bulk-process.php:811
+msgid "Failed: Media job timed out"
+msgstr ""
+
+#: includes/bulk/class-bulk-process.php:811
 msgid "Failed: Taxonomy job timed out"
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:737
+#: includes/bulk/class-bulk-process.php:812
 msgid "The browser translation did not finish before the recovery timeout. Retry this job to continue."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1029
-#: assets/build/bulk/index.js:13
+#: includes/bulk/class-bulk-process.php:1105
+#: assets/build/bulk/index.js:15
 msgid "Translation job expired: queued for more than 1 day."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1149
-#: includes/bulk/class-bulk-process.php:1201
-#: includes/bulk/class-bulk-process.php:1262
-#: includes/bulk/class-bulk-process.php:1356
-#: includes/bulk/class-bulk-process.php:1876
+#: includes/bulk/class-bulk-process.php:1255
+#: includes/bulk/class-bulk-process.php:1315
+#: includes/bulk/class-bulk-process.php:1385
+#: includes/bulk/class-bulk-process.php:1479
+#: includes/bulk/class-bulk-process.php:2046
 msgid "Skipped by user"
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1300
+#. translators: %d: Number of strings.
+#: includes/bulk/class-bulk-process.php:1275
+#, php-format
+msgid "Updating existing translation (%d strings)..."
+msgstr ""
+
+#. translators: %d: Number of strings found.
+#: includes/bulk/class-bulk-process.php:1280
+#: includes/translation/media/class-media-translator.php:272
+#: includes/translation/taxonomy/class-taxonomy-translator.php:350
+#, php-format
+msgid "Translating strings (%d found)..."
+msgstr ""
+
+#: includes/bulk/class-bulk-process.php:1423
 msgid "Existing translation updated successfully"
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1301
+#: includes/bulk/class-bulk-process.php:1424
+#: assets/build/bulk/index.js:23
+#: assets/build/bulk/index.js:24
 msgid "Completed successfully"
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1304
+#: includes/bulk/class-bulk-process.php:1427
 msgid "Translation completed with synchronization warnings. Review the target post."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1409
+#: includes/bulk/class-bulk-process.php:1532
 msgid "The translation job has no valid initiating user."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1414
+#: includes/bulk/class-bulk-process.php:1537
 msgid "The initiating user no longer exists."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1419
+#: includes/bulk/class-bulk-process.php:1542
 msgid "The initiating user no longer has permission to edit the source post."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1428
+#: includes/bulk/class-bulk-process.php:1551
 msgid "The initiating user no longer has permission to update the target translation post."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1437
+#: includes/bulk/class-bulk-process.php:1560
 msgid "The initiating user no longer has permission to create target translation posts."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1550
-#: assets/build/bulk/index.js:15
+#: includes/bulk/class-bulk-process.php:1713
+#: assets/build/bulk/index.js:24
 msgid "All selected translations already exist."
 msgstr ""
 
 #. translators: 1: Number of translated posts, 2: Number of already existing posts
-#: includes/bulk/class-bulk-process.php:1739
+#: includes/bulk/class-bulk-process.php:1909
 #, php-format
 msgid "Completed! %1$d posts translated, %2$d already existed."
 msgstr ""
 
 #. translators: %d: Number of already existing posts
-#: includes/bulk/class-bulk-process.php:1742
+#: includes/bulk/class-bulk-process.php:1912
 #, php-format
 msgid "All %d selected translations already exist."
 msgstr ""
 
 #. translators: %d: Number of failed translation jobs
-#: includes/bulk/class-bulk-process.php:1745
+#: includes/bulk/class-bulk-process.php:1915
 #, php-format
 msgid "Completed with %d failed."
 msgstr ""
 
 #. translators: %d: Number of translated posts
-#: includes/bulk/class-bulk-process.php:1748
+#: includes/bulk/class-bulk-process.php:1918
 #, php-format
 msgid "Completed! %d posts translated successfully."
 msgstr ""
 
 #. translators: %d: Number of skipped translation jobs
-#: includes/bulk/class-bulk-process.php:1752
+#: includes/bulk/class-bulk-process.php:1922
 #, php-format
 msgid "%d skipped"
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1755
+#: includes/bulk/class-bulk-process.php:1925
 msgid "Batch translations skipped."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1757
+#: includes/bulk/class-bulk-process.php:1927
 msgid "Batch translation failed."
 msgstr ""
 
 #. translators: 1: Completed jobs count, 2: Total jobs count
-#: includes/bulk/class-bulk-process.php:1760
+#: includes/bulk/class-bulk-process.php:1930
 #, php-format
 msgid "Processing (%1$d/%2$d jobs)..."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1799
+#: includes/bulk/class-bulk-process.php:1969
 msgid "Invalid batch ID or post ID provided."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1818
+#: includes/bulk/class-bulk-process.php:1988
 msgid "No translation jobs found for the specified batch and item."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1835
+#: includes/bulk/class-bulk-process.php:2005
 msgid "You are not allowed to manage translation jobs for this item."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1846
+#: includes/bulk/class-bulk-process.php:2016
 msgid "Skip functionality is only available for OpenAI and Google Gemini background translations."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1864
-#: includes/rest/class-rest-api.php:2066
+#: includes/bulk/class-bulk-process.php:2034
+#: includes/rest/class-rest-api.php:2227
 msgid "No pending or running translation jobs remain to skip for this post."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1888
+#: includes/bulk/class-bulk-process.php:2058
 msgid "Cancellation requested..."
 msgstr ""
 
-#: includes/bulk/class-bulk-process.php:1903
+#: includes/bulk/class-bulk-process.php:2073
 msgid "Translations skipped successfully."
 msgstr ""
 
-#: includes/bulk/class-bulk-translate.php:80
-#: assets/build/bulk/index.js:13
+#: includes/bulk/class-bulk-translate.php:91
+#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 msgid "Bulk Translate"
 msgstr ""
 
-#: includes/bulk/class-bulk-translate.php:81
-#: assets/build/bulk/index.js:15
+#: includes/bulk/class-bulk-translate.php:92
+#: assets/build/bulk/index.js:24
 msgid "Background translations running"
 msgstr ""
 
-#: includes/bulk/class-bulk-translate.php:198
-msgid "Terms"
+#: includes/bulk/class-bulk-translate.php:238
+#: assets/build/bulk/index.js:24
+msgid "Media"
 msgstr ""
 
-#: includes/bulk/class-bulk-translate.php:198
-#: assets/build/bulk/index.js:12
-msgid "Posts"
+#: includes/bulk/class-bulk-translate.php:239
+#: assets/build/bulk/index.js:1
+#: assets/build/bulk/index.js:24
+msgid "media item"
 msgstr ""
 
-#: includes/bulk/class-bulk-translate.php:199
-msgid "term"
+#: includes/bulk/class-bulk-translate.php:240
+#: assets/build/bulk/index.js:1
+msgid "media items"
 msgstr ""
 
-#: includes/bulk/class-bulk-translate.php:199
-msgid "post"
-msgstr ""
-
-#: includes/core/class-detector.php:48
+#: includes/core/class-detector.php:58
 msgid "TranslateSense Config Posts"
 msgstr ""
 
-#: includes/core/class-detector.php:49
+#: includes/core/class-detector.php:59
 msgid "TranslateSense Config Post"
 msgstr ""
 
-#: includes/cron/class-cron.php:45
+#: includes/cron/class-cron.php:52
 msgid "Every 3 Days"
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-bridge.php:239
+#: includes/helper/class-utils.php:259
+msgid "The selected target language is not configured in Polylang."
+msgstr ""
+
+#: includes/helper/class-utils.php:269
+msgid "The user account for translation could not be verified."
+msgstr ""
+
+#: includes/integrations/polylang/class-polylang-bridge.php:315
 msgid "A valid source post and target language are required."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-bridge.php:244
-#: includes/translation/builders/class-base-builder.php:157
+#: includes/integrations/polylang/class-polylang-bridge.php:320
+#: includes/translation/builders/class-base-builder.php:118
 msgid "Source post not found."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-bridge.php:251
+#: includes/integrations/polylang/class-polylang-bridge.php:327
 msgid "The requested target language is not configured in Polylang."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-bridge.php:257
+#: includes/integrations/polylang/class-polylang-bridge.php:333
 msgid "The source post already belongs to the requested target language."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-bridge.php:264
+#: includes/integrations/polylang/class-polylang-bridge.php:340
 msgid "The existing translated post is not a valid target for this source post."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-bridge.php:270
+#: includes/integrations/polylang/class-polylang-bridge.php:346
 msgid "The existing translated post belongs to a different language."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-bridge.php:391
+#: includes/integrations/polylang/class-polylang-bridge.php:487
 msgid "The existing translated post could not be updated."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-bridge.php:402
+#: includes/integrations/polylang/class-polylang-bridge.php:498
 msgid "The translated post could not be saved."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-synchronizer.php:165
+#: includes/integrations/polylang/class-polylang-synchronizer.php:166
 msgid "A nested Polylang synchronization was skipped to prevent recursive copy operations."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-synchronizer.php:174
+#: includes/integrations/polylang/class-polylang-synchronizer.php:175
 msgid "Polylang synchronization skipped because the source or target post no longer exists."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-synchronizer.php:180
+#: includes/integrations/polylang/class-polylang-synchronizer.php:181
 msgid "Polylang synchronization skipped because the source and target post types do not match."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-synchronizer.php:187
+#: includes/integrations/polylang/class-polylang-synchronizer.php:188
 msgid "Polylang synchronization skipped because the target post language does not match the requested language."
 msgstr ""
 
-#: includes/integrations/polylang/class-polylang-synchronizer.php:204
+#: includes/integrations/polylang/class-polylang-synchronizer.php:205
 msgid "Polylang synchronization models are unavailable. The translated post was saved, but taxonomy and metadata synchronization could not run."
 msgstr ""
 
 #. translators: %s: error message
-#: includes/integrations/polylang/class-polylang-synchronizer.php:304
+#: includes/integrations/polylang/class-polylang-synchronizer.php:293
 #, php-format
 msgid "Polylang synchronization encountered an error: %s"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:976
+#: includes/rest/class-rest-api.php:1049
 msgid "You are not allowed to manage TranslateSense configuration."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:996
+#: includes/rest/class-rest-api.php:1069
 msgid "A valid post ID is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1004
-#: includes/rest/class-rest-api.php:2017
-#: includes/rest/class-rest-api.php:4304
-#: includes/rest/class-rest-api.php:4547
-#: includes/rest/class-rest-api.php:4601
+#: includes/rest/class-rest-api.php:1077
+#: includes/rest/class-rest-api.php:2178
+#: includes/rest/class-rest-api.php:4455
+#: includes/rest/class-rest-api.php:4845
+#: includes/rest/class-rest-api.php:4899
 msgid "The requested post could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1078
-#: includes/rest/class-rest-api.php:2571
-#: includes/rest/class-rest-api.php:2660
+#: includes/rest/class-rest-api.php:1151
+#: includes/rest/class-rest-api.php:2734
+#: includes/rest/class-rest-api.php:2823
 msgid "Invalid builder."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1115
+#: includes/rest/class-rest-api.php:1188
 msgid "You are not allowed to access this post content."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1205
-#: includes/rest/class-rest-api.php:1463
-#: includes/rest/class-rest-api.php:1768
-#: includes/rest/class-rest-api.php:3391
-#: includes/rest/class-rest-api.php:3846
-#: includes/rest/class-rest-api.php:4066
+#: includes/rest/class-rest-api.php:1286
+#: includes/rest/class-rest-api.php:1564
+#: includes/rest/class-rest-api.php:1909
+#: includes/rest/class-rest-api.php:3535
+#: includes/rest/class-rest-api.php:4009
+#: includes/rest/class-rest-api.php:4222
 msgid "Invalid item type specified."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1210
+#: includes/rest/class-rest-api.php:1291
 msgid "You must be logged in to extract taxonomy strings."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1216
-#: includes/rest/class-rest-api.php:3396
+#: includes/rest/class-rest-api.php:1297
+#: includes/rest/class-rest-api.php:3540
 msgid "The selected taxonomy is not supported for translation."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1221
+#: includes/rest/class-rest-api.php:1302
 msgid "The selected taxonomy term could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1225
+#: includes/rest/class-rest-api.php:1306
 msgid "You are not allowed to extract strings from this taxonomy term."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1233
+#: includes/rest/class-rest-api.php:1314
+msgid "You must be logged in to extract media strings."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1322
+msgid "The selected media attachment could not be found."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1326
+msgid "You are not allowed to extract strings from this media attachment."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1334
 msgid "You are not allowed to extract strings from this post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1255
-#: includes/rest/class-rest-api.php:2555
-#: includes/rest/class-rest-api.php:2648
-#: includes/rest/class-rest-api.php:3083
-#: includes/rest/class-rest-api.php:3586
-#: includes/rest/class-rest-api.php:3953
+#: includes/rest/class-rest-api.php:1356
+#: includes/rest/class-rest-api.php:2718
+#: includes/rest/class-rest-api.php:2811
+#: includes/rest/class-rest-api.php:3235
+#: includes/rest/class-rest-api.php:3776
+#: includes/rest/class-rest-api.php:4119
 msgid "Invalid request data."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1263
+#: includes/rest/class-rest-api.php:1364
 msgid "A non-empty strings array is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1271
+#: includes/rest/class-rest-api.php:1372
 msgid "The translation batch contains too many items."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1280
+#: includes/rest/class-rest-api.php:1381
 msgid "Every translation item must be a non-empty string."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1293
+#: includes/rest/class-rest-api.php:1394
 msgid "A valid post ID is required to translate strings."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1301
-#: includes/rest/class-rest-api.php:1310
+#: includes/rest/class-rest-api.php:1402
+#: includes/rest/class-rest-api.php:1411
 msgid "You are not allowed to translate this post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1319
+#: includes/rest/class-rest-api.php:1420
 msgid "One or more submitted strings do not belong to the source post for this translation."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1343
+#: includes/rest/class-rest-api.php:1444
 msgid "You are not allowed to edit the source post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1358
-#: includes/rest/class-rest-api.php:3620
+#: includes/rest/class-rest-api.php:1459
+#: includes/rest/class-rest-api.php:3810
 msgid "A target language is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1372
+#: includes/rest/class-rest-api.php:1473
 msgid "You are not allowed to edit the target translation post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1380
+#: includes/rest/class-rest-api.php:1481
 msgid "The source post type could not be determined."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1392
+#: includes/rest/class-rest-api.php:1493
 msgid "You are not allowed to create the target translation post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1423
+#: includes/rest/class-rest-api.php:1524
 msgid "At least one item ID is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1431
+#: includes/rest/class-rest-api.php:1532
 msgid "At least one target language is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1488
+#: includes/rest/class-rest-api.php:1589
 msgid "Valid taxonomy term IDs and target languages are required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1496
-#: includes/rest/class-rest-api.php:1540
+#: includes/rest/class-rest-api.php:1597
+#: includes/rest/class-rest-api.php:1649
+#: includes/rest/class-rest-api.php:1681
 msgid "The bulk translation request is too large."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1506
+#: includes/rest/class-rest-api.php:1607
 msgid "One or more requested taxonomy terms could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1532
-msgid "Valid post IDs and target languages are required."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:1552
-msgid "One or more requested posts could not be found."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:1560
-msgid "You are not allowed to translate one or more requested posts."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:1568
-msgid "A requested post has an invalid post type."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:1586
-msgid "A translation target associated with this post could not be found."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:1594
-msgid "You are not allowed to update one or more target translation posts."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:1600
-msgid "You are not allowed to create one or more target translation posts."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:1626
-#: includes/rest/class-rest-api.php:3921
-msgid "A valid batch ID is required."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:1638
-#: includes/rest/class-rest-api.php:1968
-msgid "The translation batch storage is unavailable."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:1655
-msgid "Batch not found."
+#: includes/rest/class-rest-api.php:1641
+msgid "Valid media attachment IDs and target languages are required."
 msgstr ""
 
 #: includes/rest/class-rest-api.php:1673
+msgid "Valid post IDs and target languages are required."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1693
+msgid "One or more requested posts could not be found."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1701
+msgid "You are not allowed to translate one or more requested posts."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1709
+msgid "A requested post has an invalid post type."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1727
+msgid "A translation target associated with this post could not be found."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1735
+msgid "You are not allowed to update one or more target translation posts."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1741
+msgid "You are not allowed to create one or more target translation posts."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1767
+#: includes/rest/class-rest-api.php:4087
+msgid "A valid batch ID is required."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1779
+#: includes/rest/class-rest-api.php:2129
+msgid "The translation batch storage is unavailable."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1796
+msgid "Batch not found."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1814
 msgid "A taxonomy term associated with this batch could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1680
+#: includes/rest/class-rest-api.php:1821
 msgid "A post associated with this batch could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1696
+#: includes/rest/class-rest-api.php:1837
 msgid "A target translation term associated with this batch could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1703
+#: includes/rest/class-rest-api.php:1844
 msgid "A target translation post associated with this batch could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1711
+#: includes/rest/class-rest-api.php:1852
 msgid "You are not allowed to access a target translation in this batch."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1720
+#: includes/rest/class-rest-api.php:1861
 msgid "You are not allowed to access this batch."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1749
+#: includes/rest/class-rest-api.php:1890
 msgid "A valid job ID is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1759
-#: includes/rest/class-rest-api.php:4037
+#: includes/rest/class-rest-api.php:1900
+#: includes/rest/class-rest-api.php:2306
+#: includes/rest/class-rest-api.php:2382
+#: includes/rest/class-rest-api.php:4193
 msgid "The requested translation job could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1783
+#: includes/rest/class-rest-api.php:1925
 msgid "The translation job has no valid source taxonomy term."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1790
+#: includes/rest/class-rest-api.php:1940
+msgid "The translation job has no valid source media attachment."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:1947
 msgid "The translation job has no valid source post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1798
+#: includes/rest/class-rest-api.php:1955
 msgid "You are not allowed to update this translation job."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1809
+#: includes/rest/class-rest-api.php:1966
 msgid "The translation job has an invalid target term."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1816
+#: includes/rest/class-rest-api.php:1973
 msgid "The translation job has an invalid target post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1824
+#: includes/rest/class-rest-api.php:1981
 msgid "The job target does not match the source translation relationship."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1830
+#: includes/rest/class-rest-api.php:1987
 msgid "You are not allowed to update the target translation item."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1845
+#: includes/rest/class-rest-api.php:2002
 msgid "The target ID is invalid."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1854
+#: includes/rest/class-rest-api.php:2011
 msgid "The target term could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1861
+#: includes/rest/class-rest-api.php:2018
 msgid "The target post could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1869
+#: includes/rest/class-rest-api.php:2026
 msgid "The requested target is not the translation target for this job."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1875
+#: includes/rest/class-rest-api.php:2032
 msgid "You are not allowed to update the requested target translation item."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1923
+#: includes/rest/class-rest-api.php:2084
 msgid "You are not allowed to view active translation batches."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1957
+#: includes/rest/class-rest-api.php:2118
 msgid "A valid batch ID and item ID are required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:1986
+#: includes/rest/class-rest-api.php:2147
 msgid "No translation jobs found for the requested item in this batch."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2003
+#: includes/rest/class-rest-api.php:2164
 msgid "The requested taxonomy term could not be found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2011
+#: includes/rest/class-rest-api.php:2172
 msgid "You are not allowed to modify translations for this term."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2025
+#: includes/rest/class-rest-api.php:2186
 msgid "You are not allowed to modify translations for this post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2035
+#: includes/rest/class-rest-api.php:2196
 msgid "Skip functionality is strictly restricted to OpenAI and Google Gemini background translations."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2045
+#: includes/rest/class-rest-api.php:2206
 msgid "You are not allowed to modify target translations for this term."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2050
+#: includes/rest/class-rest-api.php:2211
 msgid "You are not allowed to modify target translations for this post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2085
+#: includes/rest/class-rest-api.php:2247
 msgid "You are not allowed to mark this post as translated."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2102
+#: includes/rest/class-rest-api.php:2257
+msgid "You are not allowed to mark a translation linked to this source post."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:2277
 msgid "You must be logged in to translate taxonomy terms."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2114
-msgid "A valid taxonomy term ID, taxonomy slug, and target language are required."
+#: includes/rest/class-rest-api.php:2297
+msgid "A valid taxonomy term ID, taxonomy slug, target language, and job ID are required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2138
-msgid "You are not allowed to clear block process status for this post."
+#: includes/rest/class-rest-api.php:2314
+msgid "The provided job ID does not match the requested taxonomy term."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2152
-msgid "You are not allowed to update this post."
+#: includes/rest/class-rest-api.php:2322
+#: includes/rest/class-rest-api.php:2398
+msgid "The target language does not match the translation job."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2405
-msgid "Post Title"
+#: includes/rest/class-rest-api.php:2346
+msgid "You must be logged in to translate media attachments."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2409
-msgid "Post Body (Classic Editor)"
+#: includes/rest/class-rest-api.php:2373
+msgid "A valid media attachment ID, target language, and job ID are required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2413
-msgid "Post Excerpt"
-msgstr ""
-
-#: includes/rest/class-rest-api.php:2417
-msgid "Yoast SEO Title"
+#: includes/rest/class-rest-api.php:2390
+msgid "The provided job ID does not match the requested media attachment."
 msgstr ""
 
 #: includes/rest/class-rest-api.php:2421
-msgid "Yoast Meta Description"
+msgid "You are not allowed to clear block process status for this post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2425
-msgid "Rank Math Title"
+#: includes/rest/class-rest-api.php:2435
+msgid "You are not allowed to update this post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2429
-msgid "Rank Math Description"
-msgstr ""
-
-#: includes/rest/class-rest-api.php:2583
+#: includes/rest/class-rest-api.php:2746
 msgid "The XML configuration is too large."
 msgstr ""
 
 #. translators: %s: Page builder name.
-#: includes/rest/class-rest-api.php:2619
+#: includes/rest/class-rest-api.php:2782
 #, php-format
 msgid "%s XML configuration saved successfully."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2692
+#: includes/rest/class-rest-api.php:2855
 msgid "No placeholder text 'Translate This Content' was found. Please add this text into the block/widget fields you wish to map."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2708
+#: includes/rest/class-rest-api.php:2871
 msgid "XML configuration rule generated successfully!"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2740
+#: includes/rest/class-rest-api.php:2903
 msgid "Unable to create mapping sandbox."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2838
+#: includes/rest/class-rest-api.php:3001
 msgid "Invalid or missing editor parameter. Please specify a specific editor (gutenberg, elementor)."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2891
+#: includes/rest/class-rest-api.php:3054
 msgid "A valid post_id parameter is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:2903
-#: includes/rest/class-rest-api.php:3432
-#: includes/translation/class-translate.php:116
+#: includes/rest/class-rest-api.php:3066
+#: includes/rest/class-rest-api.php:3597
+#: includes/translation/class-translate.php:130
 msgid "Post not found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3137
+#: includes/rest/class-rest-api.php:3289
 msgid "Settings updated successfully."
 msgstr ""
 
 #. translators: %1$s: AI provider ID, %2$s: validation error.
-#: includes/rest/class-rest-api.php:3297
+#: includes/rest/class-rest-api.php:3449
 #, php-format
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3300
+#: includes/rest/class-rest-api.php:3452
 msgid "Invalid API key."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3301
+#: includes/rest/class-rest-api.php:3453
 msgid "API key validation failed."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3380
+#: includes/rest/class-rest-api.php:3524
 msgid "Post or term ID is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3401
+#: includes/rest/class-rest-api.php:3545
 msgid "Taxonomy term not found."
 msgstr ""
 
 #. translators: 1: Source editor type, 2: Target editor type.
-#: includes/rest/class-rest-api.php:3468
+#: includes/rest/class-rest-api.php:3633
 #, php-format
 msgid "Source editor type (%1$s) must be same as Current Post editor type (%2$s)."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3488
+#: includes/rest/class-rest-api.php:3653
 msgid "Source language is required. It seems the post is not assigned a language."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3610
+#: includes/rest/class-rest-api.php:3800
 msgid "A valid strings array is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3682
-#: includes/translation/class-translate.php:111
+#: includes/rest/class-rest-api.php:3872
+#: includes/translation/class-translate.php:125
 msgid "Post ID and Target Language are required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3695
+#: includes/rest/class-rest-api.php:3885
 msgid "The selected post does not have a language assigned in Polylang."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3705
-#: includes/rest/class-rest-api.php:3719
-msgid "Invalid translation data."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:3727
-msgid "The translation data is too large."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:3807
+#: includes/rest/class-rest-api.php:3970
 msgid "Item IDs array is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3820
+#: includes/rest/class-rest-api.php:3983
 msgid "Target languages array is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3866
+#: includes/rest/class-rest-api.php:4032
 msgid "No valid item IDs were supplied."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3975
+#: includes/rest/class-rest-api.php:4141
 msgid "Job ID and update data are required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4056
+#: includes/rest/class-rest-api.php:4212
 msgid "Invalid translation job status."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4078
+#: includes/rest/class-rest-api.php:4234
 msgid "The target post does not belong to this translation job."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4086
+#: includes/rest/class-rest-api.php:4242
 msgid "No valid job fields were supplied."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4112
+#: includes/rest/class-rest-api.php:4268
 msgid "You are not allowed to update the target translation term."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4124
+#: includes/rest/class-rest-api.php:4280
 msgid "You are not allowed to update the target translation post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4292
-#: includes/rest/class-rest-api.php:4535
-#: includes/rest/class-rest-api.php:4589
+#: includes/rest/class-rest-api.php:4443
+#: includes/rest/class-rest-api.php:4833
+#: includes/rest/class-rest-api.php:4887
 msgid "A valid Post ID is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4314
-#: includes/rest/class-rest-api.php:4557
-#: includes/rest/class-rest-api.php:4611
+#: includes/rest/class-rest-api.php:4465
+#: includes/rest/class-rest-api.php:4855
+#: includes/rest/class-rest-api.php:4909
 msgid "You do not have permission to edit this post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4382
+#: includes/rest/class-rest-api.php:4491
+msgid "You do not have permission to access this source post."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:4619
 msgid "The selected taxonomy term does not have a language assigned in Polylang."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4393
-msgid "Invalid taxonomy translation data."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:4397
-msgid "The taxonomy translation payload is too large."
-msgstr ""
-
-#: includes/rest/class-rest-api.php:4436
+#: includes/rest/class-rest-api.php:4656
 msgid "The translated taxonomy term could not be saved."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4484
+#: includes/rest/class-rest-api.php:4699
+msgid "The selected media attachment does not have a language assigned in Polylang."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:4734
+msgid "The translated media attachment could not be saved."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:4782
 msgid "Invalid cache type specified."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4494
+#: includes/rest/class-rest-api.php:4792
 msgid "Failed to clear cache."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4500
+#: includes/rest/class-rest-api.php:4798
 msgid "Strings cache"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4501
+#: includes/rest/class-rest-api.php:4799
 msgid "Translations cache"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4502
+#: includes/rest/class-rest-api.php:4800
 msgid "Translation logs & queue"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4503
+#: includes/rest/class-rest-api.php:4801
 msgid "Packages cache"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4504
+#: includes/rest/class-rest-api.php:4802
 msgid "All caches"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4507
-#: assets/build/dashboard/index.js:9
+#: includes/rest/class-rest-api.php:4805
+#: assets/build/dashboard/index.js:10
 msgid "Cache"
 msgstr ""
 
 #. translators: %s: Cache type label
-#: includes/rest/class-rest-api.php:4514
+#: includes/rest/class-rest-api.php:4812
 #, php-format
 msgid "%s cleared successfully."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4627
+#: includes/rest/class-rest-api.php:4925
 msgid "Initial prompt modal dismissed."
 msgstr ""
 
-#: includes/translation/builders/class-base-builder.php:172
+#: includes/rest/class-rest-api.php:4999
+#: includes/rest/class-rest-api.php:5006
+#: includes/rest/class-rest-api.php:5011
+msgid "Invalid translation data."
+msgstr ""
+
+#: includes/rest/class-rest-api.php:5015
+msgid "The translation payload is too large."
+msgstr ""
+
+#: includes/translation/builders/class-base-builder.php:130
 msgid "The source post does not have a language assigned in Polylang."
 msgstr ""
 
-#: includes/translation/class-translate.php:651
+#: includes/translation/builders/class-base-builder.php:141
+msgid "The post does not have a language."
+msgstr ""
+
+#: includes/translation/class-translate.php:649
 msgid "Invalid translation provider."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:61
-msgid "The selected taxonomy target language is not configured in Polylang."
+#: includes/translation/media/class-media-translator.php:128
+msgid "You are not allowed to translate one or more selected media attachments."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:67
-msgid "The user account for taxonomy translation could not be verified."
+#: includes/translation/media/class-media-translator.php:134
+msgid "You are not allowed to create translated media attachments."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:96
+#: includes/translation/media/class-media-translator.php:137
+msgid "You are not allowed to update the translated media attachment."
+msgstr ""
+
+#: includes/translation/media/class-media-translator.php:146
+msgid "No valid media attachments were provided for translation."
+msgstr ""
+
+#: includes/translation/media/class-media-translator.php:222
+msgid "The browser AI translation for one or more media strings is missing or incomplete. Please retry the translation."
+msgstr ""
+
+#: includes/translation/media/class-media-translator.php:331
+#: includes/translation/taxonomy/class-taxonomy-translator.php:565
+msgid "Error occurred during authorization check"
+msgstr ""
+
+#: includes/translation/media/class-media-translator.php:351
+#: includes/translation/media/class-media-translator.php:353
+msgid "No text found in the media files"
+msgstr ""
+
+#: includes/translation/media/class-media-translator.php:361
+#: includes/translation/taxonomy/class-taxonomy-translator.php:597
+msgid "Error occurred during AI Translation"
+msgstr ""
+
+#: includes/translation/media/class-media-translator.php:370
+msgid "Failed to save translated media"
+msgstr ""
+
+#: includes/translation/media/class-media-translator.php:381
+msgid "Media Translation completed"
+msgstr ""
+
+#. translators: %d: attachment ID
+#: includes/translation/media/class-media-translator.php:457
+#, php-format
+msgid "Featured image %d skipped: insufficient permissions to update attachment language."
+msgstr ""
+
+#. translators: %d: attachment ID
+#: includes/translation/media/class-media-translator.php:465
+#, php-format
+msgid "Featured image %d skipped: no language assigned in Polylang."
+msgstr ""
+
+#. translators: %d: attachment ID
+#: includes/translation/media/class-media-translator.php:590
+#, php-format
+msgid "Gallery image %d skipped: insufficient permissions to update attachment language."
+msgstr ""
+
+#. translators: %d: attachment ID
+#: includes/translation/media/class-media-translator.php:597
+#, php-format
+msgid "Gallery image %d skipped: no language assigned in Polylang."
+msgstr ""
+
+#. translators: %d: attachment ID
+#: includes/translation/media/class-media-translator.php:756
+#, php-format
+msgid "Media attachment %d does not have a language assigned."
+msgstr ""
+
+#: includes/translation/media/class-media-translator.php:793
+msgid "Recursive media translation prevented."
+msgstr ""
+
+#: includes/translation/media/class-media-translator.php:803
+msgid "This media attachment is already being translated. Please retry shortly."
+msgstr ""
+
+#: includes/translation/media/class-media-translator.php:823
+msgid "The translated media attachment could not be created or linked in Polylang."
+msgstr ""
+
+#: includes/translation/taxonomy/class-taxonomy-translator.php:87
 msgid "You are not allowed to translate taxonomy terms for this post."
 msgstr ""
 
 #. translators: %s: taxonomy label
-#: includes/translation/taxonomy/class-taxonomy-translator.php:146
+#: includes/translation/taxonomy/class-taxonomy-translator.php:137
 #, php-format
 msgid "You are not allowed to create translated terms for the %s taxonomy."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:165
+#: includes/translation/taxonomy/class-taxonomy-translator.php:156
 msgid "You are not allowed to update the translated taxonomy term or its configured metadata."
 msgstr ""
 
 #. translators: %s: taxonomy label
-#: includes/translation/taxonomy/class-taxonomy-translator.php:220
-#: includes/translation/taxonomy/class-taxonomy-translator.php:804
+#: includes/translation/taxonomy/class-taxonomy-translator.php:211
+#: includes/translation/taxonomy/class-taxonomy-translator.php:776
 #, php-format
 msgid "You are not allowed to assign terms for the %s taxonomy."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:349
+#: includes/translation/taxonomy/class-taxonomy-translator.php:308
 msgid "The browser AI translation for one or more taxonomy strings is missing. Please retry the translation."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:377
-msgid "The AI provider did not return a valid taxonomy translation."
-msgstr ""
-
-#: includes/translation/taxonomy/class-taxonomy-translator.php:506
+#: includes/translation/taxonomy/class-taxonomy-translator.php:454
 msgid "The selected taxonomy is not registered or enabled for translation in Polylang."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:511
+#: includes/translation/taxonomy/class-taxonomy-translator.php:459
 msgid "The selected taxonomy could not be found."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:518
+#: includes/translation/taxonomy/class-taxonomy-translator.php:466
 msgid "No valid taxonomy terms were provided for translation."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:529
+#: includes/translation/taxonomy/class-taxonomy-translator.php:477
 msgid "You are not allowed to translate one or more selected taxonomy terms."
 msgstr ""
 
+#: includes/translation/taxonomy/class-taxonomy-translator.php:614
+msgid "Failed to save translated taxonomy term"
+msgstr ""
+
+#: includes/translation/taxonomy/class-taxonomy-translator.php:625
+msgid "Taxonomy Translation completed"
+msgstr ""
+
 #. translators: 1: Term ID, 2: Taxonomy slug
-#: includes/translation/taxonomy/class-taxonomy-translator.php:728
+#: includes/translation/taxonomy/class-taxonomy-translator.php:712
 #, php-format
 msgid "Taxonomy term %1$d in \"%2$s\" skipped: no language assigned (reason: no_language)."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:842
+#: includes/translation/taxonomy/class-taxonomy-translator.php:814
 msgid "You are not allowed to update taxonomy assignments for the translated post."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:855
+#: includes/translation/taxonomy/class-taxonomy-translator.php:827
 msgid "You are not allowed to assign translated taxonomy terms."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:861
+#: includes/translation/taxonomy/class-taxonomy-translator.php:833
 msgid "A translated taxonomy term is invalid."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:944
+#: includes/translation/taxonomy/class-taxonomy-translator.php:916
 msgid "The source and translated posts are not a valid translation pair."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:949
+#: includes/translation/taxonomy/class-taxonomy-translator.php:921
 msgid "The translated post language does not match the requested taxonomy language."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:1184
+#: includes/translation/taxonomy/class-taxonomy-translator.php:1129
 msgid "Polylang term translation APIs are unavailable."
 msgstr ""
 
 #. translators: %d: term ID
-#: includes/translation/taxonomy/class-taxonomy-translator.php:1203
+#: includes/translation/taxonomy/class-taxonomy-translator.php:1148
 #, php-format
 msgid "Taxonomy term %d does not have a language assigned."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:1222
+#: includes/translation/taxonomy/class-taxonomy-translator.php:1167
 msgid "The linked translated taxonomy term could not be found."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:1301
+#: includes/translation/taxonomy/class-taxonomy-translator.php:1242
 msgid "This taxonomy term is already being translated. Please retry shortly."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:1313
+#: includes/translation/taxonomy/class-taxonomy-translator.php:1254
 msgid "The translated taxonomy term name is empty."
 msgstr ""
 
-#: includes/translation/taxonomy/class-taxonomy-translator.php:1461
+#: includes/translation/taxonomy/class-taxonomy-translator.php:1406
 msgid "The translated taxonomy term could not be created."
 msgstr ""
 
-#: includes/xml/class-xml-engine.php:594
+#: includes/xml/class-xml-engine.php:561
 msgid "XML content cannot be empty."
 msgstr ""
 
-#: includes/xml/class-xml-engine.php:599
+#: includes/xml/class-xml-engine.php:566
 msgid "XML DOCTYPE declarations are not allowed."
 msgstr ""
 
-#: includes/xml/class-xml-engine.php:776
+#. translators: 1: Line number, 2: XML parser error message.
+#: includes/xml/class-xml-engine.php:578
+#, php-format
+msgid "Line %1$d: %2$s"
+msgstr ""
+
+#: includes/xml/class-xml-engine.php:732
 msgid "Invalid XML snippet."
 msgstr ""
 
-#: includes/xml/class-xml-engine.php:782
-#: includes/xml/class-xml-engine.php:1050
+#: includes/xml/class-xml-engine.php:738
+#: includes/xml/class-xml-engine.php:1018
 msgid "Unsupported builder."
 msgstr ""
 
-#: translatesense.php:61
+#: translatesense.php:67
 msgid "TranslateSense requires Polylang to be installed and active."
 msgstr ""
 
-#: translatesense.php:62
+#: translatesense.php:68
 msgid "Please install and activate Polylang to enable multi-language linking and automatic translations."
 msgstr ""
 
 #: assets/build/bulk/index.js:1
 #: assets/build/page/index.js:1
+#: assets/js/editor/editor-modal.js:416
 msgid "Close modal"
 msgstr ""
 
 #: assets/build/bulk/index.js:1
+#: assets/build/bulk/index.js:24
+msgid "term"
+msgstr ""
+
+#: assets/build/bulk/index.js:1
+#: assets/build/bulk/index.js:24
+msgid "post"
+msgstr ""
+
+#: assets/build/bulk/index.js:1
+msgid "terms"
+msgstr ""
+
+#: assets/build/bulk/index.js:1
+#: assets/build/bulk/index.js:15
+msgid "posts"
+msgstr ""
+
+#: assets/build/bulk/index.js:1
 #: assets/build/bulk/index.js:3
-#: assets/build/bulk/index.js:4
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:5
+#: assets/build/bulk/index.js:13
 #: assets/build/dashboard/index.js:3
 msgid "Bulk Translation"
 msgstr ""
@@ -1304,16 +1486,36 @@ msgid "Translate multiple %s into one or more languages using AI."
 msgstr ""
 
 #: assets/build/bulk/index.js:1
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/dashboard/index.js:2
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #: assets/build/page/index.js:1
 #: assets/build/page/index.js:4
 msgid "Cancel"
 msgstr ""
 
 #: assets/build/bulk/index.js:1
-#: assets/build/bulk/index.js:4
+#: assets/build/bulk/index.js:3
+msgid "Select at least one target language"
+msgstr ""
+
+#: assets/build/bulk/index.js:1
+#: assets/build/bulk/index.js:5
+msgid "Bulk translation is already in progress"
+msgstr ""
+
+#: assets/build/bulk/index.js:1
+#: assets/build/bulk/index.js:5
+msgid "Selected provider is not available"
+msgstr ""
+
+#: assets/build/bulk/index.js:1
+#: assets/build/bulk/index.js:5
+msgid "Please select a translation provider"
+msgstr ""
+
+#: assets/build/bulk/index.js:1
+#: assets/build/bulk/index.js:5
 #: assets/build/dashboard/index.js:3
 msgid "Start Bulk Translation"
 msgstr ""
@@ -1340,14 +1542,25 @@ msgstr ""
 msgid "View Progress"
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/build/bulk/index.js:1
 #: assets/build/bulk/index.js:3
-msgid "Polylang Synchronization active:"
+#, js-format
+msgid "%s Synchronization active:"
 msgstr ""
 
 #: assets/build/bulk/index.js:1
 #: assets/build/bulk/index.js:3
 msgid "Custom fields are synced automatically and will not be translated."
+msgstr ""
+
+#: assets/build/bulk/index.js:1
+msgid "Step 1"
+msgstr ""
+
+#: assets/build/bulk/index.js:1
+#: assets/build/bulk/index.js:2
+msgid "Step"
 msgstr ""
 
 #: assets/build/bulk/index.js:1
@@ -1389,7 +1602,11 @@ msgid "%s is the default language"
 msgstr ""
 
 #: assets/build/bulk/index.js:2
-msgid "Source"
+msgid "Default"
+msgstr ""
+
+#: assets/build/bulk/index.js:2
+msgid "Step 2"
 msgstr ""
 
 #: assets/build/bulk/index.js:2
@@ -1407,7 +1624,7 @@ msgid "View Error Details"
 msgstr ""
 
 #: assets/build/bulk/index.js:2
-#: assets/build/bulk/index.js:4
+#: assets/build/bulk/index.js:5
 #: assets/build/page/index.js:1
 msgid "⚠️ View Error"
 msgstr ""
@@ -1417,7 +1634,7 @@ msgid "Configuration required"
 msgstr ""
 
 #: assets/build/bulk/index.js:2
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
 #: assets/build/page/index.js:5
 msgid "API key required"
 msgstr ""
@@ -1427,23 +1644,13 @@ msgid "On Device"
 msgstr ""
 
 #: assets/build/bulk/index.js:2
-msgid "Runs on-device via Chrome Built-in AI"
-msgstr ""
-
-#: assets/build/bulk/index.js:2
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
 #: assets/build/page/index.js:5
 msgid "Available"
 msgstr ""
 
 #: assets/build/bulk/index.js:2
 msgid "Translation Jobs"
-msgstr ""
-
-#. translators: %1$s: Posts count, %2$s: Item plural, %3$s: Target langs count, %4$s: Total jobs.
-#: assets/build/bulk/index.js:2
-#, js-format
-msgid "%1$s %2$s × %3$s target languages = %4$s jobs"
 msgstr ""
 
 #: assets/build/bulk/index.js:2
@@ -1464,440 +1671,474 @@ msgstr ""
 msgid "Targeting <strong>%s</strong>. Choose target language(s) to translate into:"
 msgstr ""
 
-#: assets/build/bulk/index.js:4
+#. translators: 1: Number of items, 2: Item type label.
+#. translators: 1: Builder name, 2: Unit name.
+#: assets/build/bulk/index.js:5
+#: assets/build/bulk/index.js:7
+#: assets/build/dashboard/index.js:9
+#, js-format
+msgid "%1$s %2$s"
+msgid_plural "%1$s %2$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/build/bulk/index.js:5
 #: assets/build/page/index.js:1
 msgid "Choose a translation provider"
 msgstr ""
 
-#: assets/build/bulk/index.js:4
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:5
+#: assets/build/bulk/index.js:13
 msgid "← Back"
 msgstr ""
 
 #. translators: 1: Number of items followed by the item type, 2: Number of target languages.
-#: assets/build/bulk/index.js:5
+#: assets/build/bulk/index.js:6
 #, js-format
 msgid "Targeting <strong>%1$s</strong> across <strong>%2$s</strong>:"
 msgstr ""
 
 #. translators: %s: Number of languages.
-#: assets/build/bulk/index.js:6
+#: assets/build/bulk/index.js:8
 #, js-format
 msgid "%s language"
 msgid_plural "%s languages"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/build/bulk/index.js:6
-#: assets/build/dashboard/index.js:9
+#. translators: %s: plugin name.
+#: assets/build/bulk/index.js:8
+#: assets/build/dashboard/index.js:10
 #: assets/build/page/index.js:1
-msgid "If <strong class='ts-review-notice-lead'>TranslateSense</strong> making your translation work easier,"
+#, js-format
+msgid "If %s making your translation work easier,"
 msgstr ""
 
-#: assets/build/bulk/index.js:6
-#: assets/build/dashboard/index.js:9
+#: assets/build/bulk/index.js:8
+#: assets/build/dashboard/index.js:10
 #: assets/build/page/index.js:1
 msgid "leave a review on WordPress.org."
 msgstr ""
 
-#: assets/build/bulk/index.js:6
-#: assets/build/dashboard/index.js:9
+#. translators: %s: Plugin brand name.
+#. translators: %s: plugin name.
+#: assets/build/bulk/index.js:8
+#: assets/build/dashboard/index.js:10
 #: assets/build/page/index.js:1
-msgid "TranslateSense Review Notice"
+#, js-format
+msgid "%s Review Notice"
 msgstr ""
 
-#: assets/build/bulk/index.js:6
-#: assets/build/dashboard/index.js:9
+#: assets/build/bulk/index.js:8
+#: assets/build/dashboard/index.js:10
 #: assets/build/page/index.js:1
 msgid "Already Reviewed"
 msgstr ""
 
-#: assets/build/bulk/index.js:6
-#: assets/build/dashboard/index.js:9
+#: assets/build/bulk/index.js:8
+#: assets/build/dashboard/index.js:10
 #: assets/build/page/index.js:1
 msgid "Dismiss"
 msgstr ""
 
-#: assets/build/bulk/index.js:6
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:8
+#: assets/build/bulk/index.js:13
 msgid "Translating content..."
 msgstr ""
 
-#: assets/build/bulk/index.js:6
+#: assets/build/bulk/index.js:8
 msgid "Background Batch:"
 msgstr ""
 
 #. translators: 1: Short batch ID, 2: Finished jobs, 3: Total jobs, 4: Batch status.
-#: assets/build/bulk/index.js:7
+#: assets/build/bulk/index.js:9
 #, js-format
 msgid "Batch %1$s... (%2$s/%3$s done, %4$s)"
 msgstr ""
 
-#: assets/build/bulk/index.js:7
+#: assets/build/bulk/index.js:9
 msgid "Keep Window Open "
 msgstr ""
 
-#: assets/build/bulk/index.js:7
+#: assets/build/bulk/index.js:9
 msgid "Server-Side Translation Active "
 msgstr ""
 
-#: assets/build/bulk/index.js:7
+#: assets/build/bulk/index.js:9
 msgid "Translation is running in your browser session. Navigating away will cancel remaining jobs."
 msgstr ""
 
-#: assets/build/bulk/index.js:7
+#: assets/build/bulk/index.js:9
 msgid "Your translations are processing in the background on the server. You can safely close this window or navigate away at any time."
 msgstr ""
 
 #. translators: %s: Item type in plural, such as posts.
-#: assets/build/bulk/index.js:8
+#: assets/build/bulk/index.js:10
 #, js-format
 msgid "Completed %s"
 msgstr ""
 
 #. translators: %s: Item type in plural, such as posts.
-#: assets/build/bulk/index.js:9
+#: assets/build/bulk/index.js:11
 #, js-format
 msgid "Skipped %s"
 msgstr ""
 
 #. translators: %s: Item type in plural, such as posts.
-#: assets/build/bulk/index.js:10
+#: assets/build/bulk/index.js:12
 #, js-format
 msgid "Failed %s"
 msgstr ""
 
-#: assets/build/bulk/index.js:10
+#: assets/build/bulk/index.js:12
 msgid "Total Characters"
 msgstr ""
 
-#: assets/build/bulk/index.js:10
+#. translators: %s: Formatted number of characters.
+#: assets/build/bulk/index.js:12
+#, js-format
+msgid "%s characters"
+msgstr ""
+
+#: assets/build/bulk/index.js:12
 msgid "Elapsed Time"
 msgstr ""
 
 #. translators: %s: Item singular.
-#: assets/build/bulk/index.js:10
+#: assets/build/bulk/index.js:12
 #, js-format
 msgid "Skip remaining translations for this %s"
 msgstr ""
 
-#: assets/build/bulk/index.js:10
+#: assets/build/bulk/index.js:12
 msgid "Skip Translations"
 msgstr ""
 
 #. translators: %s: Number of failed translations.
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 #, js-format
 msgid "Failed (%s)"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "No Language"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Skipped"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
 #: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
 msgid "Term"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
 #: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
 msgid "Post"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#. translators: 1: Item type label, 2: Item ID.
+#: assets/build/bulk/index.js:13
+#, js-format
+msgid "%1$s #%2$s"
+msgstr ""
+
+#: assets/build/bulk/index.js:13
 msgid "Waiting in queue"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Language not supported"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Failed"
 msgstr ""
 
 #. translators: %1$s: Name, %2$s: Code.
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 #, js-format
 msgid "%1$s (%2$s) — Already Exists"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Click to view details"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Already exist In Trash"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Already exist"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Completed"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Language Not Assigned"
 msgstr ""
 
-#. translators: %s: Target label.
-#: assets/build/bulk/index.js:11
+#. translators: 1: Target label, 2: Plugin brand name.
+#: assets/build/bulk/index.js:13
 #, js-format
-msgid "This %s doesn't have a language assigned in Polylang."
+msgid "This %1$s doesn't have a language assigned in %2$s."
 msgstr ""
 
-#: assets/build/bulk/index.js:11
 #: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:5
 msgid "Assign a language before translating it. Open the editor to select the default language or choose another language."
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "After assigning a language, click Translate Again in the progress modal to translate only failed items."
 msgstr ""
 
 #. translators: %s: Capitalized target.
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 #, js-format
 msgid "Edit %s"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Click to view details and assign a language"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Cancelling..."
 msgstr ""
 
 #. translators: %1$s: Name, %2$s: Code.
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 #, js-format
 msgid "%1$s (%2$s) Error"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
+#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:949
 msgid "Translation failed."
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Click to view error details"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Translating"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Pending..."
 msgstr ""
 
 #. translators: %s: Item singular.
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 #, js-format
 msgid "View translated %s on site"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "View"
 msgstr ""
 
 #. translators: %s: Item singular.
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 #, js-format
 msgid "Edit translated %s"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
 #: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:5
 msgid "Edit"
 msgstr ""
 
 #. translators: %s: Item singular.
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 #, js-format
 msgid "Edit source %s to assign language"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Initiating translation batch..."
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Retrieving active translation batches..."
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Show Failed"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Show Completed"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Show Skip/Exist"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Monitor translation progress"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Retry and translate remaining failed items"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Translate Again"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Translation In Progress..."
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "Done (Reload)"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
 #: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/dashboard/index.js:1
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #: assets/build/page/index.js:1
 #: assets/build/page/index.js:5
+#: assets/js/editor/editor-modal.js:466
 msgid "Close"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "No Active Batches Found"
 msgstr ""
 
-#: assets/build/bulk/index.js:11
+#: assets/build/bulk/index.js:13
 msgid "There are no active translation batches right now. Follow these steps to start bulk translation:"
 msgstr ""
 
 #. translators: %s: Item type in plural, such as Posts.
-#: assets/build/bulk/index.js:12
+#: assets/build/bulk/index.js:14
 #, js-format
 msgid "Select %s"
 msgstr ""
 
+#: assets/build/bulk/index.js:14
+msgid "Posts"
+msgstr ""
+
 #. translators: %s: Item type in plural, in lowercase, such as posts.
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #, js-format
 msgid "Select the %s you want to translate by clicking their checkboxes in the list table."
 msgstr ""
 
-#: assets/build/bulk/index.js:13
-msgid "posts"
-msgstr ""
-
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 msgid "Click the <badge>Bulk Translate</badge> button to select your target languages and translation provider, then start bulk translation."
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 msgid "Are you sure?"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 msgid "Confirm"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 msgid "Skip remaining translations?"
 msgstr ""
 
 #. translators: %s: Item singular.
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #, js-format
 msgid "This will skip the remaining pending translations for this %s in the selected batch. Completed translations will not be affected."
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 msgid "Skip Remaining Translations"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 msgid "Keep Translating"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:5
 msgid "Translation Error"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:5
 msgid "Retry"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:5
 msgid "Copied!"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#. translators: %s: Plugin brand name.
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:5
-msgid "This item doesn't have a language assigned in Polylang."
+#, js-format
+msgid "This item doesn't have a language assigned in %s."
 msgstr ""
 
 #. translators: %s: Title.
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:6
 #, js-format
 msgid "%s Notice"
 msgstr ""
 
 #. translators: %s: Provider id.
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:1
 #, js-format
 msgid "Provider \"%s\" is not registered."
 msgstr ""
 
 #. translators: %s: Title.
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:1
 #, js-format
 msgid "Provider \"%s\" is disabled in settings."
 msgstr ""
 
 #. translators: 1: Source language code, 2: Target language code, 3: AI provider name.
-#: assets/build/bulk/index.js:13
-#: assets/build/bulk/index.js:14
+#. translators: 1: Source language code, 2: Target language code, 3: Provider title.
 #: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:17
+#: assets/build/bulk/index.js:18
 #: assets/build/page/index.js:1
 #, js-format
 msgid "Language pair (%1$s → %2$s) is not supported by %3$s."
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:1
 msgid "Provider availability check failed."
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/page/index.js:1
 msgid "No strings to apply"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/dashboard/index.js:1
 #: assets/build/page/index.js:1
 msgid "API request failed"
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/dashboard/index.js:1
 #: assets/build/page/index.js:1
 #, js-format
@@ -1905,199 +2146,254 @@ msgid "Network error: %s"
 msgstr ""
 
 #. translators: %1$s: Status, %2$s: Status text.
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:15
 #: assets/build/dashboard/index.js:1
 #: assets/build/page/index.js:1
 #, js-format
 msgid "HTTP Error %1$s: %2$s"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#. translators: %s: Post ID.
+#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
+#, js-format
+msgid "Failed #%s"
+msgstr ""
+
+#. translators: 1: Post title, 2: Target language code, 3: Progress percentage.
+#: assets/build/bulk/index.js:16
+#, js-format
+msgid "Extracting strings for %1$s (%2$s)... (%3$s%%)"
+msgstr ""
+
+#: assets/build/bulk/index.js:16
+msgid "Built-in AI translation is unavailable in this browser session."
+msgstr ""
+
+#: assets/build/bulk/index.js:16
+msgid "Built-in AI translation provider is not registered."
+msgstr ""
+
+#: assets/build/bulk/index.js:17
+#: assets/build/bulk/index.js:18
+#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:897
+msgid "Built-in AI"
+msgstr ""
+
+#. translators: 1: Total strings count, 2: Post title, 3: Target language code, 4: Progress percentage.
+#: assets/build/bulk/index.js:19
+#, js-format
+msgid "Translating %1$s strings on-device for %2$s (%3$s)... (%4$s%%)"
+msgstr ""
+
+#. translators: %s: Total strings count.
+#: assets/build/bulk/index.js:19
+#, js-format
+msgid "0/%s strings translated"
+msgstr ""
+
+#. translators: %s: Total strings count.
+#: assets/build/bulk/index.js:19
+#, js-format
+msgid "Translating 0/%s strings..."
+msgstr ""
+
+#. translators: 1: Post title, 2: Target language code, 3: Completed string count, 4: Total strings count, 5: Overall percentage.
+#: assets/build/bulk/index.js:20
+#, js-format
+msgid "Translating on-device: %1$s (%2$s) - string %3$s of %4$s (%5$s%%)"
+msgstr ""
+
+#. translators: 1: Completed string count, 2: Total strings count, 3: Post percentage.
+#: assets/build/bulk/index.js:21
+#, js-format
+msgid "Translating string %1$s of %2$s (%3$s%%)"
+msgstr ""
+
+#. translators: 1: Completed string count, 2: Total strings count, 3: Post percentage.
+#: assets/build/bulk/index.js:22
+#, js-format
+msgid "Translating string %1$s of %2$s (%3$s%%)..."
+msgstr ""
+
+#: assets/build/bulk/index.js:22
+msgid "Saving translated term to WordPress..."
+msgstr ""
+
+#: assets/build/bulk/index.js:22
+msgid "Saving translated media to WordPress..."
+msgstr ""
+
+#: assets/build/bulk/index.js:22
+msgid "Saving translated post to WordPress..."
+msgstr ""
+
+#. translators: 1: Post title, 2: Target language code.
+#: assets/build/bulk/index.js:23
+#, js-format
+msgid "Saving %1$s (%2$s) to WordPress..."
+msgstr ""
+
+#. translators: %s: Item title.
+#: assets/build/bulk/index.js:23
+#, js-format
+msgid "Extracting strings for %s..."
+msgstr ""
+
+#. translators: %s: Item title.
+#: assets/build/bulk/index.js:23
+#, js-format
+msgid "Translating %s..."
+msgstr ""
+
+#. translators: 1: Post title, 2: Target language code, 3: Progress percentage.
+#: assets/build/bulk/index.js:24
+#, js-format
+msgid "Translating %1$s (%2$s)... (%3$s%%)"
+msgstr ""
+
+#. translators: %s: Error message.
+#: assets/build/bulk/index.js:24
+#, js-format
+msgid "Failed: %s"
+msgstr ""
+
+#: assets/build/bulk/index.js:24
+msgid "Processing..."
+msgstr ""
+
+#: assets/build/bulk/index.js:24
+msgid "Initializing..."
+msgstr ""
+
+#: assets/build/bulk/index.js:24
 #: assets/build/page/index.js:5
 msgid "On-device"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
 #: assets/build/page/index.js:5
 msgid "View Error"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
 #: assets/build/dashboard/index.js:3
 #: assets/build/page/index.js:5
 msgid "Activate Provider"
 msgstr ""
 
 #. translators: %s: Progress percentage.
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
 #, js-format
 msgid "Translating content in background... (%s%%)"
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
 msgid "No active translation batches."
 msgstr ""
 
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
 msgid "Failed to load active translation batches."
 msgstr ""
 
-#. translators: %1$s: Runtime label, %2$s: Initial percentage.
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
+msgid "on-device translation"
+msgstr ""
+
+#: assets/build/bulk/index.js:24
+msgid "translation"
+msgstr ""
+
+#. translators: 1: Runtime label, 2: Initial percentage.
+#: assets/build/bulk/index.js:24
 #, js-format
 msgid "Starting %1$s... (%2$s%%)"
 msgstr ""
 
 #. translators: %s: Runtime label.
-#: assets/build/bulk/index.js:13
+#: assets/build/bulk/index.js:24
 #, js-format
 msgid "Starting %s..."
 msgstr ""
 
-#. translators: %s: Post title.
-#: assets/build/bulk/index.js:13
-#, js-format
-msgid "Translating %s..."
-msgstr ""
-
-#. translators: %s: Post title.
-#: assets/build/bulk/index.js:13
-#, js-format
-msgid "Extracting strings for %s..."
-msgstr ""
-
-#. translators: %1$s: Post title, %2$s: Dynamic value, %3$s: Job start percentage.
-#: assets/build/bulk/index.js:13
-#, js-format
-msgid "Translating %1$s (%2$s)... (%3$s%%)"
-msgstr ""
-
-#. translators: %1$s: Post title, %2$s: Dynamic value, %3$s: Job start percentage.
-#: assets/build/bulk/index.js:13
-#, js-format
-msgid "Extracting strings for %1$s (%2$s)... (%3$s%%)"
-msgstr ""
-
-#: assets/build/bulk/index.js:13
-msgid "Built-in AI translation provider is not registered."
-msgstr ""
-
-#: assets/build/bulk/index.js:14
-#: assets/build/bulk/index.js:15
-#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:897
-msgid "Built-in AI"
-msgstr ""
-
-#. translators: %1$s: Total strings, %2$s: Post title, %3$s: Dynamic value, %4$s: Extract done percentage.
-#: assets/build/bulk/index.js:15
-#, js-format
-msgid "Translating %1$s strings on-device for %2$s (%3$s)... (%4$s%%)"
-msgstr ""
-
-#. translators: %s: Total strings.
-#: assets/build/bulk/index.js:15
-#, js-format
-msgid "0/%s strings translated"
-msgstr ""
-
-#. translators: %s: Total strings.
-#: assets/build/bulk/index.js:15
-#, js-format
-msgid "Translating 0/%s strings..."
-msgstr ""
-
-#. translators: %1$s: Post title, %2$s: Dynamic value, %3$s: Completed strings, %4$s: Total strings, %5$s: Overall percentage.
-#: assets/build/bulk/index.js:15
-#, js-format
-msgid "Translating on-device: %1$s (%2$s) - string %3$s of %4$s (%5$s%%)"
-msgstr ""
-
-#. translators: %1$s: Completed strings, %2$s: Total strings, %3$s: Post percentage.
-#: assets/build/bulk/index.js:15
-#, js-format
-msgid "Translating string %1$s of %2$s (%3$s%%)"
-msgstr ""
-
-#. translators: %1$s: Completed strings, %2$s: Total strings, %3$s: Post percentage.
-#: assets/build/bulk/index.js:15
-#, js-format
-msgid "Translating string %1$s of %2$s (%3$s%%)..."
-msgstr ""
-
-#. translators: %1$s: Post title, %2$s: Dynamic value.
-#: assets/build/bulk/index.js:15
-#, js-format
-msgid "Saving %1$s (%2$s) to WordPress..."
-msgstr ""
-
-#: assets/build/bulk/index.js:15
-msgid "Saving translated term to WordPress..."
-msgstr ""
-
-#: assets/build/bulk/index.js:15
-msgid "Saving translated post to WordPress..."
-msgstr ""
-
-#. translators: %s: Error message.
-#: assets/build/bulk/index.js:15
+#. translators: %s: Failed job count.
+#: assets/build/bulk/index.js:24
 #, js-format
 msgid "Completed with %s errors."
 msgstr ""
 
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 msgid "All translations completed successfully!"
 msgstr ""
 
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
+msgid "Error: No job found"
+msgstr ""
+
+#: assets/build/bulk/index.js:24
+msgid "No job found"
+msgstr ""
+
+#. translators: %s: Item type.
+#: assets/build/bulk/index.js:24
+#, js-format
+msgid "No job found to translate %s in selected languages."
+msgstr ""
+
+#: assets/build/bulk/index.js:24
 msgid "Translation completed!"
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 #, js-format
 msgid "Error: %s"
 msgstr ""
 
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 msgid "Batch Creation Error"
 msgstr ""
 
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 msgid "Skip Failed"
 msgstr ""
 
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 msgid "Could not skip translations."
 msgstr ""
 
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 msgid "Restarting failed translations..."
 msgstr ""
 
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 msgid "Failed to retry translations."
 msgstr ""
 
 #. translators: %s: Retried count.
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 #, js-format
 msgid "Restarted %s translation job(s)..."
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 #, js-format
 msgid "Retry failed: %s"
 msgstr ""
 
 #. translators: %s: Item plural.
-#: assets/build/bulk/index.js:15
+#: assets/build/bulk/index.js:24
 #, js-format
 msgid "Please select %s first."
 msgstr ""
 
+#. translators: %s: plugin name.
+#. translators: %s: Brand name.
 #: assets/build/dashboard/index.js:1
-msgid "TranslateSense Logo"
+#: assets/build/dashboard/index.js:2
+#, js-format
+msgid "%s Logo"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
@@ -2106,6 +2402,12 @@ msgstr ""
 
 #: assets/build/dashboard/index.js:1
 msgid "Support"
+msgstr ""
+
+#. translators: %s: Formatted number of cached strings.
+#: assets/build/dashboard/index.js:1
+#, js-format
+msgid "%s Strings"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
@@ -2142,8 +2444,10 @@ msgstr ""
 msgid "Active Packages"
 msgstr ""
 
+#. translators: %s: Brand name.
 #: assets/build/dashboard/index.js:1
-msgid "More by Dragwyb"
+#, js-format
+msgid "More by %s"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
@@ -2175,7 +2479,7 @@ msgid "Click to Chat"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Clear Cache"
 msgstr ""
 
@@ -2201,16 +2505,10 @@ msgstr ""
 msgid "Yes, Confirm & Clear Cache"
 msgstr ""
 
+#. translators: %s: Brand name.
 #: assets/build/dashboard/index.js:2
-msgid "Dragwyb Logo"
-msgstr ""
-
-#: assets/build/dashboard/index.js:2
-msgid "Dragwyb"
-msgstr ""
-
-#: assets/build/dashboard/index.js:2
-msgid "Built with ❤️ by Dragwyb"
+#, js-format
+msgid "Built with ❤️ by %s"
 msgstr ""
 
 #: assets/build/dashboard/index.js:2
@@ -2225,13 +2523,15 @@ msgstr ""
 msgid "Refresh Counts"
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/build/dashboard/index.js:2
-#: assets/build/dashboard/index.js:9
-msgid "Clear Entire TranslateSense Cache"
+#: assets/build/dashboard/index.js:10
+#, js-format
+msgid "Clear Entire %s Cache"
 msgstr ""
 
 #: assets/build/dashboard/index.js:2
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Permanently purges ALL translated sentences, extracted source strings, widget mapping packages, and bulk batch logs."
 msgstr ""
 
@@ -2257,27 +2557,23 @@ msgid "Save Settings"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-msgid "Gutenberg"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
 msgid "Classic"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
-msgid "Elementor"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
 msgid "Translation method"
 msgstr ""
 
+#. translators: %s: Editor brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Gutenberg Block Editor Translation"
+#, js-format
+msgid "%s Block Editor Translation"
 msgstr ""
 
+#. translators: %s: Editor brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Follow these simple steps to translate your Gutenberg posts and pages while preserving all blocks and formatting."
+#, js-format
+msgid "Follow these simple steps to translate your %s posts and pages while preserving all blocks and formatting."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2292,8 +2588,10 @@ msgstr ""
 msgid "Navigate to Pages → All Pages and click the + (Add Language) icon in the page row."
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Pages list showing the + (Add Language) icon in Polylang columns"
+#, js-format
+msgid "Pages list showing the + (Add Language) icon in %s columns"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2308,24 +2606,35 @@ msgstr ""
 msgid "Automatic Translation dialog with Continue to Translate button"
 msgstr ""
 
+#. translators: %s: Editor brand name.
+#. translators: %s: Page builder brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Open Page in Gutenberg"
+#, js-format
+msgid "Open Page in %s"
 msgstr ""
 
+#. translators: %s: Editor brand name.
 #: assets/build/dashboard/index.js:3
-msgid "If the popup does not appear or was closed, open the translated page in Gutenberg."
+#, js-format
+msgid "If the popup does not appear or was closed, open the translated page in %s."
 msgstr ""
 
+#. translators: %s: plugin name.
 #: assets/build/dashboard/index.js:3
-msgid "Locate TranslateSense Metabox"
+#, js-format
+msgid "Locate %s Metabox"
 msgstr ""
 
+#. translators: 1: plugin name, 2: multilingual plugin name.
 #: assets/build/dashboard/index.js:3
-msgid "Locate the TranslateSense metabox in the right sidebar, above the Polylang language metabox."
+#, js-format
+msgid "Locate the %1$s metabox in the right sidebar, above the %2$s language metabox."
 msgstr ""
 
+#. translators: 1: plugin name, 2: multilingual plugin name.
 #: assets/build/dashboard/index.js:3
-msgid "Right editor sidebar with TranslateSense metabox above Polylang"
+#, js-format
+msgid "Right editor sidebar with %1$s metabox above %2$s"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2372,12 +2681,16 @@ msgstr ""
 msgid "Classic Editor support includes WooCommerce content and supported custom post types."
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Navigate to the Pages, Products, or relevant custom post type listing where the content you want to translate is located, then click the + (Add Language) icon in the Polylang columns."
+#, js-format
+msgid "Navigate to the Pages, Products, or relevant custom post type listing where the content you want to translate is located, then click the + (Add Language) icon in the %s columns."
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/build/dashboard/index.js:3
-msgid "WordPress content list showing the + (Add Language) icon in Polylang columns"
+#, js-format
+msgid "WordPress content list showing the + (Add Language) icon in %s columns"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2396,8 +2709,10 @@ msgstr ""
 msgid "Locate Auto Translate Button"
 msgstr ""
 
+#. translators: %s: plugin name.
 #: assets/build/dashboard/index.js:3
-msgid "Find the TranslateSense Auto Translate button above the Add Media button in the WYSIWYG editor."
+#, js-format
+msgid "Find the %s Auto Translate button above the Add Media button in the WYSIWYG editor."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2408,12 +2723,16 @@ msgstr ""
 msgid "Click Auto Translate to initialize content extraction."
 msgstr ""
 
+#. translators: %s: Page builder brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Elementor Page Builder Translation"
+#, js-format
+msgid "%s Page Builder Translation"
 msgstr ""
 
+#. translators: %s: Page builder brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Translate visual Elementor layouts, custom widgets, and styled sections seamlessly without losing design hierarchy."
+#, js-format
+msgid "Translate visual %s layouts, custom widgets, and styled sections seamlessly without losing design hierarchy."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2432,24 +2751,26 @@ msgstr ""
 msgid "Continue using the initial automatic translation popup."
 msgstr ""
 
+#. translators: %s: Page builder brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Open Page in Elementor"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
-msgid "If the popup does not appear or was closed, open page in Elementor Editor."
+#, js-format
+msgid "If the popup does not appear or was closed, open page in %s Editor."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
 msgid "Locate Header Button"
 msgstr ""
 
+#. translators: %s: Page builder brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Locate Auto Translate in the Elementor editor header."
+#, js-format
+msgid "Locate Auto Translate in the %s editor header."
 msgstr ""
 
+#. translators: 1: Page builder brand name, 2: plugin name.
 #: assets/build/dashboard/index.js:3
-msgid "Elementor header panel with TranslateSense Auto Translate button"
+#, js-format
+msgid "%1$s header panel with %2$s Auto Translate button"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2556,8 +2877,10 @@ msgstr ""
 msgid "Review successful, failed and incomplete translations after completion."
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Translations are linked in Polylang automatically. Taxonomies, categories, and post meta are synchronized."
+#, js-format
+msgid "Translations are linked in %s automatically. Taxonomies, categories, and post meta are synchronized."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2580,26 +2903,34 @@ msgstr ""
 msgid "Documentation & Workflow Guide"
 msgstr ""
 
-#. translators: %s: Dynamic value.
+#. translators: 1: Plugin brand name, 2: Number of languages.
 #: assets/build/dashboard/index.js:3
 #, js-format
-msgid "Polylang Connected (%s Languages)"
+msgid "%1$s Connected (%2$s Languages)"
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Polylang Inactive"
+#, js-format
+msgid "%s Inactive"
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Welcome to TranslateSense 👋"
+#, js-format
+msgid "Welcome to %s 👋"
 msgstr ""
 
+#. translators: 1: Plugin brand name, 2: Multilingual plugin, 3: First editor, 4: Second editor.
 #: assets/build/dashboard/index.js:3
-msgid "TranslateSense is a high-performance automated translation suite built for WordPress & Polylang. It preserves your exact layout and styling across Gutenberg, Classic Editor & Elementor while utilizing a 4-tier database cache to eliminate duplicate AI token costs."
+#, js-format
+msgid "%1$s is a high-performance automated translation suite built for WordPress & %2$s. It preserves your exact layout and styling across %3$s, Classic Editor & %4$s while utilizing a 4-tier database cache to eliminate duplicate AI token costs."
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/build/dashboard/index.js:3
-msgid "TranslateSense Architecture & Token Savings"
+#, js-format
+msgid "%s Architecture & Token Savings"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2614,8 +2945,10 @@ msgstr ""
 msgid "Structural Tag Protection"
 msgstr ""
 
+#. translators: %s: Page builder brand name.
 #: assets/build/dashboard/index.js:3
-msgid "HTML tags, block comments, and shortcodes are shielded before translation, preventing AI from breaking your styling, links, or Elementor widgets."
+#, js-format
+msgid "HTML tags, block comments, and shortcodes are shielded before translation, preventing AI from breaking your styling, links, or %s widgets."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2630,12 +2963,10 @@ msgstr ""
 msgid "Configure AI Settings"
 msgstr ""
 
+#. translators: %s: Builder name.
 #: assets/build/dashboard/index.js:3
-msgid "View Gutenberg Blocks"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
-msgid "View Elementor Widgets"
+#, js-format
+msgid "%s Blocks Config"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2644,6 +2975,30 @@ msgstr ""
 
 #: assets/build/dashboard/index.js:3
 msgid "Go to Posts (Bulk Translate) ↗"
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+msgid "Fast & Cost-Effective"
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+msgid "Flagship Reasoning"
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+msgid "Legacy"
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+msgid "High Speed & Quality"
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+msgid "Fast & Efficient"
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+msgid "Deep Context"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2678,8 +3033,10 @@ msgstr ""
 msgid "Connect in WP Connectors ↗"
 msgstr ""
 
+#. translators: %s: Provider brand name.
 #: assets/build/dashboard/index.js:3
-msgid "WordPress AI Connector plugin for OpenAI is installed but inactive."
+#, js-format
+msgid "WordPress AI Connector plugin for %s is installed but inactive."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2690,12 +3047,36 @@ msgstr ""
 msgid "Configured"
 msgstr ""
 
+#. translators: %s: Provider company name.
 #: assets/build/dashboard/index.js:3
-msgid "Managed natively via WordPress AI Client (Google)."
+#, js-format
+msgid "Managed natively via WordPress AI Client (%s)."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-msgid "WordPress AI Connector plugin for Google Gemini is installed but inactive."
+msgid "The language code of the original text (e.g. English: en)."
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+msgid "The language code of the target language (e.g. Hindi: hi)."
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+msgid "The total number of text items to translate."
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+msgid "The text content to translate, provided in JSON format."
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+msgid "(Optional) Replace this token with a hyphen (-) in the translated content. This prevents hyphens from being removed or changed by the AI, ensuring proper formatting in your website content. Use it for any text that requires hyphens in the final output."
+msgstr ""
+
+#. translators: %s: Placeholder token name.
+#: assets/build/dashboard/index.js:3
+#, js-format
+msgid "Insert %s into prompt template"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2714,24 +3095,10 @@ msgstr ""
 msgid "— Select Default —"
 msgstr ""
 
+#. translators: %s: Provider brand name.
 #: assets/build/dashboard/index.js:3
-msgid "Chrome Built-in AI"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
-msgid "OpenAI (ChatGPT)"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
-msgid "Google Gemini AI"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
-msgid "OpenAI"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
-msgid "Enable/Disable OpenAI"
+#, js-format
+msgid "Enable/Disable %s"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2755,10 +3122,6 @@ msgid "Translation Model"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-msgid "Enable/Disable Gemini"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
 msgid "Ultra-fast contextual multilingual models by Google with massive token windows and excellent localization fluency."
 msgstr ""
 
@@ -2767,19 +3130,13 @@ msgid "Gemini API Key"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-msgid "AIzaSy..."
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
 msgid "Local & Free"
 msgstr ""
 
+#. translators: %s: Browser version name.
 #: assets/build/dashboard/index.js:3
-msgid "Enable/Disable Chrome Built-in AI"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
-msgid "100% private on-device local translation using Chrome 128+ built-in Translation API. Zero cloud latency and zero API cost."
+#, js-format
+msgid "100% private on-device local translation using %s built-in Translation API. Zero cloud latency and zero API cost."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
@@ -2863,143 +3220,143 @@ msgid "0.7 - 1.0: Creative & Fluid (More expressive variation)"
 msgstr ""
 
 #: assets/build/dashboard/index.js:4
-msgid "Create Post Settings"
+msgid "AI Prompt"
 msgstr ""
 
+#. translators: 1: First provider name, 2: Second provider name.
 #: assets/build/dashboard/index.js:4
-msgid "Configure default post status and URL slug handling applied during bulk translation."
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "Post Status"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "Status for created posts in bulk translation (Draft or Publish)."
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "Draft (Default)"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "Publish"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "Slug Translation"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "KEEP ORIGINAL"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "TITLE BASED"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "TRANSLATE SLUG"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "How URL permalinks/slugs are generated for translated posts."
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "Translate Slug (Default)"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "Generate from Translated Title"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "Keep Original Slug"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "AI Prompt Engineering Studio"
-msgstr ""
-
-#: assets/build/dashboard/index.js:4
-msgid "Customize system instructions, tone, and HTML formatting constraints delivered to OpenAI and Gemini."
+#, js-format
+msgid "Customize system instructions, tone, and HTML formatting constraints delivered to %1$s and %2$s."
 msgstr ""
 
 #: assets/build/dashboard/index.js:4
 msgid "Click to insert token:"
 msgstr ""
 
-#. translators: %s: Token.
-#: assets/build/dashboard/index.js:4
-#, js-format
-msgid "Insert %s into prompt template"
-msgstr ""
-
 #: assets/build/dashboard/index.js:4
 msgid "Enter custom prompt instructions..."
 msgstr ""
 
-#. translators: %1$s: Number of items, %2$s: Dynamic value.
-#: assets/build/dashboard/index.js:4
+#. translators: 1: Character count, 2: Line count.
+#: assets/build/dashboard/index.js:5
 #, js-format
 msgid "%1$s characters • %2$s lines"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
+#: assets/build/dashboard/index.js:5
 msgid "Prompt template copied to clipboard!"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
+#: assets/build/dashboard/index.js:5
 msgid "Copy Prompt"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
+#: assets/build/dashboard/index.js:5
 msgid "Reset to Default"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-msgid "Multilingual Setup (Polylang)"
+#: assets/build/dashboard/index.js:5
+msgid "Create Post Settings"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-msgid "Active languages detected from Polylang integration for full-site automatic and editor translations."
+#: assets/build/dashboard/index.js:5
+msgid "Configure default post status and URL slug handling applied during bulk translation."
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
+#: assets/build/dashboard/index.js:5
+msgid "Post Status"
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "Status for created posts in bulk translation (Draft or Publish)."
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "Draft (Default)"
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "Publish"
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "Slug Translation"
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "KEEP ORIGINAL"
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "TITLE BASED"
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "TRANSLATE SLUG"
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "How URL permalinks/slugs are generated for translated posts."
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "Translate Slug (Default)"
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "Generate from Translated Title"
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
+msgid "Keep Original Slug"
+msgstr ""
+
+#. translators: %s: Plugin brand name.
+#: assets/build/dashboard/index.js:5
+#, js-format
+msgid "Multilingual Setup (%s)"
+msgstr ""
+
+#. translators: %s: Plugin brand name.
+#: assets/build/dashboard/index.js:5
+#, js-format
+msgid "Active languages detected from %s integration for full-site automatic and editor translations."
+msgstr ""
+
+#: assets/build/dashboard/index.js:5
 msgid "Manage Languages ↗"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
+#: assets/build/dashboard/index.js:5
 msgid "DEFAULT"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:5
+#: assets/build/dashboard/index.js:8
 msgid "Supported"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
+#: assets/build/dashboard/index.js:5
 msgid "Custom"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:5
+#: assets/build/dashboard/index.js:8
 msgid "Unsupported"
 msgstr ""
 
 #. translators: %s: Widget category name.
-#: assets/build/dashboard/index.js:5
+#: assets/build/dashboard/index.js:6
 #, js-format
 msgid "Category: %s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
+#: assets/build/dashboard/index.js:6
 msgid "Standard"
 msgstr ""
 
 #. translators: %s: Number of fields to translate.
-#: assets/build/dashboard/index.js:6
+#: assets/build/dashboard/index.js:7
 #, js-format
 msgid "%s Translate Field"
 msgid_plural "%s Translate Fields"
@@ -3007,440 +3364,463 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: Number of fields that are not translated.
-#: assets/build/dashboard/index.js:6
 #: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 #, js-format
 msgid "%s No Translate"
 msgstr ""
 
-#. translators: %s: XPath expression.
-#: assets/build/dashboard/index.js:6
+#. translators: %s: Number of XPaths.
 #: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 #, js-format
-msgid "XPath: %s"
-msgstr ""
+msgid "%s XPath"
+msgid_plural "%s XPaths"
+msgstr[0] ""
+msgstr[1] ""
 
-#. translators: %s: Number of items.
-#: assets/build/dashboard/index.js:6
 #: assets/build/dashboard/index.js:7
-#, js-format
-msgid "%s XPaths"
-msgstr ""
-
-#: assets/build/dashboard/index.js:6
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Edit Config"
 msgstr ""
 
-#: assets/build/dashboard/index.js:6
 #: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Generate"
 msgstr ""
 
-#. translators: %s: Number of fields to translate.
 #: assets/build/dashboard/index.js:7
+msgid "standard"
+msgstr ""
+
+#. translators: %s: Number of fields to translate.
+#: assets/build/dashboard/index.js:8
 #, js-format
 msgid "%s Translate field"
 msgid_plural "%s Translate fields"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/build/dashboard/index.js:7
-msgid "Edit XML rule directly"
+#. translators: %s: XML text.
+#: assets/build/dashboard/index.js:8
+#, js-format
+msgid "Edit %s rule directly"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
-msgid "Generate XML configuration rule"
+#. translators: %s: XML text.
+#: assets/build/dashboard/index.js:8
+#, js-format
+msgid "Generate %s configuration rule"
+msgstr ""
+
+#: assets/build/dashboard/index.js:8
+msgid "blocks"
+msgstr ""
+
+#: assets/build/dashboard/index.js:8
+msgid "widgets"
 msgstr ""
 
 #. translators: %1$s: Start idx, %2$s: End idx, %3$s: Total items, %4$s: Unit.
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 #, js-format
 msgid "Showing %1$s–%2$s of %3$s %4$s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "< Prev"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Next >"
 msgstr ""
 
 #. translators: %1$s: Builder name, %2$s: Unit name.
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 #, js-format
 msgid "Search %1$s %2$s..."
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "All Categories"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "All Statuses"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Custom Config"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Name (A to Z)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Name (Z to A)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Fields (High to Low)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Fields (Low to High)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Status (Supported first)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Grid"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "List"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Reset"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 msgid "Opening..."
 msgstr ""
 
 #. translators: %s: Builder name.
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 #, js-format
 msgid "Generate %s Config"
 msgstr ""
 
 #. translators: %s: Builder name.
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
 #, js-format
 msgid "Edit %s Config"
 msgstr ""
 
 #. translators: %s: Name of the item type, such as widgets or blocks.
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:9
 #, js-format
 msgid "No matching %s found for the selected filters."
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:9
 msgid "CATEGORY"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:9
 msgid "MAPPED FIELDS"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:9
 msgid "STATUS"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:9
 msgid "ACTIONS"
 msgstr ""
 
 #. translators: %s: Name of the item type, such as widgets or blocks.
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #, js-format
 msgid "No matching %s found."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Are you sure you want to proceed?"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Clear Translations Cache (Memory)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Removing this cache means repeated texts and previously translated sentences will call AI again, incurring additional token usage."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Clear Central Source Strings Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Removes extracted source strings from local memory index. Strings will be re-extracted when translating posts."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Clear Translation Logs & Batches"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Permanently clears historical background batch logs, error reports, and translation execution time records."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Clear Block & Widget Packages"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Post-level widget/block mappings will be cleared and regenerated automatically during the next translation.."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "TOTAL CACHED DATABASE RECORDS"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Across Translation Memory, Source Strings, Bulk Logs & Widget Packages"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Translations:"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Strings:"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Packages:"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Logs:"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Translations Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "AI Translation Memory"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Active & Caching"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Empty"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "translated string pairs"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Stores previously translated sentences mapped to target languages and MD5 hashes. Eliminates duplicate AI queries when retranslating pages or encountering repeated texts."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Clear Translations Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Strings Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Central Translation Memory"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Active & Indexed"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "unique source strings"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Stores normalized source strings extracted from your blocks and widgets with their respective MD5 hashes as central Translation Memory index references."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Clear Strings Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Translation Logs & Queue"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Bulk History & Batches"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Logged"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "No Logs"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "queue & history records"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Stores bulk translation batch entries, execution time statistics, completed/failed statuses, and background queue records for historical auditing."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Clear Translation Logs"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Packages Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Block & Widget Mapping Context"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Active & Linked"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "mapped field packages"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Maintains associations between specific post IDs, editor types, widget keys, and string hashes. Allows instant reconstruction of translated layouts without reparsing."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Clear Packages Cache"
 msgstr ""
 
 #. translators: %1$s: Name, %2$s: Dynamic value.
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #, js-format
-msgid "Configure XML: %1$s (%2$s)"
+msgid "Configure %1$s (%2$s)"
 msgstr ""
 
-#. translators: %s: Dynamic value.
-#: assets/build/dashboard/index.js:9
+#. translators: 1: Builder name, 2: Format name.
+#: assets/build/dashboard/index.js:10
 #, js-format
-msgid "Edit %s Custom XML Configuration"
+msgid "Edit %1$s Custom %2$s Configuration"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Specify translation mappings and child <xpath> tags for GUTENBERG. When saved, this updates the active configuration."
 msgstr ""
 
 #. translators: %s: Dynamic value.
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #, js-format
 msgid "Specify translation mappings for %s. When saved, this updates the active configuration."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Save Config"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Something went wrong while fetching the data."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Settings saved successfully!"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Failed to save settings"
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #, js-format
 msgid "Error saving settings: %s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #: assets/build/page/index.js:5
 msgid "Unknown error"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Cache statistics refreshed successfully!"
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #, js-format
 msgid "Failed to refresh cache stats: %s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Cache cleared successfully!"
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #, js-format
 msgid "Failed to clear cache: %s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#. translators: %s: plugin name.
+#: assets/build/dashboard/index.js:10
+#, js-format
+msgid "Loading %s Dashboard..."
+msgstr ""
+
+#: assets/build/dashboard/index.js:10
 msgid "Dashboard Tabs"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Home"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "General Settings"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
-msgid "Gutenberg Blocks"
+#. translators: %s: Editor brand name.
+#: assets/build/dashboard/index.js:10
+#, js-format
+msgid "%s Blocks"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
-msgid "Elementor Widgets"
+#. translators: %s: Page builder brand name.
+#: assets/build/dashboard/index.js:10
+#, js-format
+msgid "%s Widgets"
 msgstr ""
 
 #. translators: %s: Page builder name.
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #, js-format
 msgid "Opening %s Editor sandbox... Add widget with placeholder 'Translate This Content'."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 msgid "Sandbox generated, but no editor URL was returned."
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:10
 #, js-format
 msgid "Failed to open mapping sandbox: %s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
-msgid "XML configuration saved successfully!"
-msgstr ""
-
-#. translators: %s: Error message.
-#: assets/build/dashboard/index.js:9
+#. translators: %s: XML text.
+#: assets/build/dashboard/index.js:10
 #, js-format
-msgid "Error saving XML: %s"
+msgid "%s configuration saved successfully!"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#. translators: %1$s: XML text, %2$s: Error message.
+#: assets/build/dashboard/index.js:10
+#, js-format
+msgid "Error saving %1$s: %2$s"
+msgstr ""
+
+#: assets/build/dashboard/index.js:10
 msgid "Validation error"
 msgstr ""
 
@@ -3449,10 +3829,11 @@ msgid "Translation failed or empty"
 msgstr ""
 
 #: assets/build/page/index.js:1
-msgid "Translations Applied"
+msgid "Translation Applied"
 msgstr ""
 
 #: assets/build/page/index.js:1
+#: assets/js/editor/editor-modal.js:412
 msgid "Translate Page Content"
 msgstr ""
 
@@ -3469,20 +3850,27 @@ msgid "Automatically translate this page with AI while keeping your design and f
 msgstr ""
 
 #: assets/build/page/index.js:1
+#: assets/js/editor/editor-modal.js:447
 msgid "Select Provider"
 msgstr ""
 
 #: assets/build/page/index.js:1
+#: assets/js/editor/editor-modal.js:452
 msgid "Start Translation"
 msgstr ""
 
 #: assets/build/page/index.js:1
 #: assets/build/page/index.js:4
+#: assets/js/editor/editor-modal.js:457
 msgid "Apply to Page"
 msgstr ""
 
 #: assets/build/page/index.js:1
 msgid "Choose Translation Provider"
+msgstr ""
+
+#: assets/build/page/index.js:1
+msgid "Search..."
 msgstr ""
 
 #: assets/build/page/index.js:1
@@ -3571,8 +3959,10 @@ msgstr ""
 msgid "%s custom fields found:"
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/build/page/index.js:5
-msgid "Not translated because Polylang Custom Fields Synchronization is enabled."
+#, js-format
+msgid "Not translated because %s Custom Fields Synchronization is enabled."
 msgstr ""
 
 #: assets/build/page/index.js:5
@@ -3629,6 +4019,12 @@ msgstr ""
 msgid "Translation Completed (%1$s/%2$s)"
 msgstr ""
 
+#. translators: %1$s: Completed count, %2$s: Failed count.
+#: assets/build/page/index.js:5
+#, js-format
+msgid "%1$s translated, %2$s untranslated"
+msgstr ""
+
 #. translators: %s: Number of untranslated strings.
 #: assets/build/page/index.js:6
 #, js-format
@@ -3636,6 +4032,18 @@ msgid "Re-translating %s untranslated string..."
 msgid_plural "Re-translating %s untranslated strings..."
 msgstr[0] ""
 msgstr[1] ""
+
+#. translators: %1$s: Retried count, %2$s: Total failed count.
+#: assets/build/page/index.js:6
+#, js-format
+msgid "%1$s of %2$s retried"
+msgstr ""
+
+#. translators: %1$s: Retried count, %2$s: Total failed count, %3$s: Succeeded count.
+#: assets/build/page/index.js:6
+#, js-format
+msgid "%1$s of %2$s retried (%3$s succeeded)"
+msgstr ""
 
 #: assets/build/page/index.js:6
 msgid "✓ All Strings Translated"
@@ -3655,13 +4063,31 @@ msgstr ""
 msgid "Translations applied to Classic Editor successfully!"
 msgstr ""
 
+#. translators: %s: Editor name.
+#: assets/js/editor/editor-modal.js:304
+#: assets/js/editor/editor-modal.js:469
+#, js-format
+msgid "Translate in %s"
+msgstr ""
+
+#. translators: %s: Editor name.
+#: assets/js/editor/editor-modal.js:413
+#, js-format
+msgid "%s Page Translation"
+msgstr ""
+
 #. translators: %s: Name of the editor the page was created in, such as Elementor or Gutenberg.
 #: assets/js/editor/editor-modal.js:425
 #, js-format
 msgid "This page was created in %1$s. Click Translate to open this page in the %2$s editor to start translation, or click Close to skip."
 msgstr ""
 
-#: assets/js/editor/gutenberg.js:652
+#: assets/js/editor/editor-modal.js:506
+#: assets/js/editor/editor-modal.js:518
+msgid "Opening Elementor..."
+msgstr ""
+
+#: assets/js/editor/gutenberg.js:646
 msgid "✨ Source post content translated and inserted into Gutenberg successfully!"
 msgstr ""
 
@@ -3723,6 +4149,35 @@ msgstr ""
 msgid "Translation Initialization Error"
 msgstr ""
 
+#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:237
+#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:246
+msgid "Supported Languages"
+msgstr ""
+
+#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:239
+msgid "Edge AI Setup Guide"
+msgstr ""
+
+#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:241
+msgid "Edge AI Docs"
+msgstr ""
+
+#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:249
+msgid "Chrome AI Setup Guide"
+msgstr ""
+
+#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:249
+msgid "Local AI Setup Guide"
+msgstr ""
+
+#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:252
+msgid "Chrome AI Docs"
+msgstr ""
+
+#: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:252
+msgid "Local AI Docs"
+msgstr ""
+
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:276
 msgid "Click to copy url to clipboard"
 msgstr ""
@@ -3739,18 +4194,22 @@ msgstr ""
 msgid "%s Supported Languages Reference"
 msgstr ""
 
+#. translators: 1: Google Chrome brand name, 2: Microsoft Edge brand name.
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:294
-msgid "Built-in AI runs locally on your device and requires <strong>Google Chrome</strong> (v131+) or <strong>Microsoft Edge</strong> (v131+)."
+#, js-format
+msgid "Built-in AI runs locally on your device and requires <strong>%1$s</strong> (v131+) or <strong>%2$s</strong> (v131+)."
 msgstr ""
 
+#. translators: 1: Google Chrome brand name, 2: Microsoft Edge brand name.
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:295
-msgid "To use local AI, please open your WordPress dashboard in <strong>Google Chrome</strong> or <strong>Microsoft Edge</strong>."
+#, js-format
+msgid "To use local AI, please open your WordPress dashboard in <strong>%1$s</strong> or <strong>%2$s</strong>."
 msgstr ""
 
-#. translators: %s: Dynamic value
+#. translators: 1: Browser name, 2: First AI provider, 3: Second AI provider.
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:296
 #, js-format
-msgid "<strong>Alternative:</strong> If you prefer to stay in %s, choose <strong>OpenAI</strong> or <strong>Google Gemini AI</strong> to translate without any special browser requirements."
+msgid "<strong>Alternative:</strong> If you prefer to stay in %1$s, choose <strong>%2$s</strong> or <strong>%3$s</strong> to translate without any special browser requirements."
 msgstr ""
 
 #. translators: %s: Link to the reference documentation.
@@ -3785,8 +4244,10 @@ msgid ""
 "            </div>"
 msgstr ""
 
+#. translators: 1: First AI provider, 2: Second AI provider.
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:306
-msgid "<strong>Alternative:</strong> Switch to <strong>OpenAI</strong> or <strong>Gemini AI</strong>, which work on both HTTP and HTTPS."
+#, js-format
+msgid "<strong>Alternative:</strong> Switch to <strong>%1$s</strong> or <strong>%2$s</strong>, which work on both HTTP and HTTPS."
 msgstr ""
 
 #. translators: %s: Dynamic value
@@ -3849,8 +4310,10 @@ msgstr ""
 msgid "<strong>To authorize:</strong> Simply click anywhere inside this dialog or press any key on your keyboard."
 msgstr ""
 
+#. translators: %s: Plugin brand name.
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:340
-msgid "TranslateSense is listening and will immediately start the download upon your interaction."
+#, js-format
+msgid "%s is listening and will immediately start the download upon your interaction."
 msgstr ""
 
 #. translators: %1$s: source display, %2$s: target display
@@ -3859,8 +4322,10 @@ msgstr ""
 msgid "The local model does not currently support translating directly between <strong>%1$s</strong> and <strong>%2$s</strong>."
 msgstr ""
 
+#. translators: 1: First AI provider, 2: Second AI provider.
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:347
-msgid "<strong>Solution:</strong> Switch to <strong>Google Gemini AI</strong> or <strong>OpenAI (GPT-4o)</strong> in the provider list for 100+ supported languages."
+#, js-format
+msgid "<strong>Solution:</strong> Switch to <strong>%1$s</strong> or <strong>%2$s</strong> in the provider list for 100+ supported languages."
 msgstr ""
 
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:354
@@ -3902,8 +4367,10 @@ msgstr ""
 msgid "Open %s and ensure all Translation components are updated."
 msgstr ""
 
+#. translators: 1: First AI provider, 2: Second AI provider.
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:367
-msgid "<strong>Alternative:</strong> Use <strong>Gemini AI</strong> or <strong>OpenAI</strong> to translate immediately without downloading files."
+#, js-format
+msgid "<strong>Alternative:</strong> Use <strong>%1$s</strong> or <strong>%2$s</strong> to translate immediately without downloading files."
 msgstr ""
 
 #. translators: %s: Dynamic value
@@ -3912,9 +4379,11 @@ msgstr ""
 msgid "The source language (<code>%s</code>) is not supported by Built-in AI."
 msgstr ""
 
+#. translators: 1: First AI provider, 2: Second AI provider.
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:375
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:383
-msgid "Select <strong>Google Gemini AI</strong> or <strong>OpenAI (GPT-4o)</strong> for full support of this language."
+#, js-format
+msgid "Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language."
 msgstr ""
 
 #. translators: %s: Dynamic value
@@ -3939,8 +4408,10 @@ msgstr ""
 msgid "Verify translation flags are enabled at %s."
 msgstr ""
 
+#. translators: 1: First AI provider, 2: Second AI provider.
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:394
-msgid "<strong>Alternative:</strong> Switch to <strong>OpenAI</strong> or <strong>Gemini AI</strong> to continue translating without local setup."
+#, js-format
+msgid "<strong>Alternative:</strong> Switch to <strong>%1$s</strong> or <strong>%2$s</strong> to continue translating without local setup."
 msgstr ""
 
 #. translators: %s: items html
@@ -3992,8 +4463,10 @@ msgstr ""
 msgid "The required %s translation language pack is not currently available."
 msgstr ""
 
+#. translators: 1: Plugin brand name, 2: Google Chrome brand name, 3: Microsoft Edge brand name.
 #: assets/js/translation/providers/chrome-ai/chrome-built-translate.js:666
-msgid "TranslateSense Built-in AI translation requires Google Chrome or Microsoft Edge."
+#, js-format
+msgid "%1$s Built-in AI translation requires %2$s or %3$s."
 msgstr ""
 
 #. translators: %s: browser type

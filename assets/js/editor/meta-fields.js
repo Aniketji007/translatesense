@@ -412,12 +412,6 @@
         };
       }
 
-      const repeaters = Array.from(
-        element.querySelectorAll
-          ? []
-          : []
-      );
-
       // Collect repeater ancestors, from inner to outer.
       let repeaterField = element.closest('.acf-field.acf-field-repeater');
 
@@ -662,6 +656,7 @@
         this.allowedFields = options.sourcePageData.allowedFields;
       }
 
+      this.updatedFields = [];
       this.currentStrings = strings;
 
       // 2. Update ACF fields and repeater fields.

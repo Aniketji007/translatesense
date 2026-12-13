@@ -17,7 +17,6 @@ use TranslateSense\Includes\Integrations\Polylang\Polylang_Synchronizer;
 use TranslateSense\Includes\Translation\Media\Media_Translator;
 use TranslateSense\Includes\Translation\Taxonomy\Taxonomy_Translator;
 use TranslateSense\Includes\Admin\Editor_Integration;
-use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Integrations\WC\WC_Integration;
 use TranslateSense\Includes\Integrations\WC\Product_Attribute_Translator;
 
@@ -137,6 +136,11 @@ abstract class Base_Builder {
 		}
 
 		$source_lang = Polylang_Bridge::get_post_language( $post_id );
+
+		if ( ! $source_lang ) {
+			return new WP_Error( 'no_language', __( 'The post does not have a language.', 'translatesense' ), array( 'status' => 400 ) );
+		}
+
 		$custom_opts = array();
 
 		if ( ! empty( $provider ) ) {
@@ -235,6 +239,9 @@ abstract class Base_Builder {
 			);
 
 			if ( is_wp_error( $translated_taxonomies ) ) {
+				if ( 'product' === $source_post->post_type ) {
+					Product_Attribute_Translator::clear_current_context();
+				}
 				return $translated_taxonomies;
 			}
 		} else {
@@ -257,7 +264,7 @@ abstract class Base_Builder {
 			);
 
 			if ( 'product' === $source_post->post_type ) {
-				$gallery_media_result = Media_Translator::prepare_product_gallery_for_post(
+				$gallery_media_result           = Media_Translator::prepare_product_gallery_for_post(
 					$post_id,
 					$target_lang,
 					(string) $source_lang,
@@ -265,6 +272,7 @@ abstract class Base_Builder {
 					$in_memory_translations,
 					$taxonomy_options
 				);
+				$create_args['gallery_handled'] = true;
 			}
 		}
 
@@ -278,6 +286,9 @@ abstract class Base_Builder {
 		);
 
 		if ( is_wp_error( $created_post_id ) ) {
+			if ( 'product' === $source_post->post_type ) {
+				Product_Attribute_Translator::clear_current_context();
+			}
 			return $created_post_id;
 		}
 

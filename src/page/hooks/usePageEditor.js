@@ -62,6 +62,7 @@ export function usePageEditor({ onOpenProviderModal, onShowInitialPrompt, transl
   const sourcePostId = config.sourcePostId || 0;
   const fromPost = config.fromPost || 0;
   const showInitialPromptModal = Boolean(config.showInitialPromptModal);
+  const { setIsSourcePromptOpen } = translation;
 
   const hasCheckedEditorOpenRef = useRef(false);
   const isDirectlyOpeningProviderRef = useRef(false);
@@ -97,7 +98,7 @@ export function usePageEditor({ onOpenProviderModal, onShowInitialPrompt, transl
             dismissInitialPrompt(currentPostId);
           }
           onOpenProviderModal();
-          translation.setIsSourcePromptOpen(false);
+          setIsSourcePromptOpen(false);
           isDirectlyOpeningProviderRef.current = false;
         }
       }, 800);
@@ -117,7 +118,9 @@ export function usePageEditor({ onOpenProviderModal, onShowInitialPrompt, transl
     sourcePostId,
     fromPost,
     editorType,
+    config.postId,
     config.targetLanguage,
+    setIsSourcePromptOpen,
     onOpenProviderModal,
     onShowInitialPrompt,
   ]);
@@ -186,12 +189,14 @@ export function usePageEditor({ onOpenProviderModal, onShowInitialPrompt, transl
       }
     };
 
+    const handleElementorInit = () => {
+      if (window.elementor) {
+        window.elementor.on('document:loaded', injectElementorButton);
+      }
+    };
+
     if (window.jQuery) {
-      window.jQuery(window).on('elementor:init', () => {
-        if (window.elementor) {
-          window.elementor.on('document:loaded', injectElementorButton);
-        }
-      });
+      window.jQuery(window).on('elementor:init', handleElementorInit);
     }
 
     // Try injecting directly if already loaded
@@ -206,6 +211,12 @@ export function usePageEditor({ onOpenProviderModal, onShowInitialPrompt, transl
     return () => {
       clearInterval(interval);
       clearTimeout(timeout);
+      if (window.jQuery) {
+        window.jQuery(window).off('elementor:init', handleElementorInit);
+      }
+      if (window.elementor && typeof window.elementor.off === 'function') {
+        window.elementor.off('document:loaded', injectElementorButton);
+      }
     };
   }, [editorType]);
 

@@ -42,6 +42,11 @@ class Custom_Field_Translator {
 		bool $is_existing = false,
 		array $custom_opts = array()
 	): array {
+
+		if ( ! isset( $custom_opts['translate_links'] ) ) {
+			$custom_opts['translate_links'] = true;
+		}
+
 		if ( $source_post_id <= 0 || $target_post_id <= 0 || empty( $target_lang ) ) {
 			return array();
 		}
@@ -97,7 +102,8 @@ class Custom_Field_Translator {
 					$target_lang,
 					$is_existing,
 					$resolved_rules,
-					$custom_opts
+					$custom_opts,
+					$user_rules
 				);
 			} else {
 				// Standard custom field application.
@@ -106,18 +112,18 @@ class Custom_Field_Translator {
 					if ( is_string( $raw_val ) && '' !== trim( $raw_val ) ) {
 						// If value contains only numbers, save as-is without translation.
 						if ( Custom_Field_Parser::is_only_numbers( $raw_val ) ) {
-							update_post_meta( $target_post_id, $meta_key, $raw_val );
+							update_post_meta( $target_post_id, $meta_key, wp_slash( $raw_val ) );
 						} else {
 							$res = Translate::translate_string( $raw_val, $source_lang, $target_lang, 'custom_field_' . $meta_key, $custom_opts );
 
 							$translated = ! empty( $res['translated'] ) ? (string) $res['translated'] : $raw_val;
-							update_post_meta( $target_post_id, $meta_key, $translated );
+							update_post_meta( $target_post_id, $meta_key, wp_slash( $translated ) );
 						}
 					} else {
-						update_post_meta( $target_post_id, $meta_key, $raw_val );
+						update_post_meta( $target_post_id, $meta_key, is_string( $raw_val ) ? wp_slash( $raw_val ) : $raw_val );
 					}
 				} else {
-					update_post_meta( $target_post_id, $meta_key, $raw_val );
+					update_post_meta( $target_post_id, $meta_key, is_string( $raw_val ) ? wp_slash( $raw_val ) : $raw_val );
 				}
 			}
 

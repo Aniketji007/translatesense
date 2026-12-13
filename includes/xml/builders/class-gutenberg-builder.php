@@ -415,7 +415,8 @@ class Gutenberg_Builder extends Base_Builder {
 					continue;
 				}
 
-				$xpaths = array();
+				$xpaths            = array();
+				$link_no_translate = array();
 				if ( isset( $block->xpath ) ) {
 					foreach ( $block->xpath as $xpath_node ) {
 						$xpath_val = trim( (string) $xpath_node );
@@ -429,7 +430,7 @@ class Gutenberg_Builder extends Base_Builder {
 							$entry[ (string) $attr_name ] = (string) $attr_val;
 						}
 						if ( isset( $entry['type'] ) && 'link' === strtolower( (string) $entry['type'] ) ) {
-							$rules['gutenberg'][ $name ]['no_translate'][ $xpath_val ] = true;
+							$link_no_translate[ $xpath_val ] = true;
 							continue;
 						}
 						$xpaths[] = $entry;
@@ -448,6 +449,9 @@ class Gutenberg_Builder extends Base_Builder {
 						'no_translate' => array(),
 					);
 				} else {
+					if ( 'custom' === $source ) {
+						$rules['gutenberg'][ $name ]['source'] = 'custom';
+					}
 					if ( ! empty( $xpaths ) ) {
 						$rules['gutenberg'][ $name ]['xpaths'] = $xpaths;
 						$rules['gutenberg'][ $name ]['xpath']  = $xpaths[0]['value'];
@@ -459,6 +463,12 @@ class Gutenberg_Builder extends Base_Builder {
 
 				if ( ! isset( $rules['gutenberg'][ $name ]['no_translate'] ) ) {
 					$rules['gutenberg'][ $name ]['no_translate'] = array();
+				}
+				foreach ( $xpaths as $xp_entry ) {
+					unset( $rules['gutenberg'][ $name ]['no_translate'][ $xp_entry['value'] ] );
+				}
+				foreach ( $link_no_translate as $nt_xpath => $nt_flag ) {
+					$rules['gutenberg'][ $name ]['no_translate'][ $nt_xpath ] = $nt_flag;
 				}
 				if ( isset( $block->key ) ) {
 					foreach ( $block->key as $key_node ) {

@@ -17,10 +17,12 @@ export async function extractStrings(postId, builder = '', targetLang = '', opti
     type = 'post',
     subtype = '',
     includeTaxonomies = true,
+    signal,
   } = options || {};
 
   return await apiRequest(ENDPOINTS.EXTRACT_STRINGS, {
     method: 'POST',
+    signal,
     data: {
       post_id: Number(postId),
       builder,
@@ -35,11 +37,13 @@ export async function extractStrings(postId, builder = '', targetLang = '', opti
 /**
  * Create or save translated post on server
  * @param {Object} payload
+ * @param {Object} [options={}]
  * @returns {Promise<{ success: boolean, target_post_id: number, edit_url: string, translated_title: string }>}
  */
-export async function translatePost(payload) {
+export async function translatePost(payload, options = {}) {
   return await apiRequest(ENDPOINTS.TRANSLATE_POST, {
     method: 'POST',
+    signal: options?.signal,
     data: payload,
   });
 }

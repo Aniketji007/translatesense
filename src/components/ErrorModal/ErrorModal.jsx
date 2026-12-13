@@ -2,11 +2,11 @@
  * Reusable ErrorModal Component
  */
 
-import { useEffect } from '@wordpress/element';
+import { useEffect, useRef } from '@wordpress/element';
 import { Modal, ModalHeader, ModalFooter } from '../Modal';
 import { Button } from '../Button';
 import copyToClipboard from '../CopyToClipbord';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 export function ErrorModal({
   isOpen,
@@ -25,7 +25,7 @@ export function ErrorModal({
   onRetry = null,
   retryLabel = __( 'Retry', 'translatesense' ),
 }) {
-  if (!isOpen) return null;
+  const tooltipTimersRef = useRef([]);
 
   const addToolTip = (toolTip) => {
     if (!toolTip) return;
@@ -57,14 +57,17 @@ export function ErrorModal({
     toolTip.classList.remove('ts-tooltip-visible');
     toolTip.classList.add('ts-tooltip-hiding');
 
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       if (toolTip.parentNode) {
         toolTip.remove();
       }
     }, 220);
+    tooltipTimersRef.current.push(timer);
   };
 
   useEffect(() => {
+    if (!isOpen) return;
+
     const copyBtns = Array.from(document.querySelectorAll('.ts-copy-clipboard'));
 
     const handleCopyClick = (e) => {
@@ -112,15 +115,18 @@ export function ErrorModal({
       if (copyBtns.length > 0) {
         copyBtns.forEach((ele) => ele.removeEventListener('click', handleCopyClick));
       }
+      tooltipTimersRef.current.forEach((timerId) => clearTimeout(timerId));
+      tooltipTimersRef.current = [];
     };
-  }, [reasonHTML, message]);
+  }, [isOpen, reasonHTML, message]);
+
+  if (!isOpen) return null;
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
       className={`ts-error-container ${type === 'no_language' ? 'ts-no-lang-modal' : ''}`}
-      overlayClassName="ts-error-modal-overlay"
       header={
         <ModalHeader
           icon={icon}
@@ -169,7 +175,7 @@ export function ErrorModal({
             </div>
             <div className="ts-no-lang-banner-text-col">
               <h4 className="ts-no-lang-banner-title">
-                {heading || __( 'This item doesn\'t have a language assigned in Polylang.', 'translatesense' )}
+                {heading || sprintf( /* translators: %s: Plugin brand name. */ __( 'This item doesn\'t have a language assigned in %s.', 'translatesense' ), 'Polylang' )}
               </h4>
               <p className="ts-no-lang-banner-message">
                 {message || __( 'Assign a language before translating it. Open the editor to select the default language or choose another language.', 'translatesense' )}

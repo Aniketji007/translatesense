@@ -61,6 +61,33 @@ export function getProviderMeta(id, config = getConfig()) {
 }
 
 /**
+ * Determine whether a provider executes in the browser and requires an active session.
+ * Covers Chrome Built-in AI and Edge Built-in AI.
+ *
+ * @param {string|Object} providerOrId Provider object or provider ID.
+ * @returns {boolean}
+ */
+export function isBrowserAiProvider(providerOrId) {
+  if (!providerOrId) return false;
+
+  if (typeof providerOrId === 'object') {
+    if (providerOrId.category === 'browser') {
+      return true;
+    }
+    const id = providerOrId.id || '';
+    return id === 'chrome_ai';
+  }
+
+  const id = String(providerOrId);
+  if (id === 'chrome_ai') {
+    return true;
+  }
+
+  const registered = getRegisteredProviders(false).find((provider) => provider.id === id);
+  return Boolean(registered && registered.category === 'browser');
+}
+
+/**
  * Evaluates full provider list with support checks for language pair
  *
  * @param {string} [sourceLang='en']
@@ -78,7 +105,7 @@ export async function getEvaluatedProviders(sourceLang = 'en', targetLang = 'es'
   const list = providers.map((p) => ({ ...p }));
 
   for (const p of list) {
-    const isFrontend = p.id === 'chrome_ai' || p.id === 'chrome_local_ai';
+    const isFrontend = isBrowserAiProvider(p);
     const statusMeta = getProviderMeta(p.id, config);
     p.statusMeta = statusMeta;
 
@@ -92,34 +119,34 @@ export async function getEvaluatedProviders(sourceLang = 'en', targetLang = 'es'
       }
       p.isAvailable = !(p.isSupported && p.isSupported.available === false);
       p.badgeType = p.isAvailable ? 'on-device' : 'error';
-      p.badgeText = p.isAvailable ? __( 'On-device', 'translatesense' ) : __( 'View Error', 'translatesense' );
+      p.badgeText = p.isAvailable ? __('On-device', 'translatesense') : __('View Error', 'translatesense');
     } else if (statusMeta.connectors && statusMeta.isProviderInstall) {
       if (!statusMeta.isProviderActive) {
         p.isAvailable = false;
         p.badgeType = 'action';
-        p.badgeText = __( 'Activate Provider', 'translatesense' );
+        p.badgeText = __('Activate Provider', 'translatesense');
         p.actionUrl = statusMeta.targetUrl;
       } else if (!statusMeta.isConnected) {
         p.isAvailable = false;
         p.badgeType = 'action';
-        p.badgeText = __( 'API key required', 'translatesense' );
+        p.badgeText = __('API key required', 'translatesense');
         p.actionUrl = statusMeta.targetUrl;
       } else {
         p.isAvailable = true;
         p.badgeType = 'ready';
-        p.badgeText = __( 'Available', 'translatesense' );
+        p.badgeText = __('Available', 'translatesense');
       }
     } else {
       // Direct API
       if (!statusMeta.isConnected) {
         p.isAvailable = false;
         p.badgeType = 'action';
-        p.badgeText = __( 'API key required', 'translatesense' );
+        p.badgeText = __('API key required', 'translatesense');
         p.actionUrl = statusMeta.targetUrl;
       } else {
         p.isAvailable = true;
         p.badgeType = 'ready';
-        p.badgeText = __( 'Available', 'translatesense' );
+        p.badgeText = __('Available', 'translatesense');
       }
     }
   }

@@ -55,13 +55,6 @@ class Reference_Cache {
 	protected $media_url_cache = array();
 
 	/**
-	 * Cache of image size mappings: [ "attachment_id:size:lang" => array|false ]
-	 *
-	 * @var array<string, array|false>
-	 */
-	protected $image_cache = array();
-
-	/**
 	 * Check if a URL has been cached (including negative lookups).
 	 *
 	 * @param string $url URL.
@@ -228,58 +221,6 @@ class Reference_Cache {
 	}
 
 	/**
-	 * Format size key for image cache.
-	 *
-	 * @param string|array $size Image size name.
-	 * @return string
-	 */
-	protected function format_size_key( $size ): string {
-		if ( is_array( $size ) ) {
-			return implode( 'x', $size );
-		}
-		return (string) $size;
-	}
-
-	/**
-	 * Check if an image size mapping has been cached.
-	 *
-	 * @param int          $attachment_id Attachment ID.
-	 * @param string|array $size Image size name.
-	 * @param string       $lang Language code.
-	 * @return bool
-	 */
-	public function has_image( int $attachment_id, $size, string $lang ): bool {
-		$key = $attachment_id . ':' . $this->format_size_key( $size ) . ':' . $lang;
-		return array_key_exists( $key, $this->image_cache );
-	}
-
-	/**
-	 * Get cached image data.
-	 *
-	 * @param int          $attachment_id Attachment ID.
-	 * @param string|array $size Image size name.
-	 * @param string       $lang Language code.
-	 * @return array|false|null
-	 */
-	public function get_image( int $attachment_id, $size, string $lang ) {
-		$key = $attachment_id . ':' . $this->format_size_key( $size ) . ':' . $lang;
-		return $this->image_cache[ $key ] ?? null;
-	}
-
-	/**
-	 * Set cached image data.
-	 *
-	 * @param int          $attachment_id Attachment ID.
-	 * @param string|array $size Image size name.
-	 * @param string       $lang Language code.
-	 * @param array|null   $data Data array.
-	 */
-	public function set_image( int $attachment_id, $size, string $lang, ?array $data ): void {
-		$key                       = $attachment_id . ':' . $this->format_size_key( $size ) . ':' . $lang;
-		$this->image_cache[ $key ] = ( null !== $data && ! empty( $data ) ) ? $data : false;
-	}
-
-	/**
 	 * Clear all in-memory caches.
 	 */
 	public function clear(): void {
@@ -288,6 +229,5 @@ class Reference_Cache {
 		$this->term_cache      = array();
 		$this->media_cache     = array();
 		$this->media_url_cache = array();
-		$this->image_cache     = array();
 	}
 }

@@ -55,7 +55,7 @@ abstract class Base_Builder {
 	protected function record_extracted_string( int $post_id, string $lang, string $name, string $key, string $value, array &$extracted, string $builder = '' ): array {
 		$filtered_value = $this->filter_dom_content( $value );
 
-		if ( false === $filtered_value || ! $this->has_text_content( (string) $filtered_value ) ) {
+		if ( false === $filtered_value || ! Dom_Filter::has_text_content( (string) $filtered_value ) ) {
 			return array();
 		}
 
@@ -95,54 +95,6 @@ abstract class Base_Builder {
 	}
 
 	/**
-	 * Decode unicode escape sequences (e.g. \u003C, \u003E) and backslash-escaped characters into readable HTML.
-	 *
-	 * @param string $str String.
-	 * @return string
-	 */
-	protected function decode_html_string( string $str ): string {
-		if ( '' === trim( $str ) ) {
-			return $str;
-		}
-
-		// Unescape unicode escape sequences like \u003c, \u003e, \u0022, etc.
-		if ( false !== strpos( $str, '\u' ) || false !== strpos( $str, '\U' ) ) {
-			$str = preg_replace_callback(
-				'/\\\\u([0-9a-fA-F]{4})/i',
-				function ( $unicode_match ) {
-					return mb_convert_encoding( pack( 'H*', $unicode_match[1] ), 'UTF-8', 'UCS-2BE' );
-				},
-				$str
-			);
-		}
-
-		// Unescape standard backslash-escaped characters like \" or \'.
-		$str = stripslashes( $str );
-
-		return $str;
-	}
-
-	/**
-	 * Check if a string contains actual readable text characters (not just tags, whitespace, or empty entities).
-	 *
-	 * @param string $text Text value.
-	 * @return bool
-	 */
-	protected function has_text_content( string $text ): bool {
-		$text = $this->decode_html_string( $text );
-		if ( '' === trim( $text ) ) {
-			return false;
-		}
-
-		// Decode HTML entities (including &nbsp;, &#160;, etc.).
-		$decoded = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
-		// Strip all whitespace including unicode non-breaking spaces and zero-width spaces.
-		$clean = preg_replace( '/[\s\x{00a0}\x{200b}\x{200e}\x{200f}]+/u', '', $decoded );
-
-		return '' !== $clean;
-	}
-
-	/**
 	 * Filter HTML content using DOMDocument to unwrap single-child non-text wrapper nodes.
 	 *
 	 * @param string $value Value.
@@ -150,39 +102,5 @@ abstract class Base_Builder {
 	 */
 	protected function filter_dom_content( string $value ) {
 		return Dom_Filter::filter_dom_content( $value );
-	}
-
-	/**
-	 * Recursively extract translatable strings from children nodes of a block.
-	 *
-	 * @param array  $rules Array of rules for this builder (children nodes rules).
-	 * @param array  $childrens Array of children nodes.
-	 * @param int    $post_id Post ID for hashing and recording.
-	 * @param string $lang Source language code.
-	 * @param array  &$extracted Reference to extracted strings array.
-	 * @param string $name Parent/current block/widget name.
-	 * @param string $path_key Path to current key to identify the string in context.
-	 */
-	protected function extract_strings_from_node_childrens( array $rules, array $childrens, int $post_id, string $lang, array &$extracted, string $name = '', string $path_key = '' ): void {
-		if ( empty( $childrens ) || empty( $rules ) ) {
-			return;
-		}
-
-		$rule_keys = array_keys( $rules );
-
-		foreach ( $rule_keys as $r_key ) {
-			$cur_path = empty( $path_key ) ? $r_key : $path_key . '>' . $r_key;
-			if ( isset( $childrens[ $r_key ] ) && is_string( $childrens[ $r_key ] ) && '' !== trim( $childrens[ $r_key ] ) ) {
-				$this->record_extracted_string( $post_id, $lang, $name, $cur_path, $childrens[ $r_key ], $extracted );
-			}
-
-			$rules_childrens = isset( $rules[ $r_key ]['children'] ) ? $rules[ $r_key ]['children'] : array();
-
-			if ( isset( $childrens[ $r_key ] ) && is_array( $childrens[ $r_key ] ) && ! empty( $rules_childrens ) ) {
-				foreach ( $childrens[ $r_key ] as $child ) {
-					$this->extract_strings_from_node_childrens( $rules_childrens, $child, $post_id, $lang, $extracted, $name, $cur_path );
-				}
-			}
-		}
 	}
 }

@@ -10,15 +10,15 @@ import { __, sprintf } from '@wordpress/i18n';
 export const GUIDES_DATA = {
   gutenberg: {
     id: 'gutenberg',
-    title: __( 'Gutenberg Block Editor Translation', 'translatesense' ),
-    description: __( 'Follow these simple steps to translate your Gutenberg posts and pages while preserving all blocks and formatting.', 'translatesense' ),
+    title: sprintf( /* translators: %s: Editor brand name. */ __( '%s Block Editor Translation', 'translatesense' ), 'Gutenberg' ),
+    description: sprintf( /* translators: %s: Editor brand name. */ __( 'Follow these simple steps to translate your %s posts and pages while preserving all blocks and formatting.', 'translatesense' ), 'Gutenberg' ),
     importantNote: __( 'The generated translation is not applied to the page until you click Apply To Page.', 'translatesense' ),
     steps: [
       {
         number: 1,
         title: __( 'Open Language Creation', 'translatesense' ),
         description: __( 'Navigate to Pages → All Pages and click the + (Add Language) icon in the page row.', 'translatesense' ),
-        screenshot: __( 'Pages list showing the + (Add Language) icon in Polylang columns', 'translatesense' ),
+        screenshot: sprintf( /* translators: %s: Plugin brand name. */ __( 'Pages list showing the + (Add Language) icon in %s columns', 'translatesense' ), 'Polylang' ),
       },
       {
         number: 2,
@@ -28,14 +28,14 @@ export const GUIDES_DATA = {
       },
       {
         number: 3,
-        title: __( 'Open Page in Gutenberg', 'translatesense' ),
-        description: __( 'If the popup does not appear or was closed, open the translated page in Gutenberg.', 'translatesense' ),
+        title: sprintf( /* translators: %s: Editor brand name. */ __( 'Open Page in %s', 'translatesense' ), 'Gutenberg' ),
+        description: sprintf( /* translators: %s: Editor brand name. */ __( 'If the popup does not appear or was closed, open the translated page in %s.', 'translatesense' ), 'Gutenberg' ),
       },
       {
         number: 4,
         title: sprintf( /* translators: %s: plugin name. */ __( 'Locate %s Metabox', 'translatesense' ), 'TranslateSense' ),
-        description: sprintf( /* translators: %s: plugin name. */ __( 'Locate the %s metabox in the right sidebar, above the Polylang language metabox.', 'translatesense' ), 'TranslateSense' ),
-        screenshot: sprintf( /* translators: %s: plugin name. */ __( 'Right editor sidebar with %s metabox above Polylang', 'translatesense' ), 'TranslateSense' ),
+        description: sprintf( /* translators: 1: plugin name, 2: multilingual plugin name. */ __( 'Locate the %1$s metabox in the right sidebar, above the %2$s language metabox.', 'translatesense' ), 'TranslateSense', 'Polylang' ),
+        screenshot: sprintf( /* translators: 1: plugin name, 2: multilingual plugin name. */ __( 'Right editor sidebar with %1$s metabox above %2$s', 'translatesense' ), 'TranslateSense', 'Polylang' ),
       },
       {
         number: 5,
@@ -69,8 +69,8 @@ export const GUIDES_DATA = {
       {
         number: 1,
         title: __( 'Open Language Creation', 'translatesense' ),
-        description: __( 'Navigate to the Pages, Products, or relevant custom post type listing where the content you want to translate is located, then click the + (Add Language) icon in the Polylang columns.', 'translatesense' ),
-        screenshot: __( 'WordPress content list showing the + (Add Language) icon in Polylang columns', 'translatesense' ),
+        description: sprintf( /* translators: %s: Plugin brand name. */ __( 'Navigate to the Pages, Products, or relevant custom post type listing where the content you want to translate is located, then click the + (Add Language) icon in the %s columns.', 'translatesense' ), 'Polylang' ),
+        screenshot: sprintf( /* translators: %s: Plugin brand name. */ __( 'WordPress content list showing the + (Add Language) icon in %s columns', 'translatesense' ), 'Polylang' ),
       },
       {
         number: 2,
@@ -114,8 +114,8 @@ export const GUIDES_DATA = {
   },
   elementor: {
     id: 'elementor',
-    title: __( 'Elementor Page Builder Translation', 'translatesense' ),
-    description: __( 'Translate visual Elementor layouts, custom widgets, and styled sections seamlessly without losing design hierarchy.', 'translatesense' ),
+    title: sprintf( /* translators: %s: Page builder brand name. */ __( '%s Page Builder Translation', 'translatesense' ), 'Elementor' ),
+    description: sprintf( /* translators: %s: Page builder brand name. */ __( 'Translate visual %s layouts, custom widgets, and styled sections seamlessly without losing design hierarchy.', 'translatesense' ), 'Elementor' ),
     importantNote: __( 'The generated translation is not applied to the page until you click Apply To Page.', 'translatesense' ),
     steps: [
       {
@@ -130,14 +130,14 @@ export const GUIDES_DATA = {
       },
       {
         number: 3,
-        title: __( 'Open Page in Elementor', 'translatesense' ),
-        description: __( 'If the popup does not appear or was closed, open page in Elementor Editor.', 'translatesense' ),
+        title: sprintf( /* translators: %s: Page builder brand name. */ __( 'Open Page in %s', 'translatesense' ), 'Elementor' ),
+        description: sprintf( /* translators: %s: Page builder brand name. */ __( 'If the popup does not appear or was closed, open page in %s Editor.', 'translatesense' ), 'Elementor' ),
       },
       {
         number: 4,
         title: __( 'Locate Header Button', 'translatesense' ),
-        description: __( 'Locate Auto Translate in the Elementor editor header.', 'translatesense' ),
-        screenshot: sprintf( /* translators: %s: plugin name. */ __( 'Elementor header panel with %s Auto Translate button', 'translatesense' ), 'TranslateSense'),
+        description: sprintf( /* translators: %s: Page builder brand name. */ __( 'Locate Auto Translate in the %s editor header.', 'translatesense' ), 'Elementor' ),
+        screenshot: sprintf( /* translators: 1: Page builder brand name, 2: plugin name. */ __( '%1$s header panel with %2$s Auto Translate button', 'translatesense' ), 'Elementor', 'TranslateSense' ),
       },
       {
         number: 5,
@@ -218,7 +218,7 @@ export const GUIDES_DATA = {
         number: 10,
         title: __( 'Review Summary Breakdown', 'translatesense' ),
         description: __( 'Review successful, failed and incomplete translations after completion.', 'translatesense' ),
-        note: __( 'Translations are linked in Polylang automatically. Taxonomies, categories, and post meta are synchronized.', 'translatesense' ),
+        note: sprintf( /* translators: %s: Plugin brand name. */ __( 'Translations are linked in %s automatically. Taxonomies, categories, and post meta are synchronized.', 'translatesense' ), 'Polylang' ),
       },
     ],
   },

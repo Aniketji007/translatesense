@@ -25,20 +25,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Elementor_Builder extends Base_Builder {
 
 	/**
-	 * Source post ID.
-	 *
-	 * @var int
-	 */
-	private static int $source_post_id = 0;
-
-	/**
-	 * Source language.
-	 *
-	 * @var string
-	 */
-	private static string $source_lang = '';
-
-	/**
 	 * Target language.
 	 *
 	 * @var string
@@ -70,8 +56,6 @@ class Elementor_Builder extends Base_Builder {
 	 */
 	public function translate_content( WP_Post $source_post, string $source_lang, string $target_lang, array $custom_opts = array() ) {
 		// Reset state first so an invalid/empty source cannot reuse a previous translation.
-		self::$source_post_id     = $source_post->ID;
-		self::$source_lang        = $source_lang;
 		self::$target_lang        = $target_lang;
 		self::$translated_content = array();
 
@@ -122,7 +106,7 @@ class Elementor_Builder extends Base_Builder {
 			}
 
 			$el_type     = $element['elType'] ?? '';
-			$widget_type = $element['widgetType'] ?? '';
+			$widget_type = $element['widgetType'] ?? ( 'widget' === $el_type ? ( $element['name'] ?? '' ) : '' );
 
 			if ( 'widget' === $el_type && is_string( $widget_type ) && '' !== $widget_type && isset( $element['settings'] ) && is_array( $element['settings'] ) ) {
 				$fields = array();
@@ -214,6 +198,8 @@ class Elementor_Builder extends Base_Builder {
 		if ( $is_last ) {
 			if ( is_string( $data[ $current_key ] ) && '' !== trim( $data[ $current_key ] ) ) {
 				self::translate_value( $data[ $current_key ], $source_lang, $target_lang, $widget_type, $custom_opts );
+			} elseif ( is_array( $data[ $current_key ] ) && self::is_sequential_array( $data[ $current_key ] ) ) {
+				self::translate_scalar_array_recursive( $data[ $current_key ], $source_lang, $target_lang, $widget_type, $custom_opts, $depth + 1 );
 			}
 			return;
 		}
@@ -221,6 +207,31 @@ class Elementor_Builder extends Base_Builder {
 		if ( is_array( $data[ $current_key ] ) ) {
 			self::translate_path_recursive( $data[ $current_key ], $segments, $index + 1, $widget_type, $source_lang, $target_lang, $custom_opts, $depth + 1 );
 		}
+	}
+
+	/**
+	 * Recursively translate scalar string entries inside a sequential array leaf setting.
+	 *
+	 * @param array  $items       Array items, passed by reference.
+	 * @param string $source_lang Source language.
+	 * @param string $target_lang Target language.
+	 * @param string $widget_type Widget name.
+	 * @param array  $custom_opts Translation options.
+	 * @param int    $depth       Recursion depth.
+	 */
+	private static function translate_scalar_array_recursive( array &$items, string $source_lang, string $target_lang, string $widget_type, array $custom_opts, int $depth = 0 ): void {
+		if ( $depth > 30 ) {
+			return;
+		}
+
+		foreach ( $items as &$item ) {
+			if ( is_string( $item ) && '' !== trim( $item ) ) {
+				self::translate_value( $item, $source_lang, $target_lang, $widget_type, $custom_opts );
+			} elseif ( is_array( $item ) && self::is_sequential_array( $item ) ) {
+				self::translate_scalar_array_recursive( $item, $source_lang, $target_lang, $widget_type, $custom_opts, $depth + 1 );
+			}
+		}
+		unset( $item );
 	}
 
 	/**
@@ -305,8 +316,7 @@ class Elementor_Builder extends Base_Builder {
 			return;
 		}
 
-		// Save translated Elementor data. wp_slash() is required for JSON post meta.
-		update_post_meta( $target_post_id, '_elementor_data', wp_slash( $elementor_json ) );
+		$saved_via_document = false;
 
 		if ( class_exists( Elementor_Plugin::class ) ) {
 			try {
@@ -320,11 +330,18 @@ class Elementor_Builder extends Base_Builder {
 							)
 						);
 						$plugin->files_manager->clear_cache();
+						$saved_via_document = true;
 					}
 				}
-			} catch ( \Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Intentionally ignored.
-				// The translated _elementor_data meta has already been saved.
+			} catch ( \Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Fallback below persists _elementor_data.
+				$saved_via_document = false;
 			}
+		}
+
+		// Fallback to direct meta update only when Elementor Document API did not save it.
+		if ( ! $saved_via_document ) {
+			// Save translated Elementor data. wp_slash() is required for JSON post meta.
+			update_post_meta( $target_post_id, '_elementor_data', wp_slash( $elementor_json ) );
 		}
 	}
 }

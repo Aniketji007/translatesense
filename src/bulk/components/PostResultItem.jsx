@@ -207,7 +207,7 @@ export function PostResultItem({
                               type: 'no_language',
                               title: __( 'Language Not Assigned', 'translatesense' ),
                               subtitle: `${flagInfo.name} (${flagInfo.code}) — ${displayTitle || postTitle}`,
-                              heading: sprintf( /* translators: %s: Target label. */ __( 'This %s doesn\'t have a language assigned in Polylang.', 'translatesense' ), targetLabel ),
+                              heading: sprintf( /* translators: 1: Target label, 2: Plugin brand name. */ __( 'This %1$s doesn\'t have a language assigned in %2$s.', 'translatesense' ), targetLabel, 'Polylang' ),
                               message: __( 'Assign a language before translating it. Open the editor to select the default language or choose another language.', 'translatesense' ),
                               stepTip: __( 'After assigning a language, click Translate Again in the progress modal to translate only failed items.', 'translatesense' ),
                               actionUrl: sourceUrl,

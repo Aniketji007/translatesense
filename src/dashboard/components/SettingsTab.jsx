@@ -2,9 +2,7 @@
  * SettingsTab Component - General Settings Panel
  */
 
-import { useState, useEffect } from '@wordpress/element';
 import { DashboardIcons } from './DashboardIcons';
-import copyToClipboard from '../../components/CopyToClipbord';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 export function SettingsTab({
@@ -47,14 +45,14 @@ export function SettingsTab({
   const geminiStatus = getProviderStatus('gemini');
 
   const defaultOpenAiModels = [
-    { id: 'gpt-4o-mini', name: 'gpt-4o-mini ( Fast & Cost-Effective )' },
-    { id: 'gpt-4o', name: 'gpt-4o ( Flagship Reasoning )' },
-    { id: 'gpt-3.5-turbo', name: 'gpt-3.5-turbo ( Legacy )' },
+    { id: 'gpt-4o-mini', name: sprintf( '%s ( %s )', 'gpt-4o-mini', __( 'Fast & Cost-Effective', 'translatesense' ) ) },
+    { id: 'gpt-4o', name: sprintf( '%s ( %s )', 'gpt-4o', __( 'Flagship Reasoning', 'translatesense' ) ) },
+    { id: 'gpt-3.5-turbo', name: sprintf( '%s ( %s )', 'gpt-3.5-turbo', __( 'Legacy', 'translatesense' ) ) },
   ];
   const defaultGeminiModels = [
-    { id: 'gemini-2.0-flash', name: 'gemini-2.0-flash ( High Speed & Quality )' },
-    { id: 'gemini-1.5-flash', name: 'gemini-1.5-flash ( Fast & Efficient )' },
-    { id: 'gemini-1.5-pro', name: 'gemini-1.5-pro ( Deep Context )' },
+    { id: 'gemini-2.0-flash', name: sprintf( '%s ( %s )', 'gemini-2.0-flash', __( 'High Speed & Quality', 'translatesense' ) ) },
+    { id: 'gemini-1.5-flash', name: sprintf( '%s ( %s )', 'gemini-1.5-flash', __( 'Fast & Efficient', 'translatesense' ) ) },
+    { id: 'gemini-1.5-pro', name: sprintf( '%s ( %s )', 'gemini-1.5-pro', __( 'Deep Context', 'translatesense' ) ) },
   ];
 
   const openAiModels =
@@ -83,43 +81,6 @@ export function SettingsTab({
     setSettings({ ...settings, enabled_providers: updated });
   };
 
-  const insertTag = (tag) => {
-    const textarea = document.getElementById('ts-custom-prompt-editor');
-    const currentVal =
-      settings.custom_prompt !== undefined
-        ? settings.custom_prompt
-        : settings.default_prompt || '';
-
-    if (!textarea) {
-      setSettings({ ...settings, custom_prompt: `${currentVal} ${tag}` });
-      return;
-    }
-
-    const start = textarea.selectionStart || currentVal.length;
-    const end = textarea.selectionEnd || currentVal.length;
-    const newVal = currentVal.substring(0, start) + tag + currentVal.substring(end);
-    setSettings({ ...settings, custom_prompt: newVal });
-
-    setTimeout(() => {
-      textarea.focus();
-      textarea.setSelectionRange(start + tag.length, start + tag.length);
-    }, 50);
-  };
-
-  const copyPromptToClipboard = () => {
-    const val =
-      settings.custom_prompt !== undefined
-        ? settings.custom_prompt
-        : settings.default_prompt || '';
-
-    copyToClipboard({
-      value: val,
-      onSuccess: () => {
-        if (showNotice) showNotice(__( 'Prompt template copied to clipboard!', 'translatesense' ));
-      },
-    });
-  };
-
   const getTemperatureLabel = (temp) => {
     const t = parseFloat(temp);
     if (t <= 0.25) return __( '0.0 - 0.25: Highly Precise & Literal (Best for UI & Technical Terms)', 'translatesense' );
@@ -127,10 +88,8 @@ export function SettingsTab({
     return __( '0.7 - 1.0: Creative & Fluid (More expressive variation)', 'translatesense' );
   };
 
-  const currentPromptVal =
-    settings.custom_prompt !== undefined
-      ? settings.custom_prompt
-      : settings.default_prompt || '';
+  const currentContextVal =
+    typeof settings.translation_context === 'string' ? settings.translation_context : '';
 
   const getProviderLogo = (providerId) => {
     const pluginUrl =
@@ -151,7 +110,7 @@ export function SettingsTab({
       if (!openAiStatus.isProviderActive) {
         openAiTagClass = 'setup-connector';
         openAiTagText = __( 'Activate Provider', 'translatesense' );
-        openAiConnectorDesc = __( 'WordPress AI Connector plugin for OpenAI is installed but inactive.', 'translatesense' );
+        openAiConnectorDesc = sprintf( /* translators: %s: Provider brand name. */ __( 'WordPress AI Connector plugin for %s is installed but inactive.', 'translatesense' ), 'OpenAI' );
         openAiConnectorBtnText = __( 'Activate in WP Connectors ↗', 'translatesense' );
       } else if (!openAiStatus.isConnected) {
         openAiTagClass = 'key-needed';
@@ -182,7 +141,7 @@ export function SettingsTab({
       if (!geminiStatus.isProviderActive) {
         geminiTagClass = 'setup-connector';
         geminiTagText = __( 'Activate Provider', 'translatesense' );
-        geminiConnectorDesc = __( 'WordPress AI Connector plugin for Google Gemini is installed but inactive.', 'translatesense' );
+        geminiConnectorDesc = sprintf( /* translators: %s: Provider brand name. */ __( 'WordPress AI Connector plugin for %s is installed but inactive.', 'translatesense' ), 'Google Gemini' );
         geminiConnectorBtnText = __( 'Activate in WP Connectors ↗', 'translatesense' );
       } else if (!geminiStatus.isConnected) {
         geminiTagClass = 'key-needed';
@@ -192,7 +151,7 @@ export function SettingsTab({
       } else {
         geminiTagClass = 'wp-connector';
         geminiTagText = __( 'WP Connector Active', 'translatesense' );
-        geminiConnectorDesc = __( 'Managed natively via WordPress AI Client (Google).', 'translatesense' );
+        geminiConnectorDesc = sprintf( /* translators: %s: Provider company name. */ __( 'Managed natively via WordPress AI Client (%s).', 'translatesense' ), 'Google' );
         geminiConnectorBtnText = __( 'Manage in WP Connectors ↗', 'translatesense' );
       }
     } else {
@@ -209,18 +168,6 @@ export function SettingsTab({
   const curSlugMode = ['keep_orignal', 'title_based', 'slug_translate'].includes(settings.slug_translation)
     ? settings.slug_translation
     : 'slug_translate';
-
-  const tokenTitle = token => {
-    const tokens = {
-      '{source_lang}': 'The language code of the original text (e.g. English: en).',
-      '{target_lang}': 'The language code of the target language (e.g. Hindi: hi).',
-      '{count}': 'The total number of text items to translate.',
-      '{json_strings}': 'The text content to translate, provided in JSON format.',
-      '[TS_HYPEN_PROTECTED]': '(Optional) Replace this token with a hyphen (-) in the translated content. This prevents hyphens from being removed or changed by the AI, ensuring proper formatting in your website content. Use it for any text that requires hyphens in the final output.',
-    };
-
-    return tokens[token] || `Insert ${token} into prompt template`;
-  };
 
   return (
     <div className="ts-settings-panel">
@@ -253,9 +200,9 @@ export function SettingsTab({
                 onChange={(e) => setSettings({ ...settings, provider: e.target.value })}
               >
                 <option value="">{ __( '— Select Default —', 'translatesense' ) }</option>
-                <option value="chrome_ai">{ __( 'Chrome Built-in AI', 'translatesense' ) }</option>
-                <option value="openai">{ __( 'OpenAI (ChatGPT)', 'translatesense' ) }</option>
-                <option value="gemini">{ __( 'Google Gemini AI', 'translatesense' ) }</option>
+                <option value="chrome_ai">Chrome Built-in AI</option>
+                <option value="openai">OpenAI (ChatGPT)</option>
+                <option value="gemini">Google Gemini AI</option>
               </select>
             </div>
           </div>
@@ -270,7 +217,7 @@ export function SettingsTab({
                 <div className="ts-provider-icon">
                   <img
                     src={getProviderLogo('openai')}
-                    alt={ __( 'OpenAI', 'translatesense' ) }
+                    alt="OpenAI"
                     className="ts-provider-logo-img"
                     onError={(e) => {
                       e.target.style.display = 'none';
@@ -279,11 +226,11 @@ export function SettingsTab({
                   />
                 </div>
                 <div>
-                  <h4 className="ts-provider-name">{ __( 'OpenAI (ChatGPT)', 'translatesense' ) }</h4>
+                  <h4 className="ts-provider-name">OpenAI (ChatGPT)</h4>
                   <span className={`ts-provider-tag ${openAiTagClass}`}>{openAiTagText}</span>
                 </div>
               </div>
-              <label className="ts-modern-switch" title={ __( 'Enable/Disable OpenAI', 'translatesense' ) }>
+              <label className="ts-modern-switch" title={ sprintf( /* translators: %s: Provider brand name. */ __( 'Enable/Disable %s', 'translatesense' ), 'OpenAI' ) }>
                 <input
                   type="checkbox"
                   checked={enabledProviders.includes('openai')}
@@ -365,7 +312,7 @@ export function SettingsTab({
                 <div className="ts-provider-icon">
                   <img
                     src={getProviderLogo('gemini')}
-                    alt={ __( 'Google Gemini AI', 'translatesense' ) }
+                    alt="Google Gemini AI"
                     className="ts-provider-logo-img"
                     onError={(e) => {
                       e.target.style.display = 'none';
@@ -374,11 +321,11 @@ export function SettingsTab({
                   />
                 </div>
                 <div>
-                  <h4 className="ts-provider-name">{ __( 'Google Gemini AI', 'translatesense' ) }</h4>
+                  <h4 className="ts-provider-name">Google Gemini AI</h4>
                   <span className={`ts-provider-tag ${geminiTagClass}`}>{geminiTagText}</span>
                 </div>
               </div>
-              <label className="ts-modern-switch" title={ __( 'Enable/Disable Gemini', 'translatesense' ) }>
+              <label className="ts-modern-switch" title={ sprintf( /* translators: %s: Provider brand name. */ __( 'Enable/Disable %s', 'translatesense' ), 'Gemini' ) }>
                 <input
                   type="checkbox"
                   checked={enabledProviders.includes('gemini')}
@@ -424,7 +371,7 @@ export function SettingsTab({
                     type="text"
                     className="ts-form-input"
                     value={typeof settings.gemini_api_key === 'string' ? settings.gemini_api_key : ''}
-                    placeholder={ __( 'AIzaSy...', 'translatesense' ) }
+                    placeholder="AIzaSy..."
                     disabled={!enabledProviders.includes('gemini')}
                     onChange={(e) => setSettings({ ...settings, gemini_api_key: e.target.value.trim() })}
                   />
@@ -460,7 +407,7 @@ export function SettingsTab({
                 <div className="ts-provider-icon">
                   <img
                     src={getProviderLogo('chrome_ai')}
-                    alt={ __( 'Chrome Built-in AI', 'translatesense' ) }
+                    alt="Chrome Built-in AI"
                     className="ts-provider-logo-img"
                     onError={(e) => {
                       e.target.style.display = 'none';
@@ -469,11 +416,11 @@ export function SettingsTab({
                   />
                 </div>
                 <div>
-                  <h4 className="ts-provider-name">{ __( 'Chrome Built-in AI', 'translatesense' ) }</h4>
+                  <h4 className="ts-provider-name">Chrome Built-in AI</h4>
                   <span className="ts-provider-tag local">{ __( 'Local & Free', 'translatesense' ) }</span>
                 </div>
               </div>
-              <label className="ts-modern-switch" title={ __( 'Enable/Disable Chrome Built-in AI', 'translatesense' ) }>
+              <label className="ts-modern-switch" title={ sprintf( /* translators: %s: Provider brand name. */ __( 'Enable/Disable %s', 'translatesense' ), 'Chrome Built-in AI' ) }>
                 <input
                   type="checkbox"
                   checked={enabledProviders.includes('chrome_ai')}
@@ -483,7 +430,7 @@ export function SettingsTab({
               </label>
             </div>
             <p className="ts-provider-desc">
-              { __( '100% private on-device local translation using Chrome 128+ built-in Translation API. Zero cloud latency and zero API cost.', 'translatesense' ) }
+              { sprintf( /* translators: %s: Browser version name. */ __( '100% private on-device local translation using %s built-in Translation API. Zero cloud latency and zero API cost.', 'translatesense' ), 'Chrome 128+' ) }
             </p>
             <div className="ts-provider-body">
               <div className="ts-chrome-features-wrap">
@@ -609,59 +556,44 @@ export function SettingsTab({
         </div>
       </div>
 
-      {/* 3. Custom AI Prompt Engineering*/}
+      {/* 3. Context-Aware Translation Settings */}
       <div className="ts-settings-card">
         <div className="ts-settings-card-header">
           <div className="ts-settings-card-title-group">
-            <h3>AI Prompt</h3>
-            <p>Customize system instructions, tone, and HTML formatting constraints delivered to OpenAI and Gemini.</p>
+            <h3>{ __( 'Translation Context', 'translatesense' ) }</h3>
+            <p>{ sprintf( /* translators: 1: First provider name, 2: Second provider name. */ __( 'Provide brand details, preferred tone, audience, or terminology instructions to make %1$s and %2$s translations context-aware. Leave empty to use default behavior.', 'translatesense' ), 'OpenAI', 'Gemini' ) }</p>
           </div>
         </div>
-        <div className="ts-prompt-studio">
-          <div className="ts-chips-container">
-            <span className="ts-chips-title">Click to insert token:</span>
-            {['{source_lang}', '{target_lang}', '{count}', '{json_strings}', '[TS_HYPEN_PROTECTED]'].map((token) => (
-              <button
-                key={token}
-                type="button"
-                className="ts-chip-btn"
-                title={tokenTitle(token)}
-                onClick={() => insertTag(token)}
-              >
-                {`+ ${token}`}
-              </button>
-            ))}
-          </div>
-          <div className="ts-prompt-editor-wrap">
+        <div className="ts-context-studio">
+          <div className="ts-context-editor-wrap">
             <textarea
-              id="ts-custom-prompt-editor"
-              className="ts-prompt-textarea"
-              value={currentPromptVal}
-              placeholder="Enter custom prompt instructions..."
-              onChange={(e) => setSettings({ ...settings, custom_prompt: e.target.value })}
-              spellCheck="false"
+              id="ts-translation-context-editor"
+              className="ts-context-textarea"
+              rows={5}
+              value={currentContextVal}
+              placeholder={ __( 'Translation tone: Professional and natural.\nBrand details: Mention about your brand, products, or target audience.\nTerminology: Keep brand names or specific terms untranslated.', 'translatesense' ) }
+              onChange={(e) => setSettings({ ...settings, translation_context: e.target.value })}
             />
           </div>
-          <div className="ts-prompt-footer">
+          <div className="ts-context-footer">
             <span>
-              {`${currentPromptVal.length} characters • ${currentPromptVal.split('\n').length} lines`}
+              {sprintf(
+                /* translators: %s: Character count. */
+                __( '%s characters', 'translatesense' ),
+                currentContextVal.length
+              )}
             </span>
-            <div className="ts-prompt-actions">
-              <button
-                type="button"
-                className="ts-btn ts-btn-secondary ts-btn-md"
-                onClick={copyPromptToClipboard}
-              >
-                Copy Prompt
-              </button>
-              <button
-                type="button"
-                className="ts-btn ts-btn-primary ts-btn-sm"
-                onClick={() => setSettings({ ...settings, custom_prompt: settings?.default_prompt })}
-              >
-                Reset to Default
-              </button>
-            </div>
+            {currentContextVal.length > 0 && (
+              <div className="ts-context-actions">
+                <button
+                  type="button"
+                  className="ts-btn ts-btn-secondary ts-btn-sm"
+                  onClick={() => setSettings({ ...settings, translation_context: '' })}
+                >
+                  { __( 'Clear', 'translatesense' ) }
+                </button>
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -733,8 +665,8 @@ export function SettingsTab({
         <div className="ts-settings-card">
           <div className="ts-settings-card-header">
             <div className="ts-settings-card-title-group">
-              <h3>{ __( 'Multilingual Setup (Polylang)', 'translatesense' ) }</h3>
-              <p>{ __( 'Active languages detected from Polylang integration for full-site automatic and editor translations.', 'translatesense' ) }</p>
+              <h3>{ sprintf( /* translators: %s: Plugin brand name. */ __( 'Multilingual Setup (%s)', 'translatesense' ), 'Polylang' ) }</h3>
+              <p>{ sprintf( /* translators: %s: Plugin brand name. */ __( 'Active languages detected from %s integration for full-site automatic and editor translations.', 'translatesense' ), 'Polylang' ) }</p>
             </div>
             <a href="admin.php?page=mlang" className="ts-btn ts-btn-secondary ts-btn-md">
               { __( 'Manage Languages ↗', 'translatesense' ) }

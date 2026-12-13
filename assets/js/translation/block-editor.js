@@ -295,7 +295,7 @@
         body: JSON.stringify({ post_id: o }),
       });
       if (e.ok) {
-        if ((await e.json()).success) return (isProcessorPending = !1), !0;
+        if ((await e.json()).success) return !0;
       }
     } catch (e) { }
     return !1;

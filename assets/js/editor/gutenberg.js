@@ -207,11 +207,6 @@
 
           return key;
         }
-
-        const translated = mapping.get(key);
-        const leading = (value.match(/^\s*/) || [''])[0];
-        const trailing = (value.match(/\s*$/) || [''])[0];
-        return leading + translated + trailing;
       }
 
       if (Array.isArray(value)) {
@@ -488,13 +483,12 @@
             let result = updateAttributeTree(attrs, rule.keys, blockType, missingStrings, {});
 
             if (blockOriginalContent && typeof blockOriginalContent === 'string' && '' !== blockOriginalContent && this.getHtmlInnerText(blockOriginalContent) && missingStrings.length > 0) {
-              const regex = new RegExp(missingStrings.join('|'));
-              const stringsExist = regex.test(blockOriginalContent);
+              const stringsExist = missingStrings.some((str) => typeof str === 'string' && '' !== str && blockOriginalContent.includes(str));
 
               let transRecord = {};
 
               if (stringsExist) {
-                for (const [key, data] of core.getTranslatedStrings()) {
+                for (const [, data] of core.getTranslatedStrings()) {
                   if (data.source === blockOriginalContent || blockOriginalContent === data.source.trim()) {
                     transRecord = { source: data.filterValue, translated: data.translated };
                     break;
@@ -515,7 +509,7 @@
             }
           } else if (blockOriginalContent && typeof blockOriginalContent === 'string' && '' !== blockOriginalContent && this.getHtmlInnerText(blockOriginalContent) && Object.keys(block.attributes).length > 0) {
             let transRecord = {};
-            for (const [key, data] of core.getTranslatedStrings()) {
+            for (const [, data] of core.getTranslatedStrings()) {
               if (data.source === blockOriginalContent || blockOriginalContent === data.source.trim()) {
                 transRecord = { source: data.filterValue, translated: data.translated };
                 break;

@@ -133,6 +133,42 @@ class Custom_Field_Rule_Resolver {
 	}
 
 	/**
+	 * Check whether a meta key matches any explicit or wildcard user XML rule.
+	 * For underscore-prefixed meta keys, wildcard patterns must also start with '_'
+	 * so a catch-all '*' rule does not unintentionally match WordPress internal meta.
+	 *
+	 * @param string $meta_key   Meta key.
+	 * @param array  $user_rules User XML rules map.
+	 * @return bool
+	 */
+	public static function matches_user_rule( string $meta_key, array $user_rules ): bool {
+		if ( '' === $meta_key || empty( $user_rules ) ) {
+			return false;
+		}
+
+		if ( isset( $user_rules[ $meta_key ] ) ) {
+			return true;
+		}
+
+		$is_underscore = ( '_' === $meta_key[0] );
+
+		foreach ( array_keys( $user_rules ) as $pattern ) {
+			$pattern_str = (string) $pattern;
+			if ( false === strpos( $pattern_str, '*' ) ) {
+				continue;
+			}
+			if ( $is_underscore && ( '' === $pattern_str || '_' !== $pattern_str[0] ) ) {
+				continue;
+			}
+			if ( self::is_wildcard_match( $pattern_str, $meta_key ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
 	 * Resolve effective rule for a field: User XML > Generated ACF > Policy.
 	 *
 	 * @param string $meta_key Meta key.

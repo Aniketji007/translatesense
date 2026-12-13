@@ -23,18 +23,17 @@ class Reference_Replacer {
 	/**
 	 * Apply replacement maps across all content items in the batch.
 	 *
-	 * @param array  $content_batch Content batch.
-	 * @param array  $maps {
-	 *     Replacement maps.
+	 * @param array $content_batch Content batch.
+	 * @param array $maps {
+	 *    Replacement maps.
 	 *
 	 *     @type array<string, string> $url_map       Old URL to new URL.
 	 *     @type array<int, int>       $media_id_map  Old attachment ID to new attachment ID.
 	 *     @type array<string, string> $media_url_map Old media URL to new media URL.
 	 * }
-	 * @param string $target_language Target language code.
 	 * @return array Updated content batch preserving original keys and types.
 	 */
-	public function replace_batch( array $content_batch, array $maps, string $target_language ): array {
+	public function replace_batch( array $content_batch, array $maps ): array {
 		$url_map       = ! empty( $maps['url_map'] ) ? (array) $maps['url_map'] : array();
 		$media_id_map  = ! empty( $maps['media_id_map'] ) ? (array) $maps['media_id_map'] : array();
 		$media_url_map = ! empty( $maps['media_url_map'] ) ? (array) $maps['media_url_map'] : array();
@@ -46,7 +45,7 @@ class Reference_Replacer {
 
 		$result = array();
 		foreach ( $content_batch as $key => $content ) {
-			$result[ $key ] = $this->replace_content( $content, $url_map, $media_id_map, $media_url_map, $target_language );
+			$result[ $key ] = $this->replace_content( $content, $url_map, $media_id_map, $media_url_map );
 		}
 
 		return $result;
@@ -55,20 +54,21 @@ class Reference_Replacer {
 	/**
 	 * Replace references in a single content item (string or array).
 	 *
-	 * @param mixed  $content Content to process.
-	 * @param array  $url_map URL map.
-	 * @param array  $media_id_map Media ID map.
-	 * @param array  $media_url_map Media URL map.
-	 * @param string $target_language Target language code.
+	 * @param mixed $content Content to process.
+	 * @param array $url_map URL map.
+	 * @param array $media_id_map Media ID map.
+	 * @param array $media_url_map Media URL map.
+	 * @param bool  $in_media_context Whether a parent array node established media context.
+	 * @param bool  $in_link_context  Whether a parent array node established link context.
 	 * @return mixed
 	 */
-	public function replace_content( $content, array $url_map, array $media_id_map, array $media_url_map, string $target_language ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by the callback signature or kept for API compatibility.
+	public function replace_content( $content, array $url_map, array $media_id_map, array $media_url_map, bool $in_media_context = false, bool $in_link_context = false ) {
 		if ( null === $content || '' === $content || is_bool( $content ) || is_int( $content ) || is_float( $content ) ) {
 			return $content;
 		}
 
 		if ( is_array( $content ) ) {
-			return $this->replace_array_references( $content, $url_map, $media_id_map, $media_url_map, '' );
+			return $this->replace_array_references( $content, $url_map, $media_id_map, $media_url_map, '', 0, $in_media_context, $in_link_context );
 		}
 
 		if ( ! is_string( $content ) ) {
@@ -82,7 +82,7 @@ class Reference_Replacer {
 			( ( 0 === strpos( $trimmed, '{' ) ) && ( '}' === substr( $trimmed, -1 ) ) ) ) {
 			$decoded = json_decode( $trimmed, true );
 			if ( is_array( $decoded ) && json_last_error() === JSON_ERROR_NONE ) {
-				$updated = $this->replace_array_references( $decoded, $url_map, $media_id_map, $media_url_map, '' );
+				$updated = $this->replace_array_references( $decoded, $url_map, $media_id_map, $media_url_map, '', 0, $in_media_context, $in_link_context );
 				$encoded = wp_json_encode( $updated, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 				return is_string( $encoded ) ? $encoded : $content;
 			}
@@ -99,17 +99,19 @@ class Reference_Replacer {
 	 * @param array  $url_map URL map.
 	 * @param array  $media_id_map Media ID map.
 	 * @param array  $media_url_map Media URL map.
-	 * @param string $parent_key Parent key.
-	 * @param int    $depth Nesting depth.
+	 * @param string $parent_key       Parent key.
+	 * @param int    $depth            Nesting depth.
+	 * @param bool   $in_media_context Whether a parent array node established media context.
+	 * @param bool   $in_link_context  Whether a parent array node established link context.
 	 * @return array
 	 */
-	public function replace_array_references( array $data, array $url_map, array $media_id_map, array $media_url_map, string $parent_key = '', int $depth = 0 ): array {
+	public function replace_array_references( array $data, array $url_map, array $media_id_map, array $media_url_map, string $parent_key = '', int $depth = 0, bool $in_media_context = false, bool $in_link_context = false ): array {
 		if ( $depth > 30 ) {
 			return $data;
 		}
 
-		$is_media_context = (bool) preg_match( '/image|media|gallery|video|audio|background|poster|attachment|icon|slide/i', $parent_key );
-		$is_link_context  = (bool) preg_match( '/link|url|button_link|website_link/i', $parent_key );
+		$is_media_context = $in_media_context || (bool) preg_match( '/image|media|gallery|video|audio|background|poster|attachment|icon|slide/i', $parent_key );
+		$is_link_context  = $in_link_context || (bool) preg_match( '/link|url|button_link|website_link/i', $parent_key );
 
 		foreach ( $data as $key => &$item ) {
 			$key_str = (string) $key;
@@ -126,11 +128,16 @@ class Reference_Replacer {
 				$orig_id = absint( $item );
 				if ( isset( $media_id_map[ $orig_id ] ) ) {
 					$item = $media_id_map[ $orig_id ];
-					// If parent array also has 'url' key, update it with translated attachment URL.
-					if ( isset( $data['url'] ) && is_string( $data['url'] ) && function_exists( 'wp_get_attachment_url' ) ) {
-						$new_url = wp_get_attachment_url( $media_id_map[ $orig_id ] );
-						if ( $new_url ) {
-							$data['url'] = $new_url;
+					// If parent array also has 'url' key, preserve mapped/sized URL before falling back to full attachment URL.
+					if ( isset( $data['url'] ) && is_string( $data['url'] ) ) {
+						$orig_data_url = $data['url'];
+						if ( isset( $media_url_map[ $orig_data_url ] ) ) {
+							$data['url'] = $media_url_map[ $orig_data_url ];
+						} elseif ( ! preg_match( '/-\d+x\d+\.[a-z0-9]+$/i', $orig_data_url ) && function_exists( 'wp_get_attachment_url' ) ) {
+							$new_url = wp_get_attachment_url( $media_id_map[ $orig_id ] );
+							if ( $new_url ) {
+								$data['url'] = $new_url;
+							}
 						}
 					}
 				}
@@ -152,17 +159,26 @@ class Reference_Replacer {
 				&& is_string( $item ) ) {
 				$target = $url_map[ $item ] ?? $url_map[ rawurldecode( $item ) ] ?? null;
 				if ( null !== $target ) {
-					$item = $target;
+					$safe_target = function_exists( 'esc_url_raw' ) ? esc_url_raw( $target ) : $target;
+					if ( '' !== $safe_target ) {
+						$item = $safe_target;
+					}
 				}
 				continue;
 			}
 
-			// 4. Recurse into arrays
+			// Preserve context for both nested arrays and JSON strings.
+			$is_numeric_key  = ctype_digit( $key_str );
+			$is_link_key     = ! $is_numeric_key && (bool) preg_match( '/^(?:link|url|href|button_link|website_link)$|_link$|_url$/i', $key_str );
+			$is_media_key    = ! $is_numeric_key && (bool) preg_match( '/image|media|gallery|video|audio|background|poster|attachment|icon|slide/i', $key_str );
+			$child_media_ctx = $is_numeric_key ? $is_media_context : ( $is_link_key ? false : ( $is_media_key || $is_media_context ) );
+			$child_link_ctx  = $is_numeric_key ? $is_link_context : ( $is_link_key || ( ! $is_media_key && $is_link_context ) );
+
 			if ( is_array( $item ) ) {
-				$item = $this->replace_array_references( $item, $url_map, $media_id_map, $media_url_map, $key_str, $depth + 1 );
+				$item = $this->replace_array_references( $item, $url_map, $media_id_map, $media_url_map, $key_str, $depth + 1, $child_media_ctx, $child_link_ctx );
 			} elseif ( is_string( $item ) ) {
 				// Inner JSON or HTML content inside an array field.
-				$item = $this->replace_content( $item, $url_map, $media_id_map, $media_url_map, '' );
+				$item = $this->replace_content( $item, $url_map, $media_id_map, $media_url_map, $child_media_ctx, $child_link_ctx );
 			}
 		}
 		unset( $item );
@@ -201,12 +217,15 @@ class Reference_Replacer {
 							$attrs[ $media_id_key ] = $media_id_map[ $source_id ];
 							$modified               = true;
 
-							// Synchronize media URL attributes if present.
-							$new_url = function_exists( 'wp_get_attachment_url' ) ? wp_get_attachment_url( $media_id_map[ $source_id ] ) : null;
-							if ( $new_url ) {
-								foreach ( array( 'url', 'href', 'mediaUrl' ) as $url_key ) {
-									if ( isset( $attrs[ $url_key ] ) ) {
-										$attrs[ $url_key ] = $new_url;
+							// Synchronize media URL attributes if present, preferring mapped/sized URLs first.
+							$full_new_url = function_exists( 'wp_get_attachment_url' ) ? wp_get_attachment_url( $media_id_map[ $source_id ] ) : null;
+							foreach ( array( 'url', 'href', 'mediaUrl' ) as $url_key ) {
+								if ( isset( $attrs[ $url_key ] ) && is_string( $attrs[ $url_key ] ) ) {
+									$orig_attr_url = $attrs[ $url_key ];
+									if ( isset( $media_url_map[ $orig_attr_url ] ) ) {
+										$attrs[ $url_key ] = $media_url_map[ $orig_attr_url ];
+									} elseif ( $full_new_url && ! preg_match( '/-\d+x\d+\.[a-z0-9]+$/i', $orig_attr_url ) ) {
+										$attrs[ $url_key ] = $full_new_url;
 									}
 								}
 							}
@@ -239,8 +258,11 @@ class Reference_Replacer {
 							$val    = $attrs[ $l_key ];
 							$target = $url_map[ $val ] ?? $url_map[ rawurldecode( $val ) ] ?? null;
 							if ( null !== $target ) {
-								$attrs[ $l_key ] = $target;
-								$modified        = true;
+								$safe_target = function_exists( 'esc_url_raw' ) ? esc_url_raw( $target ) : $target;
+								if ( '' !== $safe_target ) {
+									$attrs[ $l_key ] = $safe_target;
+									$modified        = true;
+								}
 							}
 						}
 					}
@@ -447,8 +469,21 @@ class Reference_Replacer {
 					continue;
 				}
 
+				$safe_url = function_exists( 'esc_url' )
+					? esc_url( $trans_url )
+					: htmlspecialchars( (string) $trans_url, ENT_QUOTES, 'UTF-8' );
+				if ( '' === $safe_url || $orig_url === $safe_url ) {
+					continue;
+				}
+
 				$pattern = '/(?<![a-zA-Z0-9_])' . preg_quote( $orig_url, '/' ) . '(?![a-zA-Z0-9_\-\/?#&=%~+@])/iu';
-				$content = preg_replace( $pattern, $trans_url, $content );
+				$content = preg_replace_callback(
+					$pattern,
+					static function () use ( $safe_url ) {
+						return $safe_url;
+					},
+					$content
+				);
 			}
 		}
 

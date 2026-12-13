@@ -16,6 +16,7 @@ use WP_Error;
 use WordPress\AiClient\AiClient;
 use WordPress\AiClient\Providers\Models\Enums\CapabilityEnum;
 use TranslateSense\Includes\Content\Parser\Dom_Filter;
+use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Translation\Translate;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -130,12 +131,11 @@ class Ai_Connector_Bridge {
 			return $custom_error;
 		}
 
-		if ( ! in_array( $provider, array( 'openai', 'gemini' ), true ) ) {
-			$custom_error->add( 'invalid_provider', __( 'Invalid Provider', 'translatesense' ) );
-			return $custom_error;
+		$provider       = Utils::normalize_provider( (string) $provider );
+		$provider_check = Utils::validate_enabled_provider( $provider, Utils::SERVER_PROVIDERS );
+		if ( is_wp_error( $provider_check ) ) {
+			return $provider_check;
 		}
-
-		$provider = sanitize_key( $provider );
 
 		// Set default prompt if not supplied.
 		if ( empty( $prompt ) ) {
@@ -447,6 +447,10 @@ class Ai_Connector_Bridge {
 				$keys
 			);
 
+			if ( is_wp_error( $parsed ) ) {
+				return $parsed;
+			}
+
 			if ( null === $parsed ) {
 				return new WP_Error(
 					'wp_ai_json_parse_error',
@@ -561,6 +565,9 @@ class Ai_Connector_Bridge {
 				}
 
 				$parsed = $this->parse_batch_json_response( (string) $data['choices'][0]['message']['content'], $keys );
+				if ( is_wp_error( $parsed ) ) {
+					return $parsed;
+				}
 				if ( null === $parsed ) {
 					return new WP_Error( 'openai_json_parse_error', __( 'Could not parse JSON translations from OpenAI response.', 'translatesense' ), array( 'status' => 422 ) );
 				}
@@ -622,16 +629,14 @@ class Ai_Connector_Bridge {
 				}
 
 				$parsed = $this->parse_batch_json_response( (string) $data['candidates'][0]['content']['parts'][0]['text'], $keys );
+				if ( is_wp_error( $parsed ) ) {
+					return $parsed;
+				}
 				if ( null === $parsed ) {
 					return new WP_Error( 'gemini_json_parse_error', __( 'Could not parse JSON translations from Gemini response.', 'translatesense' ), array( 'status' => 422 ) );
 				}
 
 				return $parsed;
-
-			case 'chrome_ai':
-			case 'chrome_local_ai':
-				// Frontend on-device runner handles this; returns original strings if reached on server.
-				return $strings;
 
 			default:
 				return new WP_Error(
@@ -647,7 +652,7 @@ class Ai_Connector_Bridge {
 	 *
 	 * @param string $raw_json Raw JSON.
 	 * @param array  $keys List of keys.
-	 * @return array<string|int, string>|null
+	 * @return array<string|int, string>|WP_Error|null
 	 */
 	private function parse_batch_json_response( string $raw_json, array $keys ) {
 		$clean_json = trim( $raw_json );
@@ -670,7 +675,7 @@ class Ai_Connector_Bridge {
 		if ( count( $keys ) !== count( $translations_seq ) ) {
 			return new WP_Error(
 				'wp_ai_json_parse_error',
-				sprintf( /* translators: %1$d: Number of translations, %2$d: Number of keys, %3$s: Response */ __( 'Number of translations (%1$d) does not match the number of input keys (%2$d). Returned response: %3$s', 'translatesense' ), count( $translations_seq ), count( $keys ), $clean_json ),
+				sprintf( /* translators: %1$d: Number of translations, %2$d: Number of keys */ __( 'Number of translations (%1$d) does not match the number of input keys (%2$d).', 'translatesense' ), count( $translations_seq ), count( $keys ) ),
 				array( 'status' => 422 )
 			);
 		}
@@ -698,21 +703,7 @@ class Ai_Connector_Bridge {
 	 * @return string
 	 */
 	private function build_default_prompt( array $strings, string $source_lang, string $target_lang, array $settings = array() ): string {
-		$template = ! empty( $settings['custom_prompt'] )
-			? (string) $settings['custom_prompt']
-			: Translate::DEFAULT_PROMPT;
-
-		$values_seq = array_values( $strings );
-		$json_str   = wp_json_encode( array( 'strings' => $values_seq ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
-
-		$replacements = array(
-			'{source_lang}'  => $source_lang,
-			'{target_lang}'  => $target_lang,
-			'{count}'        => count( $values_seq ),
-			'{json_strings}' => (string) $json_str,
-		);
-
-		return str_replace( array_keys( $replacements ), array_values( $replacements ), $template );
+		return Translate::build_batch_translation_prompt( $source_lang, $target_lang, array_values( $strings ), $settings );
 	}
 
 	/**

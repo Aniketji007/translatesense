@@ -79,6 +79,9 @@ class Bulk_Translate {
 	 * @param mixed $which Table navigation position, either "top" or "bottom".
 	 */
 	public static function render_filter_translate_button( $which ) {
+		if ( self::is_trash_list_screen() ) {
+			return;
+		}
 		$post_type = self::get_current_screen_post_type();
 		if ( ! Polylang_Bridge::is_translated_post_type( $post_type ) ) {
 			return;
@@ -114,6 +117,17 @@ class Bulk_Translate {
 	}
 
 	/**
+	 * Check whether the current posts list table is viewing the Trash filter.
+	 *
+	 * @return bool
+	 */
+	private static function is_trash_list_screen(): bool {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$post_status = isset( $_GET['post_status'] ) ? sanitize_key( wp_unslash( $_GET['post_status'] ) ) : '';
+		return 'trash' === $post_status;
+	}
+
+	/**
 	 * Enqueue assets on edit.php (Polylang translated post types), edit-tags.php (Polylang translated taxonomies),
 	 * and upload.php (WordPress Media Library when Polylang Media translation is enabled).
 	 *
@@ -125,6 +139,9 @@ class Bulk_Translate {
 		$is_media_screen = false;
 
 		if ( 'edit.php' === $hook ) {
+			if ( self::is_trash_list_screen() ) {
+				return;
+			}
 			$post_type = self::get_current_screen_post_type();
 			if ( ! Polylang_Bridge::is_translated_post_type( $post_type ) ) {
 				return;

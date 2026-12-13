@@ -282,32 +282,32 @@ class Rest_Api {
 				'callback'            => array( __CLASS__, 'update_settings' ),
 				'permission_callback' => array( __CLASS__, 'permission_update_settings' ),
 				'args'                => array(
-					'provider'          => array(
+					'provider'            => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
-					'openai_api_key'    => array(
+					'openai_api_key'      => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'gemini_api_key'    => array(
+					'gemini_api_key'      => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'openai_model'      => array(
+					'openai_model'        => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'gemini_model'      => array(
+					'gemini_model'        => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'enabled_providers' => array(
+					'enabled_providers'   => array(
 						'required'          => false,
 						'type'              => 'array',
 						'items'             => array(
@@ -317,44 +317,39 @@ class Rest_Api {
 							return is_array( $value ) ? array_map( 'sanitize_key', $value ) : array();
 						},
 					),
-					'batch_size'        => array(
+					'batch_size'          => array(
 						'required'          => false,
 						'type'              => 'integer',
 						'sanitize_callback' => 'absint',
 					),
-					'response_timeout'  => array(
+					'response_timeout'    => array(
 						'required'          => false,
 						'type'              => 'integer',
 						'sanitize_callback' => 'absint',
 					),
-					'max_tokens'        => array(
+					'max_tokens'          => array(
 						'required'          => false,
 						'type'              => 'integer',
 						'sanitize_callback' => 'absint',
 					),
-					'temperature'       => array(
+					'temperature'         => array(
 						'required'          => false,
 						'type'              => 'number',
 						'validate_callback' => static function ( $value ) {
 							return is_numeric( $value );
 						},
 					),
-					'custom_prompt'     => array(
+					'translation_context' => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_textarea_field',
 					),
-					'default_prompt'    => array(
-						'required'          => false,
-						'type'              => 'string',
-						'sanitize_callback' => 'sanitize_textarea_field',
-					),
-					'slug_translation'  => array(
+					'slug_translation'    => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
-					'post_status'       => array(
+					'post_status'         => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
@@ -750,7 +745,7 @@ class Rest_Api {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( __CLASS__, 'bulk_retry' ),
-				'permission_callback' => array( __CLASS__, 'permission_bulk_status' ),
+				'permission_callback' => array( __CLASS__, 'permission_bulk_retry' ),
 				'args'                => array(
 					'batch_id' => array(
 						'required'          => true,
@@ -1867,6 +1862,83 @@ class Rest_Api {
 	}
 
 	/**
+	 * Permission: POST /bulk-retry.
+	 *
+	 * Revalidates batch ownership (or `manage_options` for cross-user retries)
+	 * and verifies that the retrying user holds all required source, target
+	 * creation, taxonomy, and media capabilities for retryable jobs.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return true|WP_Error
+	 */
+	public static function permission_bulk_retry( WP_REST_Request $request ) {
+		$status_perm = self::permission_bulk_status( $request );
+		if ( is_wp_error( $status_perm ) ) {
+			return $status_perm;
+		}
+
+		$current_user_id = absint( get_current_user_id() );
+		if ( $current_user_id <= 0 ) {
+			return self::permission_error(
+				__( 'You must be logged in to retry translation jobs.', 'translatesense' ),
+				'rest_forbidden',
+				401
+			);
+		}
+
+		$params   = $request->get_json_params();
+		$batch_id = sanitize_text_field( (string) $request->get_param( 'batch_id' ) );
+		if ( '' === $batch_id && is_array( $params ) && ! empty( $params['batch_id'] ) ) {
+			$batch_id = sanitize_text_field( (string) $params['batch_id'] );
+		}
+
+		global $wpdb;
+		$table = Bulk_Process::get_table_name();
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
+		$rows = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, item_type, post_id, target_post_id, target_language, provider, status, error_message, created_by FROM {$table} WHERE batch_id = %s ORDER BY id ASC", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$batch_id
+			),
+			ARRAY_A
+		);
+
+		if ( ! is_array( $rows ) || empty( $rows ) ) {
+			return self::permission_error(
+				__( 'Batch not found.', 'translatesense' ),
+				'rest_batch_not_found',
+				404
+			);
+		}
+
+		$is_admin = current_user_can( 'manage_options' );
+		foreach ( $rows as $row ) {
+			$row_created_by = isset( $row['created_by'] ) ? absint( $row['created_by'] ) : 0;
+			if ( ( $row_created_by <= 0 || $row_created_by !== $current_user_id ) && ! $is_admin ) {
+				return self::permission_error(
+					__( 'You are not allowed to retry a translation batch created by another user.', 'translatesense' )
+				);
+			}
+
+			$status        = (string) ( $row['status'] ?? '' );
+			$error_message = (string) ( $row['error_message'] ?? '' );
+			$is_retryable  = ( 'failed' === $status ) || ( 'skipped' === $status && 'no_language' === $error_message );
+
+			if ( ! $is_retryable ) {
+				continue;
+			}
+
+			$auth = Bulk_Process::authorize_retry_job_row( $row, $current_user_id );
+			if ( is_wp_error( $auth ) ) {
+				return $auth;
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * Permission: POST /bulk-update-job.
 	 *
 	 * A job can only be modified when its source post is editable and any
@@ -2677,127 +2749,6 @@ class Rest_Api {
 	}
 
 	/**
-	 * Scan Classic and Custom fields list.
-	 *
-	 * @param array $rules Custom field rules.
-	 * @return array
-	 */
-	private static function get_classic_widgets_list( $rules ) {
-
-		$fields = array(
-			'post_title'            => array(
-				'title'    => __( 'Post Title', 'translatesense' ),
-				'category' => 'standard',
-			),
-			'post_content'          => array(
-				'title'    => __( 'Post Body (Classic Editor)', 'translatesense' ),
-				'category' => 'standard',
-			),
-			'post_excerpt'          => array(
-				'title'    => __( 'Post Excerpt', 'translatesense' ),
-				'category' => 'standard',
-			),
-			'_yoast_wpseo_title'    => array(
-				'title'    => __( 'Yoast SEO Title', 'translatesense' ),
-				'category' => 'seo',
-			),
-			'_yoast_wpseo_metadesc' => array(
-				'title'    => __( 'Yoast Meta Description', 'translatesense' ),
-				'category' => 'seo',
-			),
-			'rank_math_title'       => array(
-				'title'    => __( 'Rank Math Title', 'translatesense' ),
-				'category' => 'seo',
-			),
-			'rank_math_description' => array(
-				'title'    => __( 'Rank Math Description', 'translatesense' ),
-				'category' => 'seo',
-			),
-		);
-
-		foreach ( $rules as $field_name => $field_data ) {
-
-			if ( ! isset( $fields[ $field_name ] ) ) {
-
-				$fields[ $field_name ] = array(
-					'title'    => ucwords(
-						str_replace(
-							array( '-', '_' ),
-							' ',
-							$field_name
-						)
-					),
-					'category' => 'custom',
-				);
-			}
-		}
-
-		$all_engine_rules = Xml_Engine::get_all_rules( 'all' );
-
-		$no_translate_cfs = $all_engine_rules['custom_fields_no_translate'] ?? array();
-
-		$result = array();
-
-		foreach ( $fields as $key => $info ) {
-
-			$is_no_translate = isset(
-				$no_translate_cfs[ $key ]
-			);
-
-			$is_supported = (
-				! $is_no_translate &&
-				(
-					isset( $rules[ $key ] ) ||
-					in_array(
-						$key,
-						array(
-							'post_title',
-							'post_content',
-							'post_excerpt',
-						),
-						true
-					)
-				)
-			);
-
-			$field_count        = $is_supported ? 1 : 0;
-			$no_translate_count = $is_no_translate ? 1 : 0;
-
-			$field_data = $is_supported
-				? array(
-					$key => array(
-						'name' => $key,
-						'type' => 'text',
-					),
-				)
-				: array();
-
-			$result[] = array(
-				'id'                 => $key,
-				'name'               => $info['title'],
-				'category'           => $info['category'],
-				'status'             => (
-					$is_supported || $is_no_translate
-				)
-					? 'supported'
-					: 'unsupported',
-				'source'             => isset( $rules[ $key ] )
-					? ( $rules[ $key ]['source'] ?? 'core' )
-					: 'core',
-				'field_count'        => $field_count,
-				'no_translate_count' => $no_translate_count,
-				'fields'             => $field_data,
-				'xml_snippet'        => Xml_Engine::get_widget_xml_snippet(
-					'classic',
-					$key
-				),
-			);
-		}
-
-		return $result;
-	}
-
-	/**
 	 * Get XML configuration strings.
 	 *
 	 * @param WP_REST_Request $request REST request.
@@ -3195,9 +3146,9 @@ class Rest_Api {
 			$post_id
 		);
 
-		if ( 'elementor' === $editor_type ) {
+		$content = $post->post_content;
 
-			$elementor_data = array();
+		if ( 'elementor' === $editor_type ) {
 
 			if (
 				class_exists( '\Elementor\Plugin' ) &&
@@ -3215,10 +3166,9 @@ class Rest_Api {
 						'get_elements_data'
 					)
 				) {
-					$elementor_data     = $elementor_doc->get_elements_data();
-					$post->post_content = $elementor_data;
+					$content = $elementor_doc->get_elements_data();
 				} else {
-					$post->post_content = '';
+					$content = '';
 				}
 			}
 		}
@@ -3227,7 +3177,7 @@ class Rest_Api {
 			array(
 				'success'          => true,
 				'title'            => $post->post_title,
-				'content'          => $post->post_content,
+				'content'          => $content,
 				'excerpt'          => $post->post_excerpt,
 				'slug'             => $post->post_name,
 				'hideReviewNotice' => Admin_Menu::is_review_notice_hidden(),
@@ -3251,22 +3201,23 @@ class Rest_Api {
 		);
 
 		$defaults = array(
-			'provider'          => '',
-			'openai_api_key'    => '',
-			'openai_model'      => 'gpt-4o-mini',
-			'gemini_api_key'    => '',
-			'gemini_model'      => 'gemini-3.5-flash-lite',
-			'enabled_providers' => array(
+			'provider'            => '',
+			'openai_api_key'      => '',
+			'openai_model'        => 'gpt-4o-mini',
+			'gemini_api_key'      => '',
+			'gemini_model'        => 'gemini-3.5-flash-lite',
+			'enabled_providers'   => array(
 				'chrome_ai',
 				'openai',
 				'gemini',
 			),
-			'batch_size'        => 25,
-			'response_timeout'  => 30,
-			'max_tokens'        => 4096,
-			'temperature'       => 0.2,
-			'slug_translation'  => 'slug_translate',
-			'post_status'       => 'draft',
+			'batch_size'          => 25,
+			'response_timeout'    => 30,
+			'max_tokens'          => 4096,
+			'temperature'         => 0.2,
+			'translation_context' => '',
+			'slug_translation'    => 'slug_translate',
+			'post_status'         => 'draft',
 		);
 
 		$settings = wp_parse_args(
@@ -3274,7 +3225,7 @@ class Rest_Api {
 			$defaults
 		);
 
-		$settings['default_prompt'] = Translate::DEFAULT_PROMPT;
+		unset( $settings['custom_prompt'], $settings['default_prompt'] );
 
 		$settings['slug_translation'] = Utils::get_slug_translation( $settings );
 
@@ -3287,11 +3238,7 @@ class Rest_Api {
 		$polylang_active = Polylang_Bridge::is_polylang_active();
 
 		$table_translations = Hashing_Db::get_translations_table();
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.DirectQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$packages_count = (int) $wpdb->get_var(
-			"SELECT COUNT(id) FROM {$wpdb->prefix}translatesense_packages" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		);
+		$cache_counts       = Hashing_Db::get_cache_counts();
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.DirectQuery, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$results_count = (int) $wpdb->get_var(
@@ -3333,10 +3280,10 @@ class Rest_Api {
 				'connectors_url'   => esc_url_raw(
 					admin_url( 'options-connectors.php' )
 				),
-				'cache_counts'     => Hashing_Db::get_cache_counts(),
+				'cache_counts'     => $cache_counts,
 				'stats'            => array_merge(
 					array(
-						'total_packages' => $packages_count,
+						'total_packages' => (int) ( $cache_counts['packages'] ?? 0 ),
 						'cached_results' => $results_count,
 					),
 					Statics::get_translation_statistics()
@@ -3612,8 +3559,10 @@ class Rest_Api {
 			$updated['temperature'] = max( 0, min( 2, (float) $input['temperature'] ) );
 		}
 
-		if ( isset( $input['custom_prompt'] ) ) {
-			$updated['custom_prompt'] = sanitize_textarea_field( $input['custom_prompt'] );
+		unset( $updated['custom_prompt'], $updated['default_prompt'] );
+
+		if ( isset( $input['translation_context'] ) ) {
+			$updated['translation_context'] = sanitize_textarea_field( $input['translation_context'] );
 		}
 
 		if ( isset( $input['slug_translation'] ) ) {
@@ -3917,8 +3866,13 @@ class Rest_Api {
 			: 'es';
 
 		$provider = isset( $params['provider'] )
-			? sanitize_key( $params['provider'] )
+			? Utils::normalize_provider( (string) $params['provider'] )
 			: '';
+
+		$provider_check = Utils::validate_enabled_provider( $provider, Utils::SERVER_PROVIDERS );
+		if ( is_wp_error( $provider_check ) ) {
+			return $provider_check;
+		}
 
 		if ( empty( $strings ) || ! is_array( $strings ) ) {
 			return new WP_Error(
@@ -3983,8 +3937,15 @@ class Rest_Api {
 			: '';
 
 		$provider = isset( $params['provider'] )
-			? sanitize_key( $params['provider'] )
+			? Utils::normalize_provider( (string) $params['provider'] )
 			: '';
+
+		if ( '' !== $provider ) {
+			$provider_check = Utils::validate_enabled_provider( $provider );
+			if ( is_wp_error( $provider_check ) ) {
+				return $provider_check;
+			}
+		}
 
 		$in_memory_translations = isset(
 			$params['in_memory_translations']
@@ -4087,8 +4048,13 @@ class Rest_Api {
 			is_array( $params ) &&
 			isset( $params['provider'] )
 		)
-			? sanitize_key( $params['provider'] )
+			? Utils::normalize_provider( (string) $params['provider'] )
 			: 'openai';
+
+		$provider_check = Utils::validate_enabled_provider( $provider );
+		if ( is_wp_error( $provider_check ) ) {
+			return $provider_check;
+		}
 
 		if ( empty( $post_ids ) || ! is_array( $post_ids ) ) {
 			return new WP_Error(
@@ -4392,6 +4358,20 @@ class Rest_Api {
 					return new WP_Error(
 						'rest_forbidden',
 						__( 'You are not allowed to update the target translation term.', 'translatesense' ),
+						array( 'status' => rest_authorization_required_code() )
+					);
+				}
+			} elseif ( 'media' === $type ) {
+				$target_post = get_post( $target_post_id );
+				if (
+					! $target_post ||
+					'attachment' !== $target_post->post_type ||
+					! self::is_job_target( $job, $target_post_id, 'media' ) ||
+					! current_user_can( 'edit_post', $target_post_id )
+				) {
+					return new WP_Error(
+						'rest_forbidden',
+						__( 'You are not allowed to update the target translation media item.', 'translatesense' ),
 						array( 'status' => rest_authorization_required_code() )
 					);
 				}
@@ -4734,10 +4714,17 @@ class Rest_Api {
 		$term_id         = absint( $request->get_param( 'term_id' ) );
 		$taxonomy        = sanitize_key( (string) $request->get_param( 'taxonomy' ) );
 		$target_lang     = sanitize_key( (string) $request->get_param( 'target_lang' ) );
-		$provider        = sanitize_key( (string) $request->get_param( 'provider' ) );
+		$provider        = Utils::normalize_provider( (string) $request->get_param( 'provider' ) );
 		$job_id          = absint( (string) $request->get_param( 'job_id' ) );
 		$raw_memory      = $request->get_param( 'in_memory_translations' );
 		$current_user_id = get_current_user_id();
+
+		if ( '' !== $provider ) {
+			$provider_check = Utils::validate_enabled_provider( $provider );
+			if ( is_wp_error( $provider_check ) ) {
+				return $provider_check;
+			}
+		}
 
 		if ( function_exists( 'pll_get_term_language' ) && empty( pll_get_term_language( $term_id, 'slug' ) ) ) {
 			return new WP_Error(
@@ -4814,10 +4801,17 @@ class Rest_Api {
 
 		$attachment_id   = absint( $request->get_param( 'attachment_id' ) );
 		$target_lang     = sanitize_key( (string) $request->get_param( 'target_lang' ) );
-		$provider        = sanitize_key( (string) $request->get_param( 'provider' ) );
+		$provider        = Utils::normalize_provider( (string) $request->get_param( 'provider' ) );
 		$job_id          = absint( (string) $request->get_param( 'job_id' ) );
 		$raw_memory      = $request->get_param( 'in_memory_translations' );
 		$current_user_id = get_current_user_id();
+
+		if ( '' !== $provider ) {
+			$provider_check = Utils::validate_enabled_provider( $provider );
+			if ( is_wp_error( $provider_check ) ) {
+				return $provider_check;
+			}
+		}
 
 		if ( '' === Media_Parser::get_attachment_language( $attachment_id ) ) {
 			return new WP_Error(
@@ -5155,7 +5149,7 @@ class Rest_Api {
 	 * @param string $target_lang Optional target language slug.
 	 * @return bool True if every string belongs to the source post, false otherwise.
 	 */
-	public static function verify_strings_belong_to_post( array $strings, int $post_id, string $target_lang = '' ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by the callback signature or kept for API compatibility.
+	public static function verify_strings_belong_to_post( array $strings, int $post_id, string $target_lang = '' ): bool {
 
 		if ( empty( $strings ) ) {
 			return false;
@@ -5167,20 +5161,15 @@ class Rest_Api {
 			return false;
 		}
 
-		// This endpoint is used for a translation target whose content may be
-		// empty. Resolve its original source post and verify strings only against
-		// that source post's stored package records. Never fall back to the target.
-		if ( ! class_exists( Editor_Integration::class ) ) {
+		if ( ! class_exists( Editor_Integration::class ) || ! class_exists( Hashing_Db::class ) ) {
 			return false;
 		}
 
+		// Determine whether $post_id is already a source post (e.g. bulk translation)
+		// or a target translation post whose source post must be resolved.
 		$source_post_id = absint( Editor_Integration::get_source_post_id( $post_id ) );
 
-		if ( ! $source_post_id || ! get_post( $source_post_id ) ) {
-			return false;
-		}
-
-		if ( ! class_exists( Hashing_Db::class ) ) {
+		if ( ! $source_post_id || ! get_post( $source_post_id ) || ! current_user_can( 'edit_post', $source_post_id ) ) {
 			return false;
 		}
 
@@ -5202,22 +5191,63 @@ class Rest_Api {
 		);
 		// phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
-		$filter_strings = array_column( $allowed_results, 'filter_string' );
-		$string_hashes  = array_column( $allowed_results, 'string_hash' );
+		// If no stored packages were found under the resolved ID and $post_id !== $source_post_id,
+		// do not fall back to the target unless $post_id itself was a non-default source post.
+		$filter_strings = is_array( $allowed_results ) ? array_column( $allowed_results, 'filter_string' ) : array();
+		$string_hashes  = is_array( $allowed_results ) ? array_column( $allowed_results, 'string_hash' ) : array();
 
-		if ( ! is_array( $filter_strings ) || empty( $filter_strings ) ) {
+		$unmatched = array();
+		foreach ( $strings as $submitted ) {
+			if ( ! in_array( $submitted, $filter_strings, true ) && ! in_array( md5( $submitted ), $string_hashes, true ) ) {
+				$unmatched[] = $submitted;
+			}
+		}
+
+		if ( empty( $unmatched ) ) {
+			return true;
+		}
+
+		// Collect authorized runtime media and taxonomy strings returned by /extract-strings.
+		$target_lang     = sanitize_key( $target_lang );
+		$runtime_strings = array();
+		$runtime_hashes  = array();
+		$current_user_id = get_current_user_id();
+
+		if ( '' !== $target_lang ) {
+			$runtime_items = array();
+			if ( Polylang_Bridge::is_media_translation_enabled() ) {
+				$runtime_items = array_merge(
+					$runtime_items,
+					Media_Parser::extract_featured_image_strings( $source_post_id, $target_lang, $current_user_id, true )
+				);
+				if ( 'product' === get_post_type( $source_post_id ) ) {
+					$runtime_items = array_merge(
+						$runtime_items,
+						Media_Parser::extract_product_gallery_strings( $source_post_id, $target_lang, $current_user_id, true )
+					);
+				}
+			}
+
+			$runtime_items = array_merge(
+				$runtime_items,
+				Taxonomy_Parser::extract_strings( $source_post_id, $target_lang, $current_user_id, true )
+			);
+
+			foreach ( $runtime_items as $item ) {
+				if ( isset( $item['value'] ) && is_string( $item['value'] ) && '' !== $item['value'] ) {
+					$runtime_strings[] = $item['value'];
+					$runtime_hashes[]  = md5( $item['value'] );
+				}
+			}
+		}
+
+		if ( empty( $filter_strings ) && empty( $runtime_strings ) ) {
 			return false;
 		}
 
-		// Every submitted string must exactly match a stored source string.
-		// Strict matching prevents type coercion and partial/loose matches.
-		foreach ( $strings as $submitted ) {
-			if ( ! in_array( $submitted, $filter_strings, true ) ) {
-				$hash = md5( $submitted );
-
-				if ( ! in_array( $hash, $string_hashes, true ) ) {
-					return false;
-				}
+		foreach ( $unmatched as $submitted ) {
+			if ( ! in_array( $submitted, $runtime_strings, true ) && ! in_array( md5( $submitted ), $runtime_hashes, true ) ) {
+				return false;
 			}
 		}
 

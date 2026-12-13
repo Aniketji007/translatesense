@@ -192,16 +192,17 @@ class Product_Variation_Synchronizer extends WC_Base {
 		add_filter( 'wc_product_pre_has_unique_sku', '__return_true' );
 		add_filter( 'wc_product_has_unique_sku', '__return_false' );
 
+		$preserve_variations_filter = function ( $delete, $product ) use ( $target_post_id ) {
+			if ( $product instanceof WC_Product && $product->get_id() === $target_post_id ) {
+				return false;
+			}
+
+			return $delete;
+		};
+
 		add_filter(
 			'woocommerce_delete_variations_on_product_type_change',
-			function ( $delete, $product ) use ( $target_post_id ) {
-
-				if ( $product instanceof WC_Product && $product->get_id() === $target_post_id ) {
-					return false;
-				}
-
-				return $delete;
-			},
+			$preserve_variations_filter,
 			10,
 			2
 		);
@@ -251,24 +252,7 @@ class Product_Variation_Synchronizer extends WC_Base {
 							$target_var_attributes[ $target_key ] = $val_map[ $attr_val ] ?? $attr_val;
 						}
 					} else {
-						// Fallback for global pa_* attribute taxonomy terms.
-						if ( 0 === strpos( $attr_name, 'pa_' ) && taxonomy_exists( $attr_name ) ) {
-							$source_term = get_term_by( 'slug', $attr_val, $attr_name );
-							if ( $source_term instanceof WP_Term ) {
-								$trans_id = Taxonomy_Parser::get_translation_id( (int) $source_term->term_id, $target_lang );
-								if ( $trans_id <= 0 && function_exists( 'pll_get_term' ) ) {
-									$trans_id = absint( pll_get_term( (int) $source_term->term_id, $target_lang ) );
-								}
-								if ( $trans_id > 0 ) {
-									$trans_term = get_term( $trans_id, $attr_name );
-									if ( $trans_term instanceof WP_Term ) {
-										$target_var_attributes[ $attr_name ] = $trans_term->slug;
-										continue;
-									}
-								}
-							}
-						}
-						$target_var_attributes[ $attr_name ] = $attr_val;
+						$target_var_attributes[ $attr_name ] = self::resolve_taxonomy_attribute_term_slug( $attr_name, $attr_val, $target_lang );
 					}
 				}
 
@@ -313,7 +297,20 @@ class Product_Variation_Synchronizer extends WC_Base {
 				// Downloadable and virtual settings.
 				$target_var->set_virtual( $source_var->get_virtual() );
 				$target_var->set_downloadable( $source_var->get_downloadable() );
-				$target_var->set_downloads( $source_var->get_downloads() );
+				if ( empty( $source_var->get_downloads( 'edit' ) ) ) {
+					$target_var->set_downloads( array() );
+				} else {
+					$downloads_translated = Product_Attribute_Translator::translate_downloadable_file_names(
+						$source_var,
+						$target_var,
+						$source_lang,
+						$target_lang,
+						$context
+					);
+					if ( ! $downloads_translated && empty( $target_var->get_downloads( 'edit' ) ) ) {
+						$target_var->set_downloads( $source_var->get_downloads() );
+					}
+				}
 				$target_var->set_download_limit( $source_var->get_download_limit() );
 				$target_var->set_download_expiry( $source_var->get_download_expiry() );
 
@@ -357,6 +354,7 @@ class Product_Variation_Synchronizer extends WC_Base {
 		} finally {
 			remove_filter( 'wc_product_pre_has_unique_sku', '__return_true' );
 			remove_filter( 'wc_product_has_unique_sku', '__return_false' );
+			remove_filter( 'woocommerce_delete_variations_on_product_type_change', $preserve_variations_filter, 10 );
 		}
 
 		// Preserve default attributes on target product.
@@ -381,7 +379,7 @@ class Product_Variation_Synchronizer extends WC_Base {
 					$target_default_attributes[ $target_key ] = $val_map[ $attr_val ] ?? $attr_val;
 				}
 			} else {
-				$target_default_attributes[ $attr_name ] = $attr_val;
+				$target_default_attributes[ $attr_name ] = self::resolve_taxonomy_attribute_term_slug( $attr_name, $attr_val, $target_lang );
 			}
 		}
 
@@ -396,5 +394,33 @@ class Product_Variation_Synchronizer extends WC_Base {
 		if ( function_exists( 'wc_delete_product_transients' ) ) {
 			wc_delete_product_transients( $target_post_id );
 		}
+	}
+
+	/**
+	 * Resolve a global pa_* taxonomy attribute term slug in the target language.
+	 *
+	 * @param string $attr_name   Attribute key/taxonomy.
+	 * @param string $attr_val    Source term slug.
+	 * @param string $target_lang Target language slug.
+	 * @return string Resolved target term slug or original value.
+	 */
+	private static function resolve_taxonomy_attribute_term_slug( string $attr_name, string $attr_val, string $target_lang ): string {
+		if ( 0 === strpos( $attr_name, 'pa_' ) && taxonomy_exists( $attr_name ) ) {
+			$source_term = get_term_by( 'slug', $attr_val, $attr_name );
+			if ( $source_term instanceof WP_Term ) {
+				$trans_id = Taxonomy_Parser::get_translation_id( (int) $source_term->term_id, $target_lang );
+				if ( $trans_id <= 0 && function_exists( 'pll_get_term' ) ) {
+					$trans_id = absint( pll_get_term( (int) $source_term->term_id, $target_lang ) );
+				}
+				if ( $trans_id > 0 ) {
+					$trans_term = get_term( $trans_id, $attr_name );
+					if ( $trans_term instanceof WP_Term ) {
+						return (string) $trans_term->slug;
+					}
+				}
+			}
+		}
+
+		return $attr_val;
 	}
 }

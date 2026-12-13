@@ -98,6 +98,13 @@ class Elementor_Builder extends Base_Builder {
 	);
 
 	/**
+	 * Cached Elementor widget metadata (human-readable title and controls) keyed by widget name.
+	 *
+	 * @var array<string, array{title: string, controls: array}>
+	 */
+	protected array $widget_metadata_cache = array();
+
+	/**
 	 * Builder slug.
 	 */
 	public function get_builder_slug(): string {
@@ -139,7 +146,9 @@ class Elementor_Builder extends Base_Builder {
 
 		$extracted = array();
 		if ( is_array( $element_tree ) && ! empty( $element_tree ) ) {
-			$this->extract_elements_recursive( $element_tree, $rules, $post_id, $lang, $extracted );
+			$pending_rules = array();
+			$this->extract_elements_recursive( $element_tree, $rules, $post_id, $lang, $extracted, 0, $pending_rules );
+			$this->persist_discovered_rules_batch( $pending_rules );
 		}
 
 		return $extracted;
@@ -148,16 +157,22 @@ class Elementor_Builder extends Base_Builder {
 	/**
 	 * Recursively extract translatable strings from Elementor element trees.
 	 *
-	 * @param array  $elements Elementor element nodes.
-	 * @param array  $elementor_rules Active elementor rules reference.
-	 * @param int    $post_id Post ID.
-	 * @param string $lang Language code.
-	 * @param array  $extracted Extracted string packages reference.
-	 * @param int    $depth Nesting depth.
+	 * @param array      $elements Elementor element nodes.
+	 * @param array      $elementor_rules Active elementor rules reference.
+	 * @param int        $post_id Post ID.
+	 * @param string     $lang Language code.
+	 * @param array      $extracted Extracted string packages reference.
+	 * @param int        $depth Nesting depth.
+	 * @param array|null $pending_rules Optional accumulator for discovered rules to persist after traversal.
 	 */
-	public function extract_elements_recursive( array $elements, array &$elementor_rules, int $post_id, string $lang, array &$extracted, int $depth = 0 ): void {
+	public function extract_elements_recursive( array $elements, array &$elementor_rules, int $post_id, string $lang, array &$extracted, int $depth = 0, ?array &$pending_rules = null ): void {
 		if ( empty( $elements ) || $depth > 100 ) {
 			return;
+		}
+
+		$is_local_batch = ( null === $pending_rules );
+		if ( $is_local_batch ) {
+			$pending_rules = array();
 		}
 
 		foreach ( $elements as $element_node ) {
@@ -208,30 +223,13 @@ class Elementor_Builder extends Base_Builder {
 						$discovered_rules
 					);
 
-					// Persist discovered rules for authorized admin requests and trusted WP-Cron
-					// translation jobs. The filter allows the plugin's own background workflow
-					// to explicitly authorize persistence when it uses a custom queue runner.
+					// Collect discovered rules in memory and persist once after recursive traversal completes.
 					if ( ! empty( $discovered_rules ) ) {
-						$can_persist = current_user_can( 'manage_options' ) || ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() );
-						$can_persist = (bool) apply_filters( 'translatesense_can_persist_xml_rules', $can_persist, 'elementor', $widget_name, $discovered_rules );
-
-						if ( $can_persist ) {
-							$persist_result = Xml_Engine::append_custom_rule(
-								'elementor',
-								$widget_name,
-								$discovered_rules
-							);
-
-							// append_custom_rule() may return null when its implementation is void.
-							// Only an explicit false is treated as a failed persistence operation.
-							if ( false === $persist_result ) {
-								$this->log_xml_rule_persistence_issue( $widget_name, $discovered_rules, 'append_custom_rule_returned_false' );
-							}
-						} else {
-							$this->log_xml_rule_persistence_issue( $widget_name, $discovered_rules, 'persistence_not_authorized' );
+						if ( ! isset( $pending_rules[ $widget_name ] ) ) {
+							$pending_rules[ $widget_name ] = array();
 						}
-
 						foreach ( $discovered_rules as $new_path => $schema_info ) {
+							$pending_rules[ $widget_name ][ $new_path ]             = $schema_info;
 							$elementor_rules[ $widget_name ]['fields'][ $new_path ] = array(
 								'path'        => $new_path,
 								'name'        => $new_path,
@@ -245,7 +243,46 @@ class Elementor_Builder extends Base_Builder {
 
 			// Traverse nested containers/elements.
 			if ( ! empty( $element_node['elements'] ) && is_array( $element_node['elements'] ) ) {
-				$this->extract_elements_recursive( $element_node['elements'], $elementor_rules, $post_id, $lang, $extracted, $depth + 1 );
+				$this->extract_elements_recursive( $element_node['elements'], $elementor_rules, $post_id, $lang, $extracted, $depth + 1, $pending_rules );
+			}
+		}
+
+		if ( $is_local_batch && ! empty( $pending_rules ) ) {
+			$this->persist_discovered_rules_batch( $pending_rules );
+		}
+	}
+
+	/**
+	 * Persist collected unmapped Elementor widget rules in a single batch after traversal.
+	 *
+	 * @param array<string, array> $pending_rules Discovered rules grouped by widget name.
+	 */
+	protected function persist_discovered_rules_batch( array $pending_rules ): void {
+		if ( empty( $pending_rules ) ) {
+			return;
+		}
+
+		$authorized_rules = array();
+		foreach ( $pending_rules as $widget_name => $discovered_rules ) {
+			if ( empty( $discovered_rules ) ) {
+				continue;
+			}
+			$can_persist = current_user_can( 'manage_options' ) || ( function_exists( 'wp_doing_cron' ) && wp_doing_cron() );
+			$can_persist = (bool) apply_filters( 'translatesense_can_persist_xml_rules', $can_persist, 'elementor', $widget_name, $discovered_rules );
+
+			if ( $can_persist ) {
+				$authorized_rules[ $widget_name ] = $discovered_rules;
+			} else {
+				$this->log_xml_rule_persistence_issue( $widget_name, $discovered_rules, 'persistence_not_authorized' );
+			}
+		}
+
+		if ( ! empty( $authorized_rules ) ) {
+			$persist_result = Xml_Engine::append_custom_rules( 'elementor', $authorized_rules );
+			if ( false === $persist_result || is_wp_error( $persist_result ) ) {
+				foreach ( $authorized_rules as $widget_name => $discovered_rules ) {
+					$this->log_xml_rule_persistence_issue( $widget_name, $discovered_rules, 'append_custom_rule_returned_false' );
+				}
 			}
 		}
 	}
@@ -295,14 +332,15 @@ class Elementor_Builder extends Base_Builder {
 	 * @param string $lang Language code.
 	 * @param array  $extracted Extracted output accumulator.
 	 * @param array  $discovered_rules Discovered XML rule fields accumulator.
+	 * @param string $repeater_key Repeater key.
 	 */
-	protected function discover_nested_settings_recursive( $data, string $path_prefix, string $widget_name, array $mapped_rule_paths, int $post_id, string $lang, array &$extracted, array &$discovered_rules ): void {
+	protected function discover_nested_settings_recursive( $data, string $path_prefix, string $widget_name, array $mapped_rule_paths, int $post_id, string $lang, array &$extracted, array &$discovered_rules, string $repeater_key = '' ): void {
 		if ( is_string( $data ) ) {
 			$last_segment = substr( strrchr( '>' . $path_prefix, '>' ), 1 );
 			if ( $this->is_translatable_attribute_key( $last_segment ) && '' !== trim( $data ) ) {
 				if ( ! isset( $mapped_rule_paths[ $path_prefix ] ) ) {
 					$this->record_extracted_string( $post_id, $lang, $widget_name, $path_prefix, $data, $extracted );
-					$discovered_rules[ $path_prefix ] = $this->infer_field_xml_schema( $path_prefix, $data );
+					$discovered_rules[ $path_prefix ] = $this->infer_field_xml_schema( $path_prefix, $data, $widget_name, $repeater_key );
 				}
 			}
 			return;
@@ -314,11 +352,12 @@ class Elementor_Builder extends Base_Builder {
 
 		// Case: Atomic control payload ($$type schema).
 		if ( isset( $data['$$type'] ) ) {
-			$atomic_items = $this->resolve_atomic_control_strings( $data, $path_prefix, $path_prefix );
+			$last_segment = substr( strrchr( '>' . $path_prefix, '>' ), 1 );
+			$atomic_items = $this->resolve_atomic_control_strings( $data, $last_segment, $path_prefix );
 			foreach ( $atomic_items as $sub_path => $atomic_text ) {
 				if ( ! isset( $mapped_rule_paths[ $sub_path ] ) ) {
 					$this->record_extracted_string( $post_id, $lang, $widget_name, $sub_path, $atomic_text, $extracted );
-					$discovered_rules[ $sub_path ] = $this->infer_field_xml_schema( $sub_path, $atomic_text );
+					$discovered_rules[ $sub_path ] = $this->infer_field_xml_schema( $sub_path, $atomic_text, $widget_name, $repeater_key );
 				}
 			}
 			return;
@@ -328,16 +367,17 @@ class Elementor_Builder extends Base_Builder {
 		if ( array_keys( $data ) === range( 0, count( $data ) - 1 ) ) {
 			foreach ( $data as $item ) {
 				if ( is_array( $item ) ) {
+					$item_repeater_key = ( '' === $repeater_key ) ? $path_prefix : $repeater_key;
 					foreach ( $item as $prop_name => $prop_val ) {
 						$prop_key = (string) $prop_name;
 						if ( $this->is_style_attribute( $prop_key ) ) {
 							continue;
 						}
 						$sub_path = $path_prefix . '>' . $prop_key;
-						$this->discover_nested_settings_recursive( $prop_val, $sub_path, $widget_name, $mapped_rule_paths, $post_id, $lang, $extracted, $discovered_rules );
+						$this->discover_nested_settings_recursive( $prop_val, $sub_path, $widget_name, $mapped_rule_paths, $post_id, $lang, $extracted, $discovered_rules, $item_repeater_key );
 					}
 				} elseif ( is_string( $item ) ) {
-					$this->discover_nested_settings_recursive( $item, $path_prefix, $widget_name, $mapped_rule_paths, $post_id, $lang, $extracted, $discovered_rules );
+					$this->discover_nested_settings_recursive( $item, $path_prefix, $widget_name, $mapped_rule_paths, $post_id, $lang, $extracted, $discovered_rules, $repeater_key );
 				}
 			}
 			return;
@@ -350,7 +390,7 @@ class Elementor_Builder extends Base_Builder {
 				continue;
 			}
 			$sub_path = ( '' !== $path_prefix ) ? ( $path_prefix . '>' . $prop_key ) : $prop_key;
-			$this->discover_nested_settings_recursive( $prop_val, $sub_path, $widget_name, $mapped_rule_paths, $post_id, $lang, $extracted, $discovered_rules );
+			$this->discover_nested_settings_recursive( $prop_val, $sub_path, $widget_name, $mapped_rule_paths, $post_id, $lang, $extracted, $discovered_rules, $repeater_key );
 		}
 	}
 
@@ -444,31 +484,105 @@ class Elementor_Builder extends Base_Builder {
 	}
 
 	/**
-	 * Infer XML field type and editor type from path semantics and content characteristics.
+	 * Resolve `Widget Name: Setting Label` from Elementor widget and control definitions.
 	 *
-	 * @param string $field_path Path name.
-	 * @param string $sample_val Sample string value.
-	 * @return array{type: string, editor_type: string}
+	 * @param string $widget_name  Elementor widget name.
+	 * @param string $field_path   Full field path.
+	 * @param string $repeater_key Optional repeater parent key.
+	 * @return string
 	 */
-	protected function infer_field_xml_schema( string $field_path, string $sample_val ): array {
-		$is_visual_content = ( strlen( $sample_val ) > 50 || false !== strpos( $sample_val, '<' ) );
-		$type_label        = 'title';
-
-		$normalized_path = strtolower( $field_path );
-		if ( false !== strpos( $normalized_path, 'editor' ) || false !== strpos( $normalized_path, 'content' ) || false !== strpos( $normalized_path, 'description' ) ) {
-			$type_label = 'editor';
-		} elseif ( false !== strpos( $normalized_path, 'title' ) || false !== strpos( $normalized_path, 'heading' ) ) {
-			$type_label = 'title';
-		} elseif ( false !== strpos( $normalized_path, 'label' ) ) {
-			$type_label = 'label';
-		} elseif ( false !== strpos( $normalized_path, 'text' ) ) {
-			$type_label = 'text';
+	protected function resolve_field_type_label( string $widget_name, string $field_path, string $repeater_key = '' ): string {
+		if ( ! isset( $this->widget_metadata_cache[ $widget_name ] ) ) {
+			$title    = '';
+			$controls = array();
+			if ( class_exists( '\Elementor\Plugin' ) && ! empty( \Elementor\Plugin::$instance->widgets_manager ) ) {
+				try {
+					$widget_obj = \Elementor\Plugin::$instance->widgets_manager->get_widget_types( $widget_name );
+					if ( is_object( $widget_obj ) ) {
+						$title    = method_exists( $widget_obj, 'get_title' ) ? (string) $widget_obj->get_title() : '';
+						$controls = method_exists( $widget_obj, 'get_controls' ) ? (array) $widget_obj->get_controls() : array();
+					}
+				} catch ( \Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Fallback below formats labels safely.
+				}
+			}
+			$this->widget_metadata_cache[ $widget_name ] = array(
+				'title'    => $title,
+				'controls' => $controls,
+			);
 		}
 
-		return array(
+		$clean    = static fn( string $val ): string => trim( wp_strip_all_tags( html_entity_decode( $val, ENT_QUOTES, 'UTF-8' ) ) );
+		$humanize = static fn( string $val ): string => ucwords( trim( (string) preg_replace( '/[_-]+/', ' ', $val ) ) );
+
+		$meta         = $this->widget_metadata_cache[ $widget_name ];
+		$controls     = $meta['controls'];
+		$widget_label = $clean( $meta['title'] );
+
+		if ( ! $widget_label ) {
+			$widget_label = $humanize( $widget_name );
+		}
+
+		$setting_key = '' !== $repeater_key
+			? (string) strtok( 0 === strpos( $field_path, $repeater_key . '>' ) ? substr( $field_path, strlen( $repeater_key ) + 1 ) : $field_path, '>' )
+			: (string) strtok( $field_path, '>' );
+
+		$raw_label = '';
+		if ( '' !== $repeater_key && isset( $controls[ $repeater_key ]['fields'] ) && is_array( $controls[ $repeater_key ]['fields'] ) ) {
+			$rep_fields = $controls[ $repeater_key ]['fields'];
+			if ( ! empty( $rep_fields[ $setting_key ]['label'] ) ) {
+				$raw_label = (string) $rep_fields[ $setting_key ]['label'];
+			} else {
+				foreach ( $rep_fields as $field_def ) {
+					if ( is_array( $field_def ) && ( $field_def['name'] ?? '' ) === $setting_key && ! empty( $field_def['label'] ) ) {
+						$raw_label = (string) $field_def['label'];
+						break;
+					}
+				}
+			}
+		} elseif ( ! empty( $controls[ $setting_key ]['label'] ) ) {
+			$raw_label = (string) $controls[ $setting_key ]['label'];
+		}
+
+		$setting_label = $clean( $raw_label );
+
+		if ( ! $setting_label ) {
+			$setting_label = $humanize( $setting_key );
+		}
+
+		return sprintf( '%s: %s', $widget_label, $setting_label );
+	}
+
+	/**
+	 * Infer XML field type (`Widget Name: Setting Label`), editor type, and optional repeater metadata.
+	 *
+	 * @param string $field_path   Path name.
+	 * @param string $sample_val   Sample string value.
+	 * @param string $widget_name  Elementor widget name.
+	 * @param string $repeater_key Optional repeater parent setting key.
+	 * @return array{type: string, editor_type: string, fields-in-item?: string, field_key?: string}
+	 */
+	protected function infer_field_xml_schema( string $field_path, string $sample_val, string $widget_name = '', string $repeater_key = '' ): array {
+		$is_visual_content = ( strlen( $sample_val ) > 50 || false !== strpos( $sample_val, '<' ) );
+		$type_label        = '' !== $widget_name
+			? $this->resolve_field_type_label( $widget_name, $field_path, $repeater_key )
+			: ucwords( trim( (string) preg_replace( '/[_-]+/', ' ', $field_path ) ) );
+
+		$schema = array(
 			'type'        => $type_label,
 			'editor_type' => $is_visual_content ? 'VISUAL' : 'LINE',
 		);
+
+		if ( '' !== $repeater_key ) {
+			$child_key = ( 0 === strpos( $field_path, $repeater_key . '>' ) )
+				? substr( $field_path, strlen( $repeater_key ) + 1 )
+				: $field_path;
+			if ( '' !== $child_key ) {
+				$schema['fields-in-item'] = $repeater_key;
+				$schema['field_key']      = $child_key;
+			}
+		}
+
+		return $schema;
 	}
 
 	/**

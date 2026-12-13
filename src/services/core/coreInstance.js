@@ -1,4 +1,5 @@
 import { __, sprintf } from '@wordpress/i18n';
+import { isEmailOrUrl } from '../../utils/validation';
 class TranslateSenseCore {
     constructor() {
         this.providers = new Map();
@@ -113,10 +114,14 @@ class TranslateSenseCore {
 
         // Composite list linking source with available translations
         const all = sourceList.map((src) => {
-            const trans = this.getTranslatedString(src.id, src.value, null, src.widget_id);
+            const trans = this.getTranslatedString(src.id, src.source, null, src.widget_id);
+            const translatedText =
+                trans && typeof trans === 'object'
+                    ? (trans.translate || '')
+                    : (typeof trans === 'string' ? trans : '');
             return {
                 ...src,
-                translated: trans || '',
+                translated: translatedText,
             };
         });
 
@@ -147,33 +152,35 @@ class TranslateSenseCore {
         const widget = widgetOrBlockName || id || '';
 
         const hash = this.generateHash(widget, sourceValue);
+        const lookupKey = provider ? `${hash}_${provider}` : hash;
 
-        // 1. Check by hash + provider
-        if (provider && this.translatedStrings.has(`${hash}_${provider}`)) {
+        // 1. Check by provider-specific key or generic hash
+        if (this.translatedStrings.has(lookupKey)) {
             return {
                 source: sourceValue,
-                translate: this.translatedStrings.get(`${hash}_${provider}`).translated
+                translate: this.translatedStrings.get(lookupKey).translated
             };
         }
 
         let filterValue;
 
-        for (const [key, data] of this.translatedStrings) {
-            if (data.filterValue && data.source === sourceValue) {
+        for (const [, data] of this.translatedStrings) {
+            if (data.filterValue && data.source === sourceValue && (!provider || data.provider === provider)) {
                 filterValue = data.filterValue;
                 break;
             }
         }
 
         if (filterValue) {
-            const hash = this.generateHash(widget, filterValue);
+            const filterHash = this.generateHash(widget, filterValue);
+            const filterLookupKey = provider ? `${filterHash}_${provider}` : filterHash;
 
-            if (provider && this.translatedStrings.has(`${hash}_${provider}`)) {
-
+            if (this.translatedStrings.has(filterLookupKey)) {
+                const entry = this.translatedStrings.get(filterLookupKey);
                 return {
                     source: sourceValue,
-                    translate: sourceValue.replace(this.translatedStrings.get(`${hash}_${provider}`).filterValue, this.translatedStrings.get(`${hash}_${provider}`).translated)
-                }
+                    translate: sourceValue.replace(entry.filterValue, entry.translated)
+                };
             }
         }
 
@@ -317,11 +324,11 @@ class TranslateSenseCore {
     async validateProvider(providerId, sourceLang = 'en', targetLang = 'es', bypassCache = false) {
         const provider = this.getProvider(providerId);
         if (!provider) {
-            return { available: false, reason: sprintf( /* translators: %s: Provider id. */ __( 'Provider "%s" is not registered.', 'translatesense' ), providerId ), noticeType: 'error' };
+            return { available: false, reason: sprintf( /* translators: %s: Provider id. */ __('Provider "%s" is not registered.', 'translatesense'), providerId), noticeType: 'error' };
         }
 
         if (!this.isProviderEnabled(providerId)) {
-            return { available: false, reason: sprintf( /* translators: %s: Title. */ __( 'Provider "%s" is disabled in settings.', 'translatesense' ), provider.title ), noticeType: 'warning' };
+            return { available: false, reason: sprintf( /* translators: %s: Title. */ __('Provider "%s" is disabled in settings.', 'translatesense'), provider.title), noticeType: 'warning' };
         }
 
         // Check language support definition
@@ -331,7 +338,7 @@ class TranslateSenseCore {
             if (supported.available === false) {
                 return {
                     available: false,
-                    reason: supported.reason || sprintf( /* translators: 1: Source language code, 2: Target language code, 3: AI provider name. */ __( 'Language pair (%1$s → %2$s) is not supported by %3$s.', 'translatesense' ), sourceLang.toUpperCase(), targetLang.toUpperCase(), provider.title ),
+                    reason: supported.reason || sprintf( /* translators: 1: Source language code, 2: Target language code, 3: AI provider name. */ __('Language pair (%1$s → %2$s) is not supported by %3$s.', 'translatesense'), sourceLang.toUpperCase(), targetLang.toUpperCase(), provider.title),
                     reasonHTML: supported.reasonHTML || false,
                     reasonTitle: supported.reasonTitle || false,
                     actionHtml: supported.actionHtml || false,
@@ -345,7 +352,7 @@ class TranslateSenseCore {
             const check = await provider.checkAvailability(sourceLang, targetLang, bypassCache);
             return check || { available: true };
         } catch (err) {
-            return { available: false, reason: err.message || __( 'Provider availability check failed.', 'translatesense' ), noticeType: 'error' };
+            return { available: false, reason: err.message || __('Provider availability check failed.', 'translatesense'), noticeType: 'error' };
         }
     }
 
@@ -385,56 +392,6 @@ class TranslateSenseCore {
     }
 
     /**
-     * Check if a string represents an email address, URL, or URL-related file path.
-     * @param {string} str
-     * @returns {boolean}
-     */
-    static isEmailOrUrl(str) {
-        if (!str || typeof str !== 'string') return false;
-
-        const clean = str.trim();
-        if (!clean) return false;
-
-        // 1. Data URIs, e.g. data:image/svg+xml,...
-        if (/^data:image\/[a-z0-9.+-]+(?:;[^,]*)?,/i.test(clean)) {
-            return true;
-        }
-
-        // 2. Email or mailto:
-        if (
-            /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean) ||
-            /^mailto:/i.test(clean)
-        ) {
-            return true;
-        }
-
-        // 3. Protocols and schemes
-        if (
-            /^(https?:\/\/|ftp:\/\/|\/\/|www\.|tel:|sms:|javascript:|callto:|whatsapp:)/i.test(clean)
-        ) {
-            return true;
-        }
-
-        // 4. Media or asset paths
-        if (
-            /^(\/|\.\/|\.\.\/|#)?[^\s]*\.(png|jpe?g|gif|svg|webp|avif|pdf|mp4|webm|zip|tar|gz|css|js|woff2?|ttf|eot)(\?.*)?$/i.test(clean)
-        ) {
-            return true;
-        }
-
-        // 5. Domain-like strings
-        if (/^[a-zA-Z0-9-]+\.[a-zA-Z0-9.-]+\/[^\s]*$/i.test(clean)) {
-            return true;
-        }
-
-        return false;
-    }
-
-    isEmailOrUrl(str) {
-        return TranslateSenseCore.isEmailOrUrl(str);
-    }
-
-    /**
      * Mask inline URLs, email addresses, and protocols with unique protected placeholder tokens.
      * Prevents translation engines from translating or corrupting links embedded inside text.
      * 
@@ -448,11 +405,6 @@ class TranslateSenseCore {
 
         const tokenMap = {};
         let counter = 0;
-
-        // Match data URIs first, including SVG and other image formats.
-        // A data URI ends at whitespace or an HTML delimiter.
-        const pattern =
-            /data:image\/[a-z0-9.+-]+(?:;[^,\s<>"'`]*?)?,[^\s<>"'`]*/gi;
 
         const maskedText = text.replace(
             new RegExp(
@@ -489,108 +441,110 @@ class TranslateSenseCore {
         return { maskedText, tokenMap };
     }
 
-    maskUrlsAndEmails(text) {
-        return TranslateSenseCore.maskUrlsAndEmails(text);
-    }
-
-    /**
-     * Restore masked URL and email placeholder tokens with their original values.
-     * 
-     * @param {string} text Translated text containing placeholder tokens.
-     * @param {Object} tokenMap Map of token => original string.
-     * @returns {string} Text with original URLs and emails restored.
-     */
-    static unmaskUrlsAndEmails(text, tokenMap) {
-        if (!text || typeof text !== 'string' || !tokenMap || typeof tokenMap !== 'object') {
-            return text || '';
-        }
-
-        let restored = text;
-
-        for (const [token, originalVal] of Object.entries(tokenMap)) {
-            const match = token.match(/TS_[A-Z]+_\d+/i);
-
-            if (!match) {
-                continue;
-            }
-
-            const id = match[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-            const tokenRegex = new RegExp(
-                `[_*\\s]*@\\s*__\\s*${id}\\s*__\\s*@[_*\\s]*`,
-                'gi'
-            );
-
-            restored = restored.replace(tokenRegex, () => String(originalVal));
-        }
-
-        return restored;
-    }
-
     /**
      * Helper: Translate text preserving exact HTML tags, structure, and inline URLs/emails.
      * Splits sourceText into HTML tags/comments and plain text segments, masks inline URLs/emails,
      * executes translateCallback on clean text segments, and returns the reconstructed string.
      *
      * @param {string} sourceText Source string potentially containing HTML tags/comments and inline URLs.
-     * @param {Function} translateCallback Async or sync callback: async (cleanText: string) => translatedText
      * @returns {Promise<string>} Translated string with exact HTML tags, spacing, and URLs preserved.
      */
-    async translateTextPreservingHtml(sourceText, translateCallback) {
+    translateTextPreservingHtml(sourceText) {
+
         if (!sourceText || typeof sourceText !== 'string' || sourceText.trim() === '') {
             return sourceText || '';
         }
 
-        if (typeof translateCallback !== 'function') {
-            return sourceText;
-        }
-
-        // Split string into HTML tags/comments and text segments
-        // Matches HTML tags (<...>) and comments (<!--...-->)
-        const tagRegex = /(<!--[\s\S]*?-->|<[^>]+>)/g;
+        // Match HTML tags, HTML comments, and WordPress shortcode tags.
+        const tagRegex = /(<code\b[^>]*>[\s\S]*?<\/code\s*>|<!--[\s\S]*?-->|<[^>]+>|\[(?:[^\[\]]*)\])/gi;
         const parts = sourceText.split(tagRegex);
 
-        let result = '';
+        let tempEle = document.createElement('div');
 
         for (let i = 0; i < parts.length; i++) {
             const part = parts[i];
-            if (!part) continue;
+            const cleanText = part.trim();
 
-            // If this part is an HTML tag or comment, keep it exactly as-is without adding/closing tags
-            if (part.startsWith('<') && part.endsWith('>')) {
-                result += part;
-            } else {
-                // Plain text segment: preserve leading & trailing whitespace
-                const leadingMatch = part.match(/^\s*/);
-                const trailingMatch = part.match(/\s*$/);
-                const leadingSpace = leadingMatch ? leadingMatch[0] : '';
-                const trailingSpace = trailingMatch ? trailingMatch[0] : '';
-                const cleanText = part.trim();
-
-                if (cleanText) {
-                    // If the entire text segment is just a URL or email, preserve it directly
-                    if (TranslateSenseCore.isEmailOrUrl(cleanText)) {
-                        result += leadingSpace + cleanText + trailingSpace;
-                    } else {
-                        // Mask inline URLs and email addresses so they are not altered by translation
-                        const { maskedText, tokenMap } = TranslateSenseCore.maskUrlsAndEmails(cleanText);
-                        let translated = await translateCallback(maskedText);
-
-                        if (translated !== undefined && translated !== null) {
-                            translated = TranslateSenseCore.unmaskUrlsAndEmails(translated, tokenMap);
-                        } else {
-                            translated = cleanText;
-                        }
-
-                        result += leadingSpace + translated + trailingSpace;
-                    }
-                } else {
-                    result += part;
-                }
+            if (!part || !cleanText) {
+                this.appendNoTranslateSpanEle(part, tempEle);
+                continue;
             }
+
+            // Preserve HTML tags, comments, and shortcode tags.
+            if (
+                (part.startsWith('<') && part.endsWith('>')) ||
+                (part.startsWith('[') && part.endsWith(']'))
+            ) {
+                this.appendNoTranslateSpanEle(part, tempEle);
+                continue;
+            }
+
+            // Preserve leading and trailing whitespace.
+            const leadingMatch = part.match(/^\s*/);
+            const trailingMatch = part.match(/\s*$/);
+
+            const leadingSpace = leadingMatch ? leadingMatch[0] : '';
+            const trailingSpace = trailingMatch ? trailingMatch[0] : '';
+
+            if (isEmailOrUrl(cleanText)) {
+                this.appendNoTranslateSpanEle(leadingSpace, tempEle);
+                this.appendNoTranslateSpanEle(cleanText, tempEle);
+                this.appendNoTranslateSpanEle(trailingSpace, tempEle);
+                continue;
+            }
+
+            // Mask inline URLs and email addresses.
+            const { maskedText, tokenMap } =
+                TranslateSenseCore.maskUrlsAndEmails(cleanText);
+
+            this.appendNoTranslateSpanEle(leadingSpace, tempEle);
+
+            if (maskedText.includes('_@__TS_LINK_') || Object.values(tokenMap).length > 0) {
+                const parts = maskedText.split(/(_@__TS_LINK_\d+__@_)/g);
+
+                for (let p of parts) {
+                    if (p.includes('_@__TS_LINK_')) {
+                        this.appendNoTranslateSpanEle(tokenMap[p], tempEle);
+                    } else {
+                        // Preserve leading and trailing whitespace.
+                        const leadingSpace = p.match(/^\s*/);
+                        const trailingMatch = p.match(/\s*$/);
+
+                        this.appendNoTranslateSpanEle(leadingSpace, tempEle);
+                        tempEle.appendChild(document.createTextNode(p));
+                        this.appendNoTranslateSpanEle(trailingMatch, tempEle);
+                    }
+                }
+            } else {
+                tempEle.appendChild(document.createTextNode(maskedText));
+            }
+
+            this.appendNoTranslateSpanEle(trailingSpace, tempEle);
         }
 
-        return result;
+        return tempEle;
+    }
+
+    appendNoTranslateSpanEle(content, ele = null) {
+        const wrapEle = this.createNoTranslateEle(content);
+
+        if (!wrapEle) {
+            return;
+        }
+
+        ele.appendChild(wrapEle);
+    }
+
+    createNoTranslateEle(content) {
+        if (undefined === content || null === content || content === '') {
+            return false;
+        }
+
+        const span = document.createElement('span');
+        span.className = 'no-translate'
+        span.textContent = content
+
+        return span;
     }
 
     /**
@@ -603,9 +557,17 @@ class TranslateSenseCore {
      * @returns {Promise<Array<Object>>} Resolves with array of { hash, source, translated, status, error }
      */
     async translate(providerId, params, onProgressCallback) {
+        if (params && params.signal && params.signal.aborted) {
+            const abortErr = new Error('Translation cancelled by user');
+            abortErr.name = 'AbortError';
+            throw abortErr;
+        }
+
         const provider = this.getProvider(providerId);
         if (!provider) {
-            console.error(`Translation provider "${providerId}" is not registered.`);
+            const err = new Error(`Translation provider "${providerId}" is not registered.`);
+            console.error(err.message);
+            throw err;
         }
 
         const safeCallback = typeof onProgressCallback === 'function' ? onProgressCallback : () => { };
@@ -616,7 +578,7 @@ class TranslateSenseCore {
 
         (params.items || []).forEach((item) => {
             const text = item.content || item.source || '';
-            if (this.isEmailOrUrl(text)) {
+            if (isEmailOrUrl(text)) {
                 const res = {
                     hash: item.hash,
                     source: text,
@@ -639,6 +601,7 @@ class TranslateSenseCore {
             return [...skippedResults, ...(Array.isArray(results) ? results : [])];
         } catch (error) {
             console.error(`[TranslateSense] Error translating with provider "${providerId}":`, error);
+            throw error;
         }
     }
     /**
@@ -711,7 +674,7 @@ class TranslateSenseCore {
         const sourcePageData = params.sourcePageData || options.sourcePageData || null;
 
         if (!Array.isArray(strings) || strings.length === 0) {
-            return { success: false, message: __( 'No strings to apply', 'translatesense' ) };
+            return { success: false, message: __('No strings to apply', 'translatesense') };
         }
 
         let editor = editorId ? this.getPageEditor(editorId) : null;
@@ -774,6 +737,10 @@ class TranslateSenseCore {
             },
         });
 
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+
         const data = await response.json();
         this.pageContentCache.set(cacheKey, data);
         return data;
@@ -788,8 +755,14 @@ class TranslateSenseCore {
             return;
         }
 
+        this.editorConfigCache = this.editorConfigCache || new Map();
+
         if (cache) {
             return cache;
+        }
+
+        if (this.editorConfigCache.has(editor)) {
+            return this.editorConfigCache.get(editor);
         }
 
         const config = window.TranslateSenseEditorData || window.TranslateSenseBulkData || {};
@@ -804,10 +777,13 @@ class TranslateSenseCore {
                     'X-WP-Nonce': nonce,
                 },
             });
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
             const data = await response.json();
             if (data && data.rules) {
-                cache = data.rules;
-                return cache;
+                this.editorConfigCache.set(editor, data.rules);
+                return data.rules;
             }
         } catch (err) {
             console.warn('[TranslateSense] Could not fetch /editor-xml-config?editor=' + editor + ':', err);

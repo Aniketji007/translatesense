@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-if ( ! class_exists( 'Feedback_Form' ) ) {
+if ( ! class_exists( __NAMESPACE__ . '\Feedback_Form' ) ) {
 
 	/**
 	 * Feedback_Form class.
@@ -87,7 +87,7 @@ if ( ! class_exists( 'Feedback_Form' ) ) {
 
 			$this->plugin_slug = 'translatesense';
 
-			$this->plugin_version = defined( 'TRANSLATESENSE_VERSION' ) ? TRANSLATESENSE_VERSION : '1.0.0';
+			$this->plugin_version = defined( 'TRANSLATESENSE_VERSION' ) ? TRANSLATESENSE_VERSION : '1.0.1';
 
 			add_action( 'wp_ajax_ts_send_feedback', array( $this, 'ts_send_feedback' ) );
 
@@ -454,10 +454,18 @@ if ( ! class_exists( 'Feedback_Form' ) ) {
 			wp_enqueue_script(
 				'ts-deactivate-scripts',
 				plugin_dir_url( __FILE__ ) . 'assets/js/ts-feedback-form.min.js',
-				array( 'jquery' ),
+				array( 'jquery', 'wp-i18n' ),
 				$this->plugin_version,
 				true
 			);
+
+			if ( function_exists( 'wp_set_script_translations' ) ) {
+				wp_set_script_translations(
+					'ts-deactivate-scripts',
+					'translatesense',
+					defined( 'TRANSLATESENSE_PLUGIN_DIR' ) ? TRANSLATESENSE_PLUGIN_DIR . 'languages' : dirname( __DIR__, 3 ) . '/languages'
+				);
+			}
 
 			wp_localize_script(
 				'ts-deactivate-scripts',

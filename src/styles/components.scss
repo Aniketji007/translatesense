@@ -19,12 +19,6 @@
   animation: tsCommonFadeIn 0.2s ease-out;
 }
 
-.ts-error-modal-overlay {
-  background: unset;
-  backdrop-filter: unset;
-  animation: unset;
-}
-
 @keyframes tsCommonFadeIn {
   from {
     opacity: 0;
@@ -195,7 +189,6 @@
     border-color: color-mix(in srgb,
       var(--wp-admin-theme-color, #{$ts-primary}) 95%,
       black);
-    ;
 
     &:hover:not(:disabled) {
       background: var(--wp-admin-theme-color-darker-10, $ts-primary-hover);
@@ -493,96 +486,194 @@
   letter-spacing: 0.01em;
 }
 
-
 // ==========================================================================
-// Copy to Clipboard Tooltip & Smooth Translation Effect
+// AlertPopup & Same-Overlay Modal Transition
 // ==========================================================================
-.ts-copy-clipboard {
-  position: relative !important;
-  cursor: pointer;
-  user-select: none;
-}
-
-.ts-copy-tooltip {
-  position: absolute;
-  top: calc(100% + 7px);
-  left: 50%;
-  transform: translate(-50%, -6px);
-  opacity: 0;
-  visibility: hidden;
-  background: #0f172a;
-  color: #ffffff;
-  padding: 4px 9px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  line-height: 1.35;
-  white-space: nowrap;
-  pointer-events: none;
-  z-index: 999999;
-  display: inline-flex;
+.ts-modal-content-slot {
+  width: 100%;
+  display: flex;
   align-items: center;
-  gap: 6px;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(255, 255, 255, 0.1);
-  transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), visibility 0.2s;
-}
-
-// Smooth translation effect when added
-.ts-copy-tooltip.ts-tooltip-visible {
+  justify-content: center;
+  pointer-events: none;
   opacity: 1;
+  transform: scale(1) translateY(0);
   visibility: visible;
-  transform: translate(-50%, 0);
+  transition:
+    opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0.04s,
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0.04s,
+    visibility 0.22s;
+
+  > .ts-modal-container {
+    pointer-events: auto;
+  }
+
+  &.is-hidden {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+    visibility: hidden;
+    pointer-events: none;
+    transition-delay: 0s;
+
+    > .ts-modal-container {
+      pointer-events: none;
+    }
+  }
 }
 
-// Smooth translation effect when removed
-.ts-copy-tooltip.ts-tooltip-hiding {
+.ts-alert-popup {
+  background: $ts-surface;
+  border: 1px solid $ts-border;
+  border-radius: $ts-radius-xl;
+  box-shadow: $ts-shadow-modal;
+  width: 100%;
+  max-width: 430px;
+  padding: 24px;
+  box-sizing: border-box;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue",
+    Arial, sans-serif;
+  color: $ts-text-main;
   opacity: 0;
   visibility: hidden;
-  transform: translate(-50%, -6px);
-  transition: opacity 0.18s cubic-bezier(0.4, 0, 1, 1), transform 0.18s cubic-bezier(0.4, 0, 1, 1), visibility 0.18s;
-}
-
-// Top Arrow pointing up to the ts-copy-clipboard element
-.ts-tooltip-arrow {
-  position: absolute;
-  top: -5px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 0;
-  height: 0;
-  border-left: 5px solid transparent;
-  border-right: 5px solid transparent;
-  border-bottom: 5px solid #0f172a;
   pointer-events: none;
-}
+  transform: scale(0.96) translateY(8px);
+  transition:
+    opacity 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0.22s;
 
-// Copy Spinner with smooth rotation inside tooltip
-.ts-copy-spinner {
-  width: 11px;
-  height: 11px;
-  border: 1.5px solid rgba(255, 255, 255, 0.25);
-  border-top-color: #38bdf8;
-  border-radius: 50%;
-  display: inline-block;
-  vertical-align: middle;
-  flex-shrink: 0;
-  animation: tsCopySpin 0.65s linear infinite;
-}
-
-@keyframes tsCopySpin {
-  from {
-    transform: rotate(0deg);
+  &.is-open {
+    opacity: 1;
+    visibility: visible;
+    pointer-events: auto;
+    transform: scale(1) translateY(0);
   }
 
-  to {
-    transform: rotate(360deg);
+  .ts-alert-popup-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+
+  .ts-alert-popup-icon {
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: #fef3c7;
+    color: #d97706;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .ts-alert-popup-content {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .ts-alert-popup-title {
+    margin: 0 0 6px 0;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: $ts-text-main;
+  }
+
+  .ts-alert-popup-description {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: $ts-text-muted;
+    white-space: pre-line;
+  }
+
+  .ts-alert-popup-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .ts-alert-popup-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 16px;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    border-radius: $ts-radius-md;
+    border: 1px solid transparent;
+    cursor: pointer;
+    box-sizing: border-box;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+
+    &:focus-visible {
+      outline: 2px solid $ts-primary;
+      outline-offset: 2px;
+    }
+  }
+
+  .ts-alert-popup-btn-cancel {
+    background: $ts-surface;
+    color: $ts-text-main;
+    border-color: $ts-border-dark;
+
+    &:hover {
+      background: $ts-bg-subtle;
+      border-color: color.adjust($ts-border-dark, $lightness: -12%);
+    }
+  }
+
+  .ts-alert-popup-btn-ok {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
+
+    &:hover {
+      background: #b91c1c;
+      border-color: #b91c1c;
+    }
   }
 }
 
-.ts-copy-text {
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.01em;
+.ts-modal-overlay > .ts-alert-popup {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(100% - 48px);
+  z-index: 10;
+  transform: translate(-50%, -50%) scale(0.96) translateY(8px);
+
+  &.is-open {
+    transform: translate(-50%, -50%) scale(1) translateY(0);
+    transition-delay: 0.05s;
+  }
+}
+
+@media (max-width: 600px) {
+  .ts-alert-popup {
+    padding: 20px;
+
+    .ts-alert-popup-header {
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .ts-alert-popup-actions {
+      flex-direction: column-reverse;
+      gap: 8px;
+    }
+
+    .ts-alert-popup-btn {
+      width: 100%;
+      padding: 10px 14px;
+    }
+  }
+
+  .ts-modal-overlay > .ts-alert-popup {
+    width: calc(100% - 32px);
+  }
 }

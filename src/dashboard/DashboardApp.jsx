@@ -4,7 +4,7 @@
  * Gutenberg/Elementor Builders, Cache Manager, RightSidebar, and FooterBar.
  */
 
-import { useState, useEffect, useRef } from '@wordpress/element';
+import { useState, useEffect, useCallback } from '@wordpress/element';
 import { useDashboardData } from './hooks/useDashboardData';
 import { TopHeader } from './components/TopHeader';
 import { RightSidebar } from './components/RightSidebar';
@@ -18,13 +18,7 @@ import { DashboardIcons } from './components/DashboardIcons';
 import * as dashboardService from './services/dashboardService';
 import { apiRequest } from '../services/api/apiClient';
 import { ENDPOINTS } from '../services/api/endpoints';
-import {
-  REVIEW_URL,
-  REVIEW_NOTICE_BODY,
-  REVIEW_NOTICE_LINK_TEXT,
-  dismissReviewNotice,
-} from '../services/api/reviewService';
-import { escapeHtml } from '../utils/html'
+import { ReviewNotice } from '../components/ReviewNotice';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function DashboardApp() {
@@ -41,12 +35,16 @@ export function DashboardApp() {
     providerModels,
     connectorsUrl,
     cacheCounts,
-    setCacheCounts,
-    loading,
+    widgetsLoading,
+    settingsLoading,
     notice,
     showNotice,
     dismissNotice,
-    loadData,
+    applySettingsResponse,
+    syncCacheCounts,
+    refreshWidgets,
+    refreshCacheStats,
+    refreshCurrentTab,
   } = useDashboardData();
 
   const [xmlModal, setXmlModal] = useState({
@@ -63,29 +61,32 @@ export function DashboardApp() {
   const localizedData =
     (typeof window !== 'undefined' && window.TranslateSenseData) || {};
 
-  const [isReviewNoticeDismissed, setIsReviewNoticeDismissed] = useState(
-    () => Boolean(localizedData.hideReviewNotice)
-  );
-  const isDismissingReviewRef = useRef(false);
-
-  const handleDismissReviewNotice = async (reviewAction) => {
-    if (isDismissingReviewRef.current) {
-      return;
-    }
-    isDismissingReviewRef.current = true;
-    const result = await dismissReviewNotice(reviewAction);
-    if (result && result.success) {
-      setIsReviewNoticeDismissed(true);
-    } else {
-      isDismissingReviewRef.current = false;
-    }
-  };
-
   const showDashboardReviewNotice = Boolean(
     localizedData.showReviewNotice &&
-    !localizedData.hideReviewNotice &&
-    !isReviewNoticeDismissed
+    !localizedData.hideReviewNotice
   );
+
+  const handleSaveSettings = useCallback(async (newSettings) => {
+    setIsSavingSettings(true);
+    try {
+      const payload = newSettings && newSettings.enabled_providers ? newSettings : settings;
+      const res = await dashboardService.saveSettings(payload);
+      if (res && res.success !== false) {
+        showNotice(res.message || __( 'Settings saved successfully!', 'translatesense' ));
+        if (res.settings || res.active_providers || res.provider_models) {
+          applySettingsResponse(res);
+        } else {
+          await refreshCurrentTab('settings');
+        }
+      } else {
+        showNotice((res && res.message) || __( 'Failed to save settings', 'translatesense' ), 'error');
+      }
+    } catch (err) {
+      showNotice(sprintf( /* translators: %s: Error message. */ __( 'Error saving settings: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
+    } finally {
+      setIsSavingSettings(false);
+    }
+  }, [settings, showNotice, applySettingsResponse, refreshCurrentTab]);
 
   // Global keyboard shortcut (Ctrl+S / Cmd+S) to save settings when on settings tab
   useEffect(() => {
@@ -99,25 +100,7 @@ export function DashboardApp() {
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [activeTab, settings]);
-
-  const handleSaveSettings = async (newSettings) => {
-    setIsSavingSettings(true);
-    try {
-      const payload = newSettings && newSettings.enabled_providers ? newSettings : settings;
-      const res = await dashboardService.saveSettings(payload);
-      if (res && res.success !== false) {
-        showNotice(res.message || __( 'Settings saved successfully!', 'translatesense' ));
-        loadData();
-      } else {
-        showNotice((res && res.message) || __( 'Failed to save settings', 'translatesense' ), 'error');
-      }
-    } catch (err) {
-      showNotice(sprintf( /* translators: %s: Error message. */ __( 'Error saving settings: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
-    } finally {
-      setIsSavingSettings(false);
-    }
-  };
+  }, [activeTab, settings, handleSaveSettings]);
 
   const handleOpenXmlModal = async (builder, widget = null) => {
     let xmlCode = '';
@@ -143,10 +126,13 @@ export function DashboardApp() {
 
   const handleSaveXml = async (newXml) => {
     try {
-      const res = await dashboardService.saveXmlConfig(xmlModal.builder, newXml);
+      const widgetId = xmlModal.widget?.id || '';
+      const res = await dashboardService.saveXmlConfig(xmlModal.builder, newXml, widgetId);
       showNotice(res.message || sprintf( /* translators: %s: XML text. */ __( '%s configuration saved successfully!', 'translatesense' ), 'XML' ) );
       handleCloseXmlModal();
-      loadData();
+      refreshWidgets().catch((err) => {
+        console.warn('[TranslateSense] Could not refresh widgets after XML save:', err);
+      });
     } catch (err) {
       showNotice(sprintf( /* translators: %1$s: XML text, %2$s: Error message. */ __( 'Error saving %1$s: %2$s', 'translatesense' ), 'XML', err.message || __( 'Validation error', 'translatesense' ) ), 'error');
     }
@@ -175,10 +161,7 @@ export function DashboardApp() {
   const handleRefreshCache = async () => {
     setIsRefreshingCache(true);
     try {
-      const res = await dashboardService.fetchCacheStats();
-      if (res && res.counts) {
-        setCacheCounts(res.counts);
-      }
+      await refreshCacheStats();
       showNotice(__( 'Cache statistics refreshed successfully!', 'translatesense' ));
     } catch (err) {
       showNotice(sprintf( /* translators: %s: Error message. */ __( 'Failed to refresh cache stats: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
@@ -191,16 +174,24 @@ export function DashboardApp() {
     try {
       const res = await dashboardService.clearCache(type);
       if (res && res.counts) {
-        setCacheCounts(res.counts);
+        syncCacheCounts(res.counts, type);
+      } else {
+        await refreshCurrentTab('cache');
       }
       showNotice(res.message || __( 'Cache cleared successfully!', 'translatesense' ));
-      loadData();
     } catch (err) {
       showNotice(sprintf( /* translators: %s: Error message. */ __( 'Failed to clear cache: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
     }
   };
 
-  if (loading) {
+  const isActiveTabLoading =
+    activeTab === 'home'
+      ? false
+      : activeTab === 'gutenberg' || activeTab === 'elementor'
+        ? widgetsLoading
+        : settingsLoading;
+
+  if (isActiveTabLoading) {
     return (
       <div className="translatesense-dashboard">
         <TopHeader
@@ -232,44 +223,10 @@ export function DashboardApp() {
       />
 
       {/* Dashboard Review Notice (shown only when install age >= 3 days and >= 5,000 translated chars) */}
-      {showDashboardReviewNotice && (
-        <div
-          className="ts-review-notice ts-dashboard-review-notice"
-          role="region"
-          aria-label={ sprintf( /* translators: %s: plugin name. */ __( '%s Review Notice', 'translatesense' ), 'TranslateSense' ) }
-        >
-          <p className="ts-review-notice-text">
-            <span dangerouslySetInnerHTML={{ __html: REVIEW_NOTICE_BODY }} />{' '}
-            <a
-              href={REVIEW_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="ts-review-notice-link"
-            >
-              {REVIEW_NOTICE_LINK_TEXT}
-            </a>
-          </p>
-
-          <div className="ts-review-notice-actions">
-            <button
-              type="button"
-              className="ts-review-notice-action"
-              onClick={() => handleDismissReviewNotice('already_reviewed')}
-              style={{ borderLeftWidth: '0px' }}
-            >
-              { __( 'Already Reviewed', 'translatesense' ) }
-            </button>
-
-            <button
-              type="button"
-              className="ts-review-notice-action"
-              onClick={() => handleDismissReviewNotice('not_interested')}
-            >
-              { __( 'Dismiss', 'translatesense' ) }
-            </button>
-          </div>
-        </div>
-      )}
+      <ReviewNotice
+        isVisible={showDashboardReviewNotice}
+        className="ts-dashboard-review-notice"
+      />
 
       {/* 2. Notification Banner */}
       {notice && (
@@ -312,21 +269,24 @@ export function DashboardApp() {
 
             <button
               type="button"
-              className={`ts-tab-btn ${activeTab === 'settings' ? 'active' : ''}`}
+              className={`ts-tab-btn ${activeTab === 'settings' ? 'active' : ''} ${settingsLoading ? 'is-loading' : ''}`}
+              aria-busy={settingsLoading || undefined}
               onClick={() => changeTab('settings')}
             >
               { __( 'General Settings', 'translatesense' ) }
+              {settingsLoading && <span className="ts-tab-loading-spinner" aria-hidden="true" />}
             </button>
 
             {activeBuilders.gutenberg && (
               <button
                 type="button"
-                className={`ts-tab-btn ${activeTab === 'gutenberg' ? 'active' : ''}`}
+                className={`ts-tab-btn ${activeTab === 'gutenberg' ? 'active' : ''} ${widgetsLoading ? 'is-loading' : ''}`}
+                aria-busy={widgetsLoading || undefined}
                 onClick={() => changeTab('gutenberg')}
               >
-                { __( 'Gutenberg Blocks', 'translatesense' ) }
-                <span className="ts-tab-count">
-                  {widgetsData.gutenberg ? widgetsData.gutenberg.length : 0}
+                { sprintf( /* translators: %s: Editor brand name. */ __( '%s Blocks', 'translatesense' ), 'Gutenberg' ) }
+                <span className={`ts-tab-count ${widgetsLoading ? 'is-skeleton' : ''}`}>
+                  {widgetsLoading ? '' : (widgetsData.gutenberg ? widgetsData.gutenberg.length : 0)}
                 </span>
               </button>
             )}
@@ -334,27 +294,29 @@ export function DashboardApp() {
             {activeBuilders.elementor && (
               <button
                 type="button"
-                className={`ts-tab-btn ${activeTab === 'elementor' ? 'active' : ''}`}
+                className={`ts-tab-btn ${activeTab === 'elementor' ? 'active' : ''} ${widgetsLoading ? 'is-loading' : ''}`}
+                aria-busy={widgetsLoading || undefined}
                 onClick={() => changeTab('elementor')}
               >
-                { __( 'Elementor Widgets', 'translatesense' ) }
-                <span className="ts-tab-count">
-                  {widgetsData.elementor ? widgetsData.elementor.length : 0}
+                { sprintf( /* translators: %s: Page builder brand name. */ __( '%s Widgets', 'translatesense' ), 'Elementor' ) }
+                <span className={`ts-tab-count ${widgetsLoading ? 'is-skeleton' : ''}`}>
+                  {widgetsLoading ? '' : (widgetsData.elementor ? widgetsData.elementor.length : 0)}
                 </span>
               </button>
             )}
 
             <button
               type="button"
-              className={`ts-tab-btn ${activeTab === 'cache' ? 'active' : ''}`}
+              className={`ts-tab-btn ${activeTab === 'cache' ? 'active' : ''} ${settingsLoading ? 'is-loading' : ''}`}
+              aria-busy={settingsLoading || undefined}
               onClick={() => changeTab('cache')}
             >
               <span className="ts-tab-icon" style={{ display: 'inline-flex', marginRight: '6px' }}>
                 {DashboardIcons.database({ size: 14 })}
               </span>
               { __( 'Cache', 'translatesense' ) }
-              <span className="ts-tab-count">
-                {totalCacheRecords.toLocaleString()}
+              <span className={`ts-tab-count ${settingsLoading ? 'is-skeleton' : ''}`}>
+                {settingsLoading ? '' : totalCacheRecords.toLocaleString()}
               </span>
             </button>
           </nav>

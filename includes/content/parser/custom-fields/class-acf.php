@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace TranslateSense\Includes\Content\Parser\Custom_Fields;
 
 use TranslateSense\Includes\XML\Custom_Field_Rule_Resolver;
+use TranslateSense\Includes\XML\Xml_Engine;
 use TranslateSense\Includes\Content\Parser\Dom_Filter;
 use TranslateSense\Includes\Helper\Utils;
 
@@ -130,6 +131,7 @@ class Acf {
 	 * @param array  $strings List of strings.
 	 * @param int    $depth Nesting depth.
 	 * @param int    $max_depth Max depth.
+	 * @param array  $user_rules User XML rules.
 	 */
 	public static function extract_field_strings(
 		int $post_id,
@@ -141,10 +143,14 @@ class Acf {
 		array $resolved_rules,
 		array &$strings,
 		int $depth,
-		int $max_depth
+		int $max_depth,
+		array $user_rules = array()
 	): void {
 		if ( $depth > $max_depth || count( $strings ) >= 500 ) {
 			return;
+		}
+		if ( empty( $user_rules ) && 0 === $depth ) {
+			$user_rules = Xml_Engine::get_user_custom_field_rules();
 		}
 
 		switch ( $field_type ) {
@@ -211,7 +217,7 @@ class Acf {
 				$sub_fields = $field_def['sub_fields'] ?? array();
 				$row_count  = (int) get_post_meta( $post_id, $current_path, true );
 				for ( $i = 0; $i < $row_count; $i++ ) {
-					self::extract_subfields( $post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $resolved_rules, $strings, $depth, $max_depth );
+					self::extract_subfields( $post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $resolved_rules, $strings, $depth, $max_depth, $user_rules );
 				}
 				break;
 
@@ -232,7 +238,7 @@ class Acf {
 				if ( is_array( $layout_order ) ) {
 					foreach ( $layout_order as $i => $layout_name ) {
 						$sub_fields = $layout_lookup[ $layout_name ] ?? array();
-						self::extract_subfields( $post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $resolved_rules, $strings, $depth, $max_depth );
+						self::extract_subfields( $post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $resolved_rules, $strings, $depth, $max_depth, $user_rules );
 					}
 				}
 				break;
@@ -240,7 +246,7 @@ class Acf {
 			case 'group':
 				$sub_fields = $field_def['sub_fields'] ?? array();
 				if ( is_array( $sub_fields ) ) {
-					self::extract_subfields( $post_id, $root_meta_key, $current_path, $sub_fields, $resolved_rules, $strings, $depth, $max_depth );
+					self::extract_subfields( $post_id, $root_meta_key, $current_path, $sub_fields, $resolved_rules, $strings, $depth, $max_depth, $user_rules );
 				}
 				break;
 
@@ -260,6 +266,7 @@ class Acf {
 	 * @param array  $strings List of strings.
 	 * @param int    $depth Nesting depth.
 	 * @param int    $max_depth Max depth.
+	 * @param array  $user_rules User XML rules.
 	 */
 	private static function extract_subfields(
 		int $post_id,
@@ -269,10 +276,14 @@ class Acf {
 		array $resolved_rules,
 		array &$strings,
 		int $depth,
-		int $max_depth
+		int $max_depth,
+		array $user_rules = array()
 	): void {
 		if ( empty( $sub_fields ) || ! is_array( $sub_fields ) ) {
 			return;
+		}
+		if ( empty( $user_rules ) ) {
+			$user_rules = Xml_Engine::get_user_custom_field_rules();
 		}
 
 		foreach ( $sub_fields as $sub ) {
@@ -287,7 +298,7 @@ class Acf {
 
 			$sub_rule = Custom_Field_Rule_Resolver::resolve_field_rule(
 				$sub_path,
-				$resolved_rules,
+				! empty( $user_rules ) ? $user_rules : $resolved_rules,
 				array(),
 				$sub_type
 			);
@@ -303,7 +314,8 @@ class Acf {
 					$resolved_rules,
 					$strings,
 					$depth + 1,
-					$max_depth
+					$max_depth,
+					$user_rules
 				);
 			}
 		}

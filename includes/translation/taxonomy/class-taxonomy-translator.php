@@ -290,9 +290,9 @@ class Taxonomy_Translator {
 		$term_texts = array();
 
 		foreach ( $items as $item ) {
-			$taxonomy = (string) ( $item['taxonomy'] ?? '' );
-			$term_id  = absint( $item['term_id'] ?? 0 );
-			if ( ! isset( $authorized_tree[ $taxonomy ][ $term_id ] ) ) {
+			$taxonomy     = (string) ( $item['taxonomy'] ?? '' );
+			$item_term_id = absint( $item['term_id'] ?? 0 );
+			if ( ! isset( $authorized_tree[ $taxonomy ][ $item_term_id ] ) ) {
 				continue;
 			}
 
@@ -345,7 +345,11 @@ class Taxonomy_Translator {
 				$valid_job_id,
 				array(
 					'total_strings'   => $total_str,
-					'progress_status' => sprintf( 'Translating strings (%d found)...', $total_str ),
+					'progress_status' => sprintf(
+						/* translators: %d: Number of strings found. */
+						__( 'Translating strings (%d found)...', 'translatesense' ),
+						$total_str
+					),
 					'sent_data'       => wp_json_encode( $sent_data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
 					'receive_data'    => wp_json_encode( $receive_data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
 					'updated_at'      => gmdate( 'Y-m-d H:i:s' ),
@@ -720,6 +724,8 @@ class Taxonomy_Translator {
 
 		if ( ! empty( self::$last_taxonomy_warnings ) ) {
 			update_post_meta( $source_post_id, '_translatesense_taxonomy_warnings', self::$last_taxonomy_warnings );
+		} else {
+			delete_post_meta( $source_post_id, '_translatesense_taxonomy_warnings' );
 		}
 
 		$map = array();
@@ -1004,8 +1010,9 @@ class Taxonomy_Translator {
 					continue;
 				}
 
-				$res = Translate::translate_string( $source_value, $source_lang, $target_lang, 'taxonomy_term_meta', $custom_opts );
-				add_term_meta( $target_term_id, $meta_key, wp_slash( (string) ( $res['translated'] ?? $source_value ) ), false );
+				$res            = Translate::translate_string( $source_value, $source_lang, $target_lang, 'taxonomy_term_meta', $custom_opts );
+				$translated_val = (string) ( $res['translated'] ?? $source_value );
+				add_term_meta( $target_term_id, $meta_key, wp_slash( Utils::sanitize_translated_text( $translated_val, strpos( $source_value, "\n" ) !== false ) ), false );
 			}
 		}
 	}

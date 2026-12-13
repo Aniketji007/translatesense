@@ -78,7 +78,7 @@ class URL_Resolver {
 			return true;
 		}
 
-		return ltrim( $url_host, 'w.' ) === ltrim( $home_host, 'w.' );
+		return preg_replace( '/^www\./i', '', $url_host ) === preg_replace( '/^www\./i', '', $home_host );
 	}
 
 	/**
@@ -314,6 +314,15 @@ class URL_Resolver {
 			$url_path = trim( substr( $url_path, strlen( $home_path ) ), '/' );
 		}
 
+		// Strip leading Polylang language prefix segment (e.g. "fr/category/news" -> "category/news").
+		if ( '' !== $url_path && function_exists( 'pll_languages_list' ) ) {
+			$lang_slugs = (array) pll_languages_list( array( 'fields' => 'slug' ) );
+			$segments   = explode( '/', $url_path, 2 );
+			if ( ! empty( $segments[0] ) && in_array( $segments[0], $lang_slugs, true ) && isset( $segments[1] ) ) {
+				$url_path = trim( $segments[1], '/' );
+			}
+		}
+
 		if ( '' === $url_path ) {
 			return null;
 		}
@@ -376,6 +385,56 @@ class URL_Resolver {
 	}
 
 	/**
+	 * Recursively rawurlencode query keys and scalar values before rebuilding a URL.
+	 *
+	 * Prevents wp_parse_str() + add_query_arg() from writing raw decoded HTML
+	 * metacharacters (<, >, ", ', `) back into query strings.
+	 *
+	 * @param array $params Query parameter array.
+	 * @return array
+	 */
+	protected function encode_query_params( array $params ): array {
+		$encoded = array();
+		foreach ( $params as $key => $value ) {
+			$encoded_key = is_string( $key ) ? rawurlencode( $key ) : $key;
+			if ( is_array( $value ) ) {
+				$encoded[ $encoded_key ] = $this->encode_query_params( $value );
+			} elseif ( is_scalar( $value ) ) {
+				$encoded[ $encoded_key ] = rawurlencode( (string) $value );
+			}
+		}
+
+		return $encoded;
+	}
+
+	/**
+	 * Decode only valid non-ASCII UTF-8 percent-encoded byte sequences.
+	 *
+	 * Leaves all ASCII percent-encodings (%00-%7F, such as %3C, %3E, %22, %27,
+	 * %20, %25, %2F, %26, %3D, %2B, %23, %3F) and invalid/C1 sequences intact.
+	 *
+	 * @param string $segment URL component (path, query, or fragment).
+	 * @return string
+	 */
+	protected function decode_utf8_non_ascii( string $segment ): string {
+		if ( '' === $segment || false === strpos( $segment, '%' ) ) {
+			return $segment;
+		}
+
+		return (string) preg_replace_callback(
+			'/(?:%[89a-fA-F][0-9a-fA-F])+/',
+			static function ( $matches ) {
+				$decoded = rawurldecode( $matches[0] );
+				if ( '' !== $decoded && 1 === preg_match( '/^[^\x{0080}-\x{009F}]+$/u', $decoded ) ) {
+					return $decoded;
+				}
+				return $matches[0];
+			},
+			$segment
+		);
+	}
+
+	/**
 	 * Rebuild a URL keeping non-WordPress query parameters and fragment.
 	 *
 	 * @param string   $base_url Base URL.
@@ -388,11 +447,16 @@ class URL_Resolver {
 		$remaining_params = array_diff_key( $original_query_params, array_flip( $strip_keys ) );
 
 		if ( ! empty( $remaining_params ) ) {
-			$base_url = add_query_arg( $remaining_params, $base_url );
+			$base_url = add_query_arg( $this->encode_query_params( $remaining_params ), $base_url );
 		}
 
 		if ( '' !== $fragment ) {
-			$base_url .= $fragment;
+			$safe_fragment = str_replace(
+				array( '<', '>', '"', "'", '`', ' ', "\r", "\n", "\t" ),
+				array( '%3C', '%3E', '%22', '%27', '%60', '%20', '%0D', '%0A', '%09' ),
+				$fragment
+			);
+			$base_url     .= $safe_fragment;
 		}
 
 		return $base_url;
@@ -401,7 +465,8 @@ class URL_Resolver {
 	/**
 	 * Decode a URL so that non-ASCII Unicode characters (e.g. Hindi, Arabic, Cyrillic)
 	 * are human-readable instead of %xx percent-encoded sequences.
-	 * Preserves query parameter delimiters (&, =, +, #, ?).
+	 * Preserves all ASCII percent-encodings (%00-%7F) including structural delimiters and
+	 * HTML metacharacters.
 	 *
 	 * @param string $url URL.
 	 * @return string
@@ -414,7 +479,7 @@ class URL_Resolver {
 
 		$parts = wp_parse_url( $url );
 		if ( ! is_array( $parts ) ) {
-			return rawurldecode( $url );
+			return $url;
 		}
 
 		$scheme = '';
@@ -424,29 +489,14 @@ class URL_Resolver {
 			$scheme = $parts['scheme'] . '://';
 		}
 
-		$host  = $parts['host'] ?? '';
-		$port  = isset( $parts['port'] ) ? ':' . $parts['port'] : '';
-		$user  = $parts['user'] ?? '';
-		$pass  = isset( $parts['pass'] ) ? ':' . $parts['pass'] : '';
-		$auth  = ( '' !== $user || '' !== $pass ) ? $user . $pass . '@' : '';
-		$path  = isset( $parts['path'] ) ? implode( '/', array_map( 'rawurldecode', explode( '/', (string) $parts['path'] ) ) ) : '';
-		$query = '';
-		if ( isset( $parts['query'] ) ) {
-			$decoded_query = preg_replace_callback(
-				'/%[0-9a-fA-F]{2}/',
-				static function ( $m ) {
-					$hex = strtoupper( $m[0] );
-					// Do not decode reserved query characters &, =, +, #, ?, space.
-					if ( in_array( $hex, array( '%26', '%3D', '%2B', '%23', '%3F', '%20' ), true ) ) {
-						return $m[0];
-					}
-					return rawurldecode( $m[0] );
-				},
-				(string) $parts['query']
-			);
-			$query         = '?' . $decoded_query;
-		}
-		$fragment = isset( $parts['fragment'] ) ? '#' . rawurldecode( (string) $parts['fragment'] ) : '';
+		$host     = $parts['host'] ?? '';
+		$port     = isset( $parts['port'] ) ? ':' . $parts['port'] : '';
+		$user     = $parts['user'] ?? '';
+		$pass     = isset( $parts['pass'] ) ? ':' . $parts['pass'] : '';
+		$auth     = ( '' !== $user || '' !== $pass ) ? $user . $pass . '@' : '';
+		$path     = isset( $parts['path'] ) ? $this->decode_utf8_non_ascii( (string) $parts['path'] ) : '';
+		$query    = isset( $parts['query'] ) ? '?' . $this->decode_utf8_non_ascii( (string) $parts['query'] ) : '';
+		$fragment = isset( $parts['fragment'] ) ? '#' . $this->decode_utf8_non_ascii( (string) $parts['fragment'] ) : '';
 
 		return $scheme . $auth . $host . $port . $path . $query . $fragment;
 	}

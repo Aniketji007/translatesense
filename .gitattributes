@@ -14,3 +14,15 @@ webpack.config.js  export-ignore
 composer.json export-ignore
 phpcs.xml.dist export-ignore
 composer.lock export-ignore
+/vendor/bin/ export-ignore
+/vendor/composer/ export-ignore
+/vendor/dealerdirect/ export-ignore
+/vendor/phpcompatibility/ export-ignore
+/vendor/phpcsstandards/ export-ignore
+/vendor/squizlabs/ export-ignore
+/vendor/wp-coding-standards/ export-ignore
+/vendor/autoload.php export-ignore
+/vendor/woocommerce/action-scheduler/README export-ignore
+/vendor/woocommerce/action-scheduler/LICENSE export-ignore
+/vendor/woocommerce/action-scheduler/license.txt export-ignore
+/vendor/woocommerce/action-scheduler/readme.txt export-ignore

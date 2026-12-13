@@ -25,14 +25,19 @@ export async function fetchXmlConfig(builder = 'all') {
 }
 
 /**
- * Save XML configuration for a builder
+ * Save XML configuration for a builder or specific widget/block snippet.
  * @param {'all'|'gutenberg'|'elementor'} builder
  * @param {string} xml
+ * @param {string} [widgetId='']
  */
-export async function saveXmlConfig(builder, xml) {
+export async function saveXmlConfig(builder, xml, widgetId = '') {
+  const data = { builder, xml };
+  if (widgetId) {
+    data.widget_id = widgetId;
+  }
   return await apiRequest(ENDPOINTS.XML_CONFIG, {
     method: 'POST',
-    data: { builder, xml },
+    data,
   });
 }
 

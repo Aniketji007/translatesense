@@ -136,7 +136,7 @@ class Taxonomy_Parser {
 				if ( ! is_string( $meta_key ) || '' === $meta_key ) {
 					continue;
 				}
-				if ( '_' === $meta_key[0] && ! isset( $rules[ $meta_key ] ) ) {
+				if ( '_' === $meta_key[0] && ! Custom_Field_Rule_Resolver::matches_user_rule( $meta_key, $rules ) ) {
 					continue;
 				}
 				$resolved = Custom_Field_Rule_Resolver::resolve_field_rule( $meta_key, $rules );
@@ -163,20 +163,6 @@ class Taxonomy_Parser {
 						return is_string( $key ) && '' !== trim( $key ) && false === strpos( $key, "\0" );
 					}
 				)
-			)
-		);
-	}
-
-	/**
-	 * Return all registered taxonomies supported by Polylang for translation.
-	 *
-	 * @return string[]
-	 */
-	public static function get_supported_taxonomies(): array {
-		return array_values(
-			array_filter(
-				(array) get_taxonomies( array(), 'names' ),
-				array( __CLASS__, 'is_translatable_taxonomy' )
 			)
 		);
 	}

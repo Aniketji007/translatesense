@@ -96,10 +96,11 @@ class Statics {
 		}
 
 		global $wpdb;
-		$lock_name     = $wpdb->prefix . 'translatesense_statics_lock';
+		$lock_name     = '';
 		$lock_acquired = false;
 
 		if ( isset( $wpdb ) ) {
+			$lock_name = 'ts_stats_' . md5( (string) $wpdb->prefix );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$lock_acquired = ( 1 === (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 2)', $lock_name ) ) );
 			if ( $lock_acquired ) {
@@ -182,7 +183,7 @@ class Statics {
 
 			return $stats;
 		} finally {
-			if ( $lock_acquired && isset( $wpdb ) ) {
+			if ( $lock_acquired && isset( $wpdb ) && ! empty( $lock_name ) ) {
 				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 				$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
 			}

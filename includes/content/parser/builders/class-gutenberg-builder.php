@@ -96,8 +96,14 @@ class Gutenberg_Builder extends Base_Builder {
 			}
 
 			$no_translate = $gutenberg_rules[ $name ]['no_translate'] ?? array();
-			$keys         = $gutenberg_rules[ $name ]['keys'] ?? array();
-			$xpaths       = array();
+			if ( isset( $gutenberg_rules[ $name ]['translate'] ) && '0' === (string) $gutenberg_rules[ $name ]['translate'] ) {
+				if ( ! empty( $block['innerBlocks'] ) && is_array( $block['innerBlocks'] ) ) {
+					$this->extract_blocks_recursive( $block['innerBlocks'], $gutenberg_rules, $post_id, $lang, $extracted, $depth + 1 );
+				}
+				continue;
+			}
+			$keys   = $gutenberg_rules[ $name ]['keys'] ?? array();
+			$xpaths = array();
 			if ( ! empty( $gutenberg_rules[ $name ]['xpaths'] ) && is_array( $gutenberg_rules[ $name ]['xpaths'] ) ) {
 				$xpaths = $gutenberg_rules[ $name ]['xpaths'];
 			} elseif ( ! empty( $gutenberg_rules[ $name ]['xpath'] ) ) {
@@ -181,11 +187,15 @@ class Gutenberg_Builder extends Base_Builder {
 			return;
 		}
 
-		$dom = new DOMDocument();
-		libxml_use_internal_errors( true );
-		$wrapped = '<?xml encoding="UTF-8"><body>' . $html . '</body>';
-		$loaded  = $dom->loadHTML( $wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET );
-		libxml_clear_errors();
+		$dom             = new DOMDocument();
+		$previous_errors = libxml_use_internal_errors( true );
+		try {
+			$wrapped = '<?xml encoding="UTF-8"><body>' . $html . '</body>';
+			$loaded  = $dom->loadHTML( $wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD | LIBXML_NONET );
+		} finally {
+			libxml_clear_errors();
+			libxml_use_internal_errors( $previous_errors );
+		}
 
 		if ( ! $loaded ) {
 			return;

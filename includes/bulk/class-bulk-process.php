@@ -9,8 +9,6 @@ declare(strict_types=1);
 
 namespace TranslateSense\Includes\Bulk;
 
-use TranslateSense\Includes\Content\Parser\Content_Parser;
-use TranslateSense\Includes\Content\Parser\Custom_Fields\Custom_Field_Manager;
 use TranslateSense\Includes\Content\Parser\Media\Media_Parser;
 use TranslateSense\Includes\Content\Parser\Taxonomy\Taxonomy_Parser;
 use TranslateSense\Includes\Translation\Translate;
@@ -19,11 +17,8 @@ use TranslateSense\Includes\Translation\Taxonomy\Taxonomy_Translator;
 use TranslateSense\Includes\Database\Hashing_Db;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
 use TranslateSense\Includes\Admin\Editor_Integration;
-use TranslateSense\Includes\Translation\Statics;
-use TranslateSense\Includes\Content\Processor\Block_Processor;
 use TranslateSense\Includes\Content\Parser\Dom_Filter;
 use TranslateSense\Includes\Helper\Utils;
-use TranslateSense\Includes\Integrations\WC\Product_Attribute_Translator;
 
 use WP_Error;
 
@@ -31,40 +26,26 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/trait-bulk-process-dispatcher.php';
+
 /**
  * Background queue processing for bulk translation.
  */
 class Bulk_Process {
 
-	const CRON_HOOK            = 'translatesense_bulk_process_cron';
-	const IMMEDIATE_CRON_HOOK  = 'translatesense_bulk_process_now';
-	const CRON_INTERVAL        = 'translatesense_batch_interval';
-	const TAXONOMY_JOB_TIMEOUT = 30 * MINUTE_IN_SECONDS;
+	use Bulk_Process_Dispatcher_Trait;
 
-	/**
-	 * Initialize hooks.
-	 */
-	public static function init() {
-		// phpcs:ignore WordPress.WP.CronInterval.CronSchedulesInterval -- Intentional one-minute tick that drains the translation queue in small batches.
-		add_filter( 'cron_schedules', array( __CLASS__, 'add_cron_intervals' ) );
-		add_action( self::CRON_HOOK, array( __CLASS__, 'process_cron_tick' ) );
-		add_action( self::IMMEDIATE_CRON_HOOK, array( __CLASS__, 'process_cron_tick' ) );
-	}
-
-	/**
-	 * Add custom batch intervals (every minute / 30 seconds).
-	 *
-	 * @param mixed $schedules Existing cron schedules.
-	 */
-	public static function add_cron_intervals( $schedules ) {
-		if ( ! isset( $schedules[ self::CRON_INTERVAL ] ) ) {
-			$schedules[ self::CRON_INTERVAL ] = array(
-				'interval' => MINUTE_IN_SECONDS,
-				'display'  => __( 'Every Minute (TranslateSense Bulk Queue)', 'translatesense' ),
-			);
-		}
-		return $schedules;
-	}
+	const AS_HOOK                    = 'translatesense_bulk_process';
+	const AS_GROUP                   = 'translatesense';
+	const LEGACY_CRON_HOOK           = 'translatesense_bulk_process_cron';
+	const LEGACY_IMMEDIATE_CRON_HOOK = 'translatesense_bulk_process_now';
+	const WATCHDOG_HOOK              = 'translatesense_bulk_watchdog';
+	const WATCHDOG_INTERVAL          = 'translatesense_bulk_watchdog_interval';
+	const RUNNING_JOB_TIMEOUT        = 10 * MINUTE_IN_SECONDS;
+	const MAX_RETRY_ATTEMPTS         = 3;
+	const RETRY_META_OPTION          = 'translatesense_bulk_retry_meta';
+	const DIAGNOSTICS_OPTION         = 'translatesense_bulk_diagnostics';
+	const TAXONOMY_JOB_TIMEOUT       = 30 * MINUTE_IN_SECONDS;
 
 	/**
 	 * Get queue table name.
@@ -211,11 +192,12 @@ class Bulk_Process {
 	public static function create_batch( array $post_ids, array $target_languages, string $provider = 'openai', array $options = array() ): array {
 		global $wpdb;
 
-		$table    = self::get_table_name();
-		$batch_id = wp_generate_uuid4();
-		$provider = sanitize_key( $provider );
+		$table          = self::get_table_name();
+		$batch_id       = wp_generate_uuid4();
+		$provider       = Utils::normalize_provider( $provider );
+		$provider_check = Utils::validate_enabled_provider( $provider );
 
-		if ( '' === $provider ) {
+		if ( is_wp_error( $provider_check ) ) {
 			return array(
 				'batch_id'   => '',
 				'total_jobs' => 0,
@@ -223,7 +205,7 @@ class Bulk_Process {
 				'post_ids'   => array(),
 				'is_backend' => false,
 				'provider'   => '',
-				'error'      => __( 'Please select a valid translation provider.', 'translatesense' ),
+				'error'      => $provider_check->get_error_message(),
 			);
 		}
 
@@ -347,11 +329,11 @@ class Bulk_Process {
 				$seen_pairs[ $pair_key ] = true;
 
 				if ( ! $is_term && ! $is_media && $item_has_language ) {
-					// A recent pending job already covers this post and language.
+					// A recent pending or active job already covers this post and language.
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 					$pending_job_id = $wpdb->get_var(
 						$wpdb->prepare(
-							"SELECT id FROM {$table} WHERE post_id = %d AND item_type = %s AND target_language = %s AND status = 'pending' AND created_at >= %s AND provider IN ('openai', 'gemini') ORDER BY id DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+							"SELECT id FROM {$table} WHERE post_id = %d AND item_type = %s AND target_language = %s AND status IN ('pending', 'running') AND created_at >= %s AND provider IN ('openai', 'gemini') ORDER BY id DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 							$item_id,
 							$item_type,
 							$target_lang,
@@ -501,7 +483,7 @@ class Bulk_Process {
 			}
 		}
 
-		// If backend post queue needs WP-Cron, schedule and trigger immediately.
+		// If backend post queue needs Action Scheduler, enqueue and trigger dispatch.
 		if ( $is_backend && $has_pending_jobs && self::has_pending_or_running_jobs() ) {
 			self::schedule_cron_if_needed();
 			self::trigger_async_cron();
@@ -521,6 +503,164 @@ class Bulk_Process {
 	}
 
 	/**
+	 * Authorize a user to retry a queued job row.
+	 *
+	 * Verifies batch ownership (or `manage_options` for cross-user/legacy batches)
+	 * and validates that the retrying user holds all required source, target creation,
+	 * taxonomy, or media capabilities for the job's item type.
+	 *
+	 * @param array $row     Queue job row.
+	 * @param int   $user_id Retrying user ID.
+	 * @return true|WP_Error
+	 */
+	public static function authorize_retry_job_row( array $row, int $user_id ) {
+		$user = $user_id > 0 ? get_userdata( $user_id ) : null;
+		if ( ! $user instanceof \WP_User || ! $user->exists() ) {
+			return new WP_Error(
+				'rest_forbidden',
+				__( 'You must be logged in to retry translation jobs.', 'translatesense' ),
+				array( 'status' => 401 )
+			);
+		}
+
+		$row_created_by = isset( $row['created_by'] ) ? absint( $row['created_by'] ) : 0;
+		if ( ( $row_created_by <= 0 || $row_created_by !== $user_id ) && ! user_can( $user, 'manage_options' ) ) {
+			return new WP_Error(
+				'rest_forbidden',
+				__( 'You are not allowed to retry a translation batch created by another user.', 'translatesense' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		$post_id     = isset( $row['post_id'] ) ? absint( $row['post_id'] ) : 0;
+		$target_lang = isset( $row['target_language'] ) ? sanitize_key( (string) $row['target_language'] ) : '';
+		$item_type   = ! empty( $row['item_type'] ) ? sanitize_key( (string) $row['item_type'] ) : 'post';
+		$provider    = isset( $row['provider'] ) ? sanitize_key( (string) $row['provider'] ) : '';
+
+		if ( '' === $target_lang ) {
+			return new WP_Error(
+				'rest_invalid_target_language',
+				__( 'A valid target language is required to retry this job.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		if ( 'taxonomy' === $item_type ) {
+			$source_term = $post_id > 0 ? get_term( $post_id ) : null;
+			if ( ! $source_term instanceof \WP_Term || ! Taxonomy_Parser::is_translatable_taxonomy( (string) $source_term->taxonomy ) ) {
+				return new WP_Error(
+					'rest_term_not_found',
+					__( 'A taxonomy term associated with this batch could not be found.', 'translatesense' ),
+					array( 'status' => 404 )
+				);
+			}
+
+			return Taxonomy_Translator::check_terms_permissions(
+				array( $post_id ),
+				(string) $source_term->taxonomy,
+				$target_lang,
+				$user_id
+			);
+		}
+
+		if ( 'media' === $item_type ) {
+			if ( ! Polylang_Bridge::is_media_translation_enabled() ) {
+				return new WP_Error(
+					'translatesense_media_translation_disabled',
+					__( 'Polylang Media translation is not enabled.', 'translatesense' ),
+					array( 'status' => 400 )
+				);
+			}
+
+			if ( $post_id <= 0 || ! Media_Parser::is_valid_attachment( $post_id ) ) {
+				return new WP_Error(
+					'rest_attachment_not_found',
+					__( 'A media attachment associated with this batch could not be found.', 'translatesense' ),
+					array( 'status' => 404 )
+				);
+			}
+
+			return Media_Translator::check_attachments_permissions(
+				array( $post_id ),
+				$target_lang,
+				$user_id
+			);
+		}
+
+		if ( 'post' !== $item_type ) {
+			return new WP_Error(
+				'rest_invalid_type',
+				__( 'Invalid item type specified.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$source_post = $post_id > 0 ? get_post( $post_id ) : null;
+		if ( ! $source_post instanceof \WP_Post ) {
+			return new WP_Error(
+				'rest_post_not_found',
+				__( 'One or more requested posts could not be found.', 'translatesense' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		if ( ! user_can( $user, 'edit_post', $post_id ) ) {
+			return new WP_Error(
+				'rest_forbidden',
+				__( 'You are not allowed to translate one or more requested posts.', 'translatesense' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		$post_type_obj = get_post_type_object( $source_post->post_type );
+		if ( ! $post_type_obj ) {
+			return new WP_Error(
+				'rest_invalid_post_type',
+				__( 'A requested post has an invalid post type.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$target_post_id = self::get_existing_translation_post_id( $post_id, $target_lang );
+		if ( $target_post_id > 0 && $target_post_id !== $post_id ) {
+			if ( ! get_post( $target_post_id ) ) {
+				return new WP_Error(
+					'rest_target_post_not_found',
+					__( 'A translation target associated with this post could not be found.', 'translatesense' ),
+					array( 'status' => 404 )
+				);
+			}
+			if ( ! user_can( $user, 'edit_post', $target_post_id ) ) {
+				return new WP_Error(
+					'rest_forbidden',
+					__( 'You are not allowed to update one or more target translation posts.', 'translatesense' ),
+					array( 'status' => 403 )
+				);
+			}
+		} else {
+			$create_capability = ! empty( $post_type_obj->cap->create_posts )
+				? $post_type_obj->cap->create_posts
+				: 'edit_posts';
+			if ( ! user_can( $user, $create_capability ) ) {
+				return new WP_Error(
+					'rest_forbidden',
+					__( 'You are not allowed to create one or more target translation posts.', 'translatesense' ),
+					array( 'status' => 403 )
+				);
+			}
+		}
+
+		if ( ! Utils::is_browser_provider( $provider ) ) {
+			$taxonomy_auth = Taxonomy_Translator::check_post_permissions( $post_id, $target_lang, $user_id );
+			if ( is_wp_error( $taxonomy_auth ) ) {
+				return $taxonomy_auth;
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * Retry failed and language-unassigned translation jobs for a specific batch.
 	 *
 	 * @param string $batch_id Batch UUID.
@@ -529,8 +669,20 @@ class Bulk_Process {
 	public static function retry_failed_batch( string $batch_id ): array {
 		global $wpdb;
 
-		$table    = self::get_table_name();
-		$batch_id = sanitize_text_field( $batch_id );
+		$table           = self::get_table_name();
+		$batch_id        = sanitize_text_field( $batch_id );
+		$current_user_id = absint( get_current_user_id() );
+		if ( $current_user_id <= 0 ) {
+			return array(
+				'success'          => false,
+				'retried_count'    => 0,
+				'unassigned_count' => 0,
+				'retried_jobs'     => array(),
+				'batch'            => array(),
+				'message'          => __( 'You must be logged in to retry translation jobs.', 'translatesense' ),
+			);
+		}
+
 		if ( empty( $batch_id ) ) {
 			return array(
 				'success'          => false,
@@ -569,19 +721,16 @@ class Bulk_Process {
 		$now_utc           = gmdate( 'Y-m-d H:i:s' );
 
 		foreach ( $rows as $row ) {
-			$job_id       = (int) $row['id'];
-			$post_id      = (int) $row['post_id'];
-			$target_lang  = sanitize_key( (string) $row['target_language'] );
-			$item_type    = ! empty( $row['item_type'] ) ? sanitize_key( (string) $row['item_type'] ) : 'post';
-			$is_term      = ( 'taxonomy' === $item_type );
-			$is_media     = ( 'media' === $item_type );
-			$provider     = sanitize_key( (string) $row['provider'] );
-			$required_cap = $is_term ? 'edit_term' : 'edit_post';
+			$job_id      = (int) $row['id'];
+			$post_id     = (int) $row['post_id'];
+			$target_lang = sanitize_key( (string) $row['target_language'] );
+			$item_type   = ! empty( $row['item_type'] ) ? sanitize_key( (string) $row['item_type'] ) : 'post';
+			$is_term     = ( 'taxonomy' === $item_type );
+			$is_media    = ( 'media' === $item_type );
+			$provider    = sanitize_key( (string) $row['provider'] );
 
-			if ( $post_id <= 0 || ! current_user_can( $required_cap, $post_id ) ) {
-				continue;
-			}
-			if ( $is_media && ! Polylang_Bridge::is_media_translation_enabled() ) {
+			$auth = self::authorize_retry_job_row( $row, $current_user_id );
+			if ( is_wp_error( $auth ) ) {
 				continue;
 			}
 
@@ -615,7 +764,7 @@ class Bulk_Process {
 				$source_term = get_term( $post_id );
 				if ( $source_term instanceof \WP_Term ) {
 					$term_state = Taxonomy_Translator::term_has_completed_translation( $post_id, $source_term->taxonomy, $target_lang );
-					if ( $term_state['exists'] && ! $term_state['is_same_lang'] && ! empty( $term_state['target_term_id'] ) ) {
+					if ( $term_state['exists'] && ! $term_state['is_same_lang'] && ! $term_state['needs_update'] && ! empty( $term_state['target_term_id'] ) ) {
 						$is_already_exists = true;
 						$target_id         = (int) $term_state['target_term_id'];
 						$progress_status   = 'Already exists';
@@ -645,6 +794,7 @@ class Bulk_Process {
 				'completed_strings' => $is_already_exists ? (int) $row['total_strings'] : 0,
 				'error_message'     => null,
 				'target_post_id'    => $target_id,
+				'created_by'        => $current_user_id,
 				'updated_at'        => $now_utc,
 			);
 
@@ -663,7 +813,7 @@ class Bulk_Process {
 				$table,
 				$update_data,
 				$retry_where,
-				array( '%s', '%s', '%d', '%s', '%d', '%s' ),
+				array( '%s', '%s', '%d', '%s', '%d', '%d', '%s' ),
 				$retry_where_format
 			);
 			if ( $is_client_driven && 1 !== $updated ) {
@@ -671,6 +821,7 @@ class Bulk_Process {
 			}
 
 			if ( 'pending' === $new_status ) {
+				self::clear_job_retry_meta( $job_id );
 				$is_chrome_ai = Utils::is_browser_provider( $provider );
 				if ( ! $is_chrome_ai && ! $is_client_driven ) {
 					$has_backend_queue = true;
@@ -744,6 +895,10 @@ class Bulk_Process {
 		);
 
 		$post_jobs_cleaned = false === $result ? 0 : (int) $result;
+
+		if ( $post_jobs_cleaned > 0 ) {
+			self::prune_retry_meta();
+		}
 
 		return $post_jobs_cleaned + self::recover_stale_taxonomy_jobs();
 	}
@@ -839,14 +994,32 @@ class Bulk_Process {
 	}
 
 	/**
+	 * Return SQL-escaped list of browser-only provider slugs excluded from PHP workers.
+	 *
+	 * @return string
+	 */
+	private static function get_browser_provider_sql_list(): string {
+		$providers = array();
+		foreach ( Utils::BROWSER_PROVIDERS as $provider ) {
+			$clean = sanitize_key( (string) $provider );
+			if ( '' !== $clean ) {
+				$providers[] = "'" . esc_sql( $clean ) . "'";
+			}
+		}
+
+		return ! empty( $providers ) ? implode( ', ', $providers ) : "'chrome_ai'";
+	}
+
+	/**
 	 * Check if table has pending or running jobs that require backend processing.
 	 */
 	public static function has_pending_or_running_jobs(): bool {
 		global $wpdb;
-		$table = self::get_table_name();
+		$table              = self::get_table_name();
+		$excluded_providers = self::get_browser_provider_sql_list();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$count = (int) $wpdb->get_var(
-			"SELECT COUNT(id) FROM {$table} WHERE status IN ('pending', 'running') AND item_type = 'post' AND provider NOT IN ('chrome_ai', 'chrome_local_ai')" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"SELECT COUNT(id) FROM {$table} WHERE status IN ('pending', 'running') AND item_type = 'post' AND provider NOT IN ({$excluded_providers})" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		return $count > 0;
@@ -893,680 +1066,6 @@ class Bulk_Process {
 		}
 
 		return $batches;
-	}
-
-	/**
-	 * Schedule cron if needed for backend jobs.
-	 */
-	public static function schedule_cron_if_needed(): void {
-		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
-			wp_schedule_event( time() + MINUTE_IN_SECONDS, self::CRON_INTERVAL, self::CRON_HOOK );
-		}
-	}
-
-	/**
-	 * Remove queue cron events only when no backend jobs remain.
-	 */
-	public static function unschedule_cron_if_idle(): void {
-		if ( self::has_pending_or_running_jobs() ) {
-			return;
-		}
-
-		wp_clear_scheduled_hook( self::CRON_HOOK );
-		wp_clear_scheduled_hook( self::IMMEDIATE_CRON_HOOK );
-	}
-
-	/**
-	 * Schedule an immediate single event and ask WP-Cron to spawn asynchronously.
-	 * This is called from the batch-creation request, not from the worker itself.
-	 */
-	public static function trigger_async_cron(): void {
-		if ( ! wp_next_scheduled( self::IMMEDIATE_CRON_HOOK ) ) {
-			wp_schedule_single_event( time(), self::IMMEDIATE_CRON_HOOK );
-		}
-
-		if ( function_exists( 'spawn_cron' ) ) {
-			spawn_cron();
-		}
-	}
-
-	/**
-	 * Main background worker.
-	 *
-	 * Processes queued jobs within the configured job and time limits.
-	 * Pauses before starting another job when PHP memory is nearly exhausted.
-	 *
-	 * @return void
-	 */
-	public static function process_cron_tick(): void {
-		global $wpdb;
-
-		// MySQL advisory lock serializes workers across concurrent WP-Cron requests.
-		$lock_name = 'ts_bulk_' . substr( hash( 'sha256', (string) site_url() ), 0, 32 );
-		$lock      = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 0)', $lock_name ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching,
-
-		if ( '1' !== (string) $lock ) {
-			return;
-		}
-
-		$started_at        = microtime( true );
-		$processed_jobs    = 0;
-		$max_jobs          = (int) apply_filters( 'translatesense_bulk_worker_max_jobs', 25 );
-		$time_budget       = (float) apply_filters( 'translatesense_bulk_worker_time_budget', 50 );
-		$paused_for_memory = false;
-		$has_more_jobs     = false;
-
-		$max_jobs    = max( 1, min( 100, $max_jobs ) );
-		$time_budget = max( 5, min( 55, $time_budget ) );
-
-		try {
-			self::cleanup_expired_jobs();
-
-			while ( $processed_jobs < $max_jobs ) {
-				// Do not start another job when PHP memory is nearly exhausted.
-				if ( self::should_pause_processing() ) {
-					$paused_for_memory = true;
-					break;
-				}
-
-				// Leave enough time for WordPress to finish the request cleanly.
-				if ( ( microtime( true ) - $started_at ) >= $time_budget ) {
-					break;
-				}
-
-				if ( ! self::has_pending_backend_jobs() ) {
-					break;
-				}
-
-				self::process_next_backend_job();
-				++$processed_jobs;
-			}
-
-			$has_more_jobs = self::has_pending_backend_jobs();
-		} finally {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.DirectQuery
-			$wpdb->get_var( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock_name ) );
-		}
-
-		if ( $has_more_jobs || self::has_pending_or_running_jobs() ) {
-			// Keep the one-minute recurring event as a safety net. Under normal
-			// conditions the current worker drains the queue without waiting for it.
-			self::schedule_cron_if_needed();
-
-			// Continue shortly when the worker reaches its job limit.
-			// If memory is high, let the recurring event retry after approximately 60s.
-			if ( ! $paused_for_memory && $has_more_jobs && $processed_jobs >= $max_jobs ) {
-				self::schedule_worker_continuation();
-			}
-		} else {
-			self::unschedule_cron_if_idle();
-		}
-	}
-
-	/**
-	 * Check for pending backend jobs without running cleanup queries.
-	 *
-	 * @return bool
-	 */
-	private static function has_pending_backend_jobs(): bool {
-		global $wpdb;
-		$table = self::get_table_name();
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$job_id = $wpdb->get_var(
-			"SELECT id FROM {$table} WHERE status = 'pending' AND item_type = 'post' AND provider NOT IN ('chrome_ai', 'chrome_local_ai') ORDER BY id ASC LIMIT 1" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		);
-
-		return ! empty( $job_id );
-	}
-
-	/**
-	 * Schedule a short continuation when a healthy worker reaches its job cap.
-	 * WP-Cron's own lock may defer spawning until the current cron request exits;
-	 * the recurring event remains the reliable fallback.
-	 *
-	 * @return void
-	 */
-	private static function schedule_worker_continuation(): void {
-		if ( ! wp_next_scheduled( self::IMMEDIATE_CRON_HOOK ) ) {
-			wp_schedule_single_event( time() + 5, self::IMMEDIATE_CRON_HOOK );
-		}
-	}
-
-	/**
-	 * Check whether PHP memory usage is approaching its limit.
-	 *
-	 * @return bool
-	 */
-	private static function should_pause_processing(): bool {
-		$memory_limit = wp_convert_hr_to_bytes( ini_get( 'memory_limit' ) );
-
-		if ( $memory_limit <= 0 ) {
-			return false;
-		}
-
-		return memory_get_usage() >= ( $memory_limit * 0.80 );
-	}
-
-	/**
-	 * Process exactly one backend job. The public worker owns the global lock
-	 * and decides whether to claim another job in the same execution.
-	 *
-	 * @return void
-	 *
-	 * @throws \Exception When the post of a queued job no longer exists.
-	 * @throws \UnexpectedValueException When the translation package or provider response is invalid.
-	 * @throws \RuntimeException When the translation provider request fails.
-	 */
-	private static function process_next_backend_job(): void {
-		global $wpdb;
-		$table = self::get_table_name();
-
-		// Fail any queue post more than 1 day old so it is not translated.
-		self::cleanup_expired_jobs();
-
-		// Do not reset stale running jobs solely by age: an AI request may legitimately take longer than 10 minutes.
-
-		// Clean up any stale cancelling jobs older than 10 minutes.
-		$stale_cancelling_cutoff = gmdate( 'Y-m-d H:i:s', time() - ( 10 * MINUTE_IN_SECONDS ) );
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$table} SET status = 'skipped', progress_status = 'Skipped by user', updated_at = %s WHERE status = 'cancelling' AND item_type = 'post' AND updated_at < %s AND provider NOT IN ('chrome_ai', 'chrome_local_ai')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				gmdate( 'Y-m-d H:i:s' ),
-				$stale_cancelling_cutoff
-			)
-		);
-
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$job = $wpdb->get_row(
-			"SELECT * FROM {$table} WHERE status = 'pending' AND item_type = 'post' AND provider NOT IN ('chrome_ai', 'chrome_local_ai') ORDER BY id ASC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			ARRAY_A
-		);
-
-		if ( ! $job ) {
-			// No more pending jobs, remove cron if everything is completed/failed/skipped.
-			self::unschedule_cron_if_idle();
-			return;
-		}
-
-		$job_id                  = (int) $job['id'];
-		$post_id                 = (int) $job['post_id'];
-		$stored_user_id          = isset( $job['created_by'] ) ? absint( $job['created_by'] ) : 0;
-		$target_lang             = $job['target_language'];
-		$provider                = $job['provider'];
-		$existing_target_post_id = absint( $job['target_post_id'] );
-		$is_retranslation        = $existing_target_post_id > 0 && $existing_target_post_id !== $post_id;
-
-		// Double-check: if queue post is more than 1 day old, fail it immediately and do not translate.
-		$created_ts = ! empty( $job['created_at'] ) ? strtotime( $job['created_at'] . ' UTC' ) : 0;
-		if ( $created_ts > 0 && ( time() - $created_ts ) >= DAY_IN_SECONDS ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->update(
-				$table,
-				array(
-					'status'          => 'failed',
-					'progress_status' => 'Failed: Job expired (more than 1 day old)',
-					'error_message'   => __( 'Translation job expired: queued for more than 1 day.', 'translatesense' ),
-					'updated_at'      => gmdate( 'Y-m-d H:i:s' ),
-				),
-				array( 'id' => $job_id ),
-				array( '%s', '%s', '%s', '%s' ),
-				array( '%d' )
-			);
-
-			if ( ! self::has_pending_or_running_jobs() ) {
-				self::unschedule_cron_if_idle();
-			}
-			return;
-		}
-
-		// Atomically claim and mark as running.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$claimed = $wpdb->query(
-			$wpdb->prepare(
-				"UPDATE {$table} SET status = 'running', progress_status = %s, updated_at = %s WHERE id = %d AND status = 'pending'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$is_retranslation ? 'Preparing existing translation update...' : 'Extracting strings...',
-				gmdate( 'Y-m-d H:i:s' ),
-				$job_id
-			)
-		);
-
-		if ( ! $claimed ) {
-			// Job was claimed by another thread or already skipped.
-			if ( ! self::has_pending_or_running_jobs() ) {
-				self::unschedule_cron_if_idle();
-			}
-			return;
-		}
-
-		$start_time  = microtime( true );
-		$total_str   = 0;
-		$total_chars = 0;
-
-		try {
-			$source_post = get_post( $post_id );
-			if ( ! $source_post ) {
-				throw new \Exception( sprintf( 'Post #%d does not exist.', $post_id ) );
-			}
-
-			$perm_context = self::validate_cron_job_permissions( $stored_user_id, $post_id, $target_lang, $existing_target_post_id );
-
-			$source_lang = Polylang_Bridge::get_post_language( $post_id );
-			$editor_type = Editor_Integration::get_post_editor_type( $post_id );
-
-			$package_options = array();
-			if ( Polylang_Bridge::is_custom_fields_sync_enabled() ) {
-				$package_options['exclude'] = array( 'custom_field' ); // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_exclude
-			}
-
-			// 1. Extract packages array (contains hash, strings, widget info)
-			$packages = Hashing_Db::get_post_package( $post_id, $source_lang, $editor_type, $package_options );
-
-			if ( empty( $packages ) ) {
-				$packages = Content_Parser::parse( '', $post_id, $source_lang, $editor_type );
-			}
-
-			// Synchronize dynamic custom-field packages and refresh package list.
-			Custom_Field_Manager::ensure_package_prepared( $post_id, $source_lang, $editor_type );
-
-			if ( 'product' === $source_post->post_type ) {
-				Product_Attribute_Translator::ensure_product_package_prepared( $post_id, $source_lang, $editor_type );
-			}
-
-			$packages = Hashing_Db::get_post_package( $post_id, $source_lang, $editor_type, $package_options );
-
-			if ( ! is_array( $packages ) ) {
-				throw new \UnexpectedValueException( 'The translation package data is invalid.' );
-			}
-
-			$taxonomy_strings = Taxonomy_Parser::extract_strings(
-				$post_id,
-				$target_lang,
-				$perm_context['user_id'],
-				$perm_context['enforce_permissions']
-			);
-			if ( ! empty( $taxonomy_strings ) ) {
-				$packages = array_merge( $packages, $taxonomy_strings );
-			}
-
-			// Runtime featured-image and WooCommerce gallery strings (extracted in memory only; never persisted as package rows).
-			if ( Polylang_Bridge::is_media_translation_enabled() ) {
-				$media_strings = Media_Parser::extract_featured_image_strings(
-					$post_id,
-					$target_lang,
-					$perm_context['user_id'],
-					$perm_context['enforce_permissions']
-				);
-				if ( ! empty( $media_strings ) ) {
-					$packages = array_merge( $packages, $media_strings );
-				}
-
-				if ( 'product' === $source_post->post_type ) {
-					$gallery_strings = Media_Parser::extract_product_gallery_strings(
-						$post_id,
-						$target_lang,
-						$perm_context['user_id'],
-						$perm_context['enforce_permissions']
-					);
-					if ( ! empty( $gallery_strings ) ) {
-						$packages = array_merge( $packages, $gallery_strings );
-					}
-				}
-			}
-
-			$packages = array_values( $packages );
-			foreach ( $packages as $package ) {
-				if ( ! is_array( $package ) ) {
-					throw new \UnexpectedValueException( 'A translation package has an invalid format.' );
-				}
-			}
-
-			// Extract pure strings indexed by array index.
-			$slug_translation = Utils::get_slug_translation();
-			$strings_to_send  = array();
-			$total_chars      = 0;
-
-			foreach ( $packages as $idx => $pkg ) {
-				$pkg_name      = sanitize_key( is_array( $pkg ) ? ( $pkg['name'] ?? ( $pkg['widget_name'] ?? '' ) ) : '' );
-				$is_slug_field = 'post_name' === $pkg_name
-					|| ( isset( $pkg['term_field'] ) && 'slug' === $pkg['term_field'] )
-					|| ( isset( $pkg['media_field'] ) && 'post_name' === $pkg['media_field'] );
-
-				if ( ( $is_retranslation || 'slug_translate' !== $slug_translation ) && $is_slug_field ) {
-					continue;
-				}
-				if ( isset( $pkg['value'] ) && ! empty( $pkg['value'] ) ) {
-					$str                     = (string) $pkg['value'];
-					$strings_to_send[ $idx ] = $str;
-					$total_chars            += Utils::strlen_utf8( $str );
-				}
-			}
-
-			$total_str = count( $strings_to_send );
-
-			// Check if cancellation was requested before calling AI.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$pre_ai_status = $wpdb->get_var(
-				$wpdb->prepare( "SELECT status FROM {$table} WHERE id = %d", $job_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			);
-
-			if ( 'cancelling' === $pre_ai_status || 'skipped' === $pre_ai_status ) {
-				// Cancellation requested: skip immediately without calling AI.
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->query(
-					$wpdb->prepare(
-						"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE id = %d AND status IN ('cancelling', 'running')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						__( 'Skipped by user', 'translatesense' ),
-						gmdate( 'Y-m-d H:i:s' ),
-						$job_id
-					)
-				);
-
-				if ( ! self::has_pending_or_running_jobs() ) {
-					self::unschedule_cron_if_idle();
-				}
-				return;
-			}
-
-			// Save AI request data with clean source strings array.
-			self::update_job(
-				$job_id,
-				array(
-					'total_strings'   => $total_str,
-					'progress_status' => $is_retranslation
-						? sprintf( 'Updating existing translation (%d strings)...', $total_str )
-						: sprintf( 'Translating strings (%d found)...', $total_str ),
-					'sent_data'       => wp_json_encode( $strings_to_send, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
-					'updated_at'      => gmdate( 'Y-m-d H:i:s' ),
-				)
-			);
-
-			// 2. Send indexed string array to AI
-			$ai_response = Translate::translate_batch(
-				$strings_to_send,
-				$source_lang,
-				$target_lang,
-				array( 'provider' => $provider )
-			);
-
-			if ( is_wp_error( $ai_response ) ) {
-				throw new \RuntimeException( 'Failed to translate strings: ' . $ai_response->get_error_message() );
-			}
-			if ( ! is_array( $ai_response ) ) {
-				throw new \UnexpectedValueException( 'The translation provider returned an invalid response.' );
-			}
-
-			// Check if cancellation was requested while AI was processing.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$post_ai_status = $wpdb->get_var(
-				$wpdb->prepare( "SELECT status FROM {$table} WHERE id = %d", $job_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			);
-
-			if ( 'cancelling' === $post_ai_status || 'skipped' === $post_ai_status ) {
-				// Cancellation requested: DO NOT apply AI response to target post and DO NOT save translation.
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->query(
-					$wpdb->prepare(
-						"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE id = %d AND status IN ('cancelling', 'running')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						__( 'Skipped by user', 'translatesense' ),
-						gmdate( 'Y-m-d H:i:s' ),
-						$job_id
-					)
-				);
-
-				if ( ! self::has_pending_or_running_jobs() ) {
-					self::unschedule_cron_if_idle();
-				}
-				return;
-			}
-
-			$translated_content     = array();
-			$in_memory_translations = array();
-
-			// 3. Match AI response by index in packages array and set translated value to hash
-			foreach ( $strings_to_send as $idx => $orig_str ) {
-				if ( ! isset( $ai_response[ $idx ] ) || ! is_array( $ai_response[ $idx ] ) || ! array_key_exists( 'translated', $ai_response[ $idx ] ) || ! is_scalar( $ai_response[ $idx ]['translated'] ) ) {
-					throw new \UnexpectedValueException( sprintf( 'The translation provider did not return a valid translation for string index %s.', (string) $idx ) );
-				}
-
-				$translated_str = (string) $ai_response[ $idx ]['translated'];
-
-				// Save translated content in smart indexed format.
-				$translated_content[ $idx ] = $translated_str;
-
-				// Match index with packages array to resolve hash.
-				if ( isset( $packages[ $idx ] ) ) {
-					$pkg  = $packages[ $idx ];
-					$hash = is_array( $pkg ) ? ( $pkg['hash'] ?? ( $pkg['package_hash'] ?? '' ) ) : '';
-
-					if ( empty( $hash ) && '' !== $orig_str ) {
-						$w_id = is_array( $pkg ) ? ( $pkg['widget_name'] ?? ( $pkg['widget_id'] ?? 'generic' ) ) : 'generic';
-						$hash = Hashing_Db::generate_hash( (string) $w_id, (string) $orig_str );
-					}
-
-					if ( ! empty( $hash ) ) {
-						$in_memory_translations[ $hash ] = $translated_str;
-					}
-				}
-
-				if ( ! empty( $orig_str ) ) {
-					$in_memory_translations[ $orig_str ] = $translated_str;
-					if ( Translate::should_cache_provider( $provider ) && $orig_str !== $translated_str ) {
-						$string_hash = md5( (string) $orig_str );
-						Hashing_Db::save_translation_result( $string_hash, $target_lang, $translated_str );
-					}
-				}
-			}
-
-			// Update receive_data in queue table immediately upon receiving AI response.
-			self::update_job(
-				$job_id,
-				array(
-					'receive_data' => wp_json_encode( $translated_content, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
-					'updated_at'   => gmdate( 'Y-m-d H:i:s' ),
-				)
-			);
-
-			// Final pre-save check: ensure cancellation was not requested immediately before DB write.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$pre_save_status = $wpdb->get_var(
-				$wpdb->prepare( "SELECT status FROM {$table} WHERE id = %d", $job_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			);
-
-			if ( 'cancelling' === $pre_save_status || 'skipped' === $pre_save_status ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->query(
-					$wpdb->prepare(
-						"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE id = %d AND status IN ('cancelling', 'running')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						__( 'Skipped by user', 'translatesense' ),
-						gmdate( 'Y-m-d H:i:s' ),
-						$job_id
-					)
-				);
-
-				if ( ! self::has_pending_or_running_jobs() ) {
-					self::unschedule_cron_if_idle();
-				}
-				return;
-			}
-
-			// Revalidate initiating user capabilities right before applying translations.
-			$perm_context = self::validate_cron_job_permissions( $stored_user_id, $post_id, $target_lang, $existing_target_post_id );
-
-			// 4. Execute post translation.
-			$result = self::execute_post_translation_sync(
-				$post_id,
-				$target_lang,
-				$provider,
-				$in_memory_translations,
-				array(
-					'user_id'             => $perm_context['user_id'],
-					'enforce_permissions' => $perm_context['enforce_permissions'],
-					'skip_unauthorized'   => false,
-				)
-			);
-
-			if ( is_wp_error( $result ) ) {
-				throw new \RuntimeException( $result->get_error_message() );
-			}
-			if ( ! is_array( $result ) || empty( $result['target_post_id'] ) ) {
-				throw new \UnexpectedValueException( 'The translated post could not be created or updated.' );
-			}
-
-			$target_post_id  = isset( $result['target_post_id'] ) ? absint( $result['target_post_id'] ) : 0;
-			$sync_warnings   = ! empty( $result['sync_warnings'] ) ? (array) $result['sync_warnings'] : array();
-			$completed_label = $is_retranslation
-				? __( 'Existing translation updated successfully', 'translatesense' )
-				: __( 'Completed successfully', 'translatesense' );
-
-			if ( ! empty( $sync_warnings ) ) {
-				$completed_label = __( 'Translation completed with synchronization warnings. Review the target post.', 'translatesense' );
-			}
-
-			// If target post contains Gutenberg blocks, mark for block processor check.
-			if ( $target_post_id > 0 ) {
-				$target_post = get_post( $target_post_id );
-				if ( $target_post && function_exists( 'has_blocks' ) && has_blocks( $target_post->post_content ) ) {
-					Block_Processor::mark_process_pending( $target_post_id );
-				}
-			}
-
-			// 5. Mark as completed and save translated strings array (only if job was still running)
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$completed = $wpdb->query(
-				$wpdb->prepare(
-					"UPDATE {$table} SET status = 'completed', progress_status = %s, completed_strings = %d, target_post_id = %d, receive_data = %s, error_message = NULL, updated_at = %s WHERE id = %d AND status = 'running'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-					$completed_label,
-					$total_str,
-					$target_post_id,
-					wp_json_encode( $translated_content, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
-					gmdate( 'Y-m-d H:i:s' ),
-					$job_id
-				)
-			);
-
-			if ( 1 !== (int) $completed ) {
-				throw new \RuntimeException( 'The job status changed before completion could be saved.' );
-			}
-
-			$elapsed_ms = (int) round( ( microtime( true ) - $start_time ) * 1000 );
-			Statics::update_translation_statistics(
-				array(
-					'status'           => 'success',
-					'total_characters' => $total_chars,
-					'total_strings'    => $total_str,
-					'provider'         => $provider,
-					'time_take'        => $elapsed_ms,
-					'request_id'       => 'bulk_cron_job_' . $job_id,
-				)
-			);
-		} catch ( \Throwable $e ) {
-			// Check if failure occurred during or after a cancellation request.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-			$err_status = $wpdb->get_var(
-				$wpdb->prepare( "SELECT status FROM {$table} WHERE id = %d", $job_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			);
-
-			if ( 'cancelling' === $err_status || 'skipped' === $err_status ) {
-				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-				$wpdb->query(
-					$wpdb->prepare(
-						"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE id = %d AND status IN ('cancelling', 'running')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-						__( 'Skipped by user', 'translatesense' ),
-						gmdate( 'Y-m-d H:i:s' ),
-						$job_id
-					)
-				);
-			} else {
-				self::update_job(
-					$job_id,
-					array(
-						'status'          => 'failed',
-						'progress_status' => 'Failed: ' . substr( $e->getMessage(), 0, 80 ),
-						'error_message'   => $e->getMessage(),
-						'updated_at'      => gmdate( 'Y-m-d H:i:s' ),
-					)
-				);
-
-				$elapsed_ms = isset( $start_time ) ? (int) round( ( microtime( true ) - $start_time ) * 1000 ) : 0;
-				Statics::update_translation_statistics(
-					array(
-						'status'           => 'failed',
-						'total_characters' => 0,
-						'total_strings'    => 0,
-						'provider'         => $provider,
-						'time_take'        => $elapsed_ms,
-						'request_id'       => 'bulk_cron_job_' . $job_id,
-					)
-				);
-			}
-		}
-
-		// The outer worker decides whether to process another job or pause.
-	}
-
-	/**
-	 * Validate the stored initiating user's current capabilities for a cron job.
-	 *
-	 * Requires a valid initiating user (`created_by > 0`) who still exists and
-	 * currently holds post and taxonomy capabilities via `user_can()`.
-	 *
-	 * @param int    $user_id                 Stored initiating user ID.
-	 * @param int    $post_id                 Source post ID.
-	 * @param string $target_lang             Target language slug.
-	 * @param int    $existing_target_post_id Existing target post ID if known.
-	 * @return array{ user_id: int, enforce_permissions: bool }
-	 * @throws \RuntimeException When the initiating user is missing, no longer exists, or lacks required capabilities.
-	 */
-	private static function validate_cron_job_permissions(
-		int $user_id,
-		int $post_id,
-		string $target_lang,
-		int $existing_target_post_id = 0
-	): array {
-		if ( $user_id <= 0 ) {
-			throw new \RuntimeException( esc_html__( 'The translation job has no valid initiating user.', 'translatesense' ) );
-		}
-
-		$user = get_userdata( $user_id );
-		if ( ! $user instanceof \WP_User || ! $user->exists() ) {
-			throw new \RuntimeException( esc_html__( 'The initiating user no longer exists.', 'translatesense' ) );
-		}
-
-		$source_post = get_post( $post_id );
-		if ( ! $source_post || ! user_can( $user, 'edit_post', $post_id ) ) {
-			throw new \RuntimeException( esc_html__( 'The initiating user no longer has permission to edit the source post.', 'translatesense' ) );
-		}
-
-		$target_post_id = $existing_target_post_id > 0
-			? $existing_target_post_id
-			: self::get_existing_translation_post_id( $post_id, $target_lang );
-
-		if ( $target_post_id > 0 && $target_post_id !== $post_id ) {
-			if ( ! get_post( $target_post_id ) || ! user_can( $user, 'edit_post', $target_post_id ) ) {
-				throw new \RuntimeException( esc_html__( 'The initiating user no longer has permission to update the target translation post.', 'translatesense' ) );
-			}
-		} else {
-			$post_type_obj     = get_post_type_object( $source_post->post_type );
-			$create_capability = ( $post_type_obj && ! empty( $post_type_obj->cap->create_posts ) )
-				? $post_type_obj->cap->create_posts
-				: 'edit_posts';
-
-			if ( ! user_can( $user, $create_capability ) ) {
-				throw new \RuntimeException( esc_html__( 'The initiating user no longer has permission to create target translation posts.', 'translatesense' ) );
-			}
-		}
-
-		$taxonomy_auth = Taxonomy_Translator::check_post_permissions( $post_id, $target_lang, $user_id );
-		if ( is_wp_error( $taxonomy_auth ) ) {
-			throw new \RuntimeException( esc_html( $taxonomy_auth->get_error_message() ) );
-		}
-
-		return array(
-			'user_id'             => $user_id,
-			'enforce_permissions' => true,
-		);
 	}
 
 	/**

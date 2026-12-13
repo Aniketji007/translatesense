@@ -40,8 +40,11 @@ class Polylang_Bridge {
 			return false;
 		}
 
-		if ( function_exists( 'PLL' ) && isset( PLL()->options['sync'] ) && is_array( PLL()->options['sync'] ) ) {
-			return in_array( 'post_meta', PLL()->options['sync'], true );
+		if ( function_exists( 'PLL' ) ) {
+			$polylang = PLL();
+			if ( is_object( $polylang ) && isset( $polylang->options['sync'] ) && is_array( $polylang->options['sync'] ) ) {
+				return in_array( 'post_meta', $polylang->options['sync'], true );
+			}
 		}
 
 		$pll_options = get_option( 'polylang' );
@@ -88,13 +91,6 @@ class Polylang_Bridge {
 			return false;
 		}
 
-		// phpcs:ignore WordPress.Security.NonceVerification
-		$current_post_status = isset( $_GET['post_status'] ) ? sanitize_key( wp_unslash( $_GET['post_status'] ) ) : '';
-
-		if ( 'trash' === $current_post_status ) {
-			return false;
-		}
-
 		if ( self::is_polylang_active() && function_exists( 'pll_is_translated_post_type' ) ) {
 			return (bool) pll_is_translated_post_type( $post_type );
 		}
@@ -128,7 +124,7 @@ class Polylang_Bridge {
 	 * Returns array of languages: [ [ 'slug' => 'en', 'name' => 'English', 'locale' => 'en_US', 'is_default' => true ], ... ]
 	 */
 	public static function get_languages() {
-		if ( ! self::is_polylang_active() ) {
+		if ( ! self::is_polylang_active() || ! function_exists( 'pll_languages_list' ) ) {
 			return array();
 		}
 
@@ -415,7 +411,8 @@ class Polylang_Bridge {
 		// Slugs are creation-time data. Never include post_name in an update
 		// for an existing translation, even if a caller accidentally passes it.
 		if ( ! $is_existing ) {
-			$requested_slug = isset( $args['post_name'] ) ? sanitize_title( (string) $args['post_name'] ) : '';
+			$requested_slug = isset( $args['post_name'] ) ? sanitize_title( (string) rawurldecode( $args['post_name'] ) ) : '';
+
 			if ( '' === $requested_slug && isset( $args['post_title'] ) && ! empty( $args['post_title'] ) ) {
 				$requested_slug = sanitize_title( $args['post_title'] );
 			}

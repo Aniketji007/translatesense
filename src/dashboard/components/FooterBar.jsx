@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { DashboardIcons } from './DashboardIcons';
 import { CacheConfirmModal } from './CacheConfirmModal';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 import { createInterpolateElement } from '@wordpress/element';
 export function FooterBar({
@@ -30,7 +30,7 @@ export function FooterBar({
   const [isClearing, setIsClearing] = useState(false);
 
   const handleOpenModal = (type) => {
-    const title = __( 'Clear Entire TranslateSense Cache', 'translatesense' );
+    const title = sprintf( /* translators: %s: Plugin brand name. */ __( 'Clear Entire %s Cache', 'translatesense' ), 'TranslateSense' );
     const warning = __( 'Permanently purges ALL translated sentences, extracted source strings, widget mapping packages, and bulk batch logs.', 'translatesense' );
     const count = (cacheCounts.strings || 0) +
       (cacheCounts.translations || 0) +
@@ -70,14 +70,14 @@ export function FooterBar({
             <img
               className="ts-footer-logo-img"
               src={logoSrc}
-              alt={ __( 'Dragwyb Logo', 'translatesense' ) }
+              alt={ sprintf( /* translators: %s: Brand name. */ __( '%s Logo', 'translatesense' ), 'Dragwyb' ) }
               onError={(e) => {
                 e.target.style.display = 'none';
               }}
             />
-            { __( 'Dragwyb', 'translatesense' ) }
+            Dragwyb
           </span>
-          <span>{ __( 'Built with ❤️ by Dragwyb', 'translatesense' ) }</span>
+          <span>{ sprintf( /* translators: %s: Brand name. */ __( 'Built with ❤️ by %s', 'translatesense' ), 'Dragwyb' ) }</span>
         </div>
 
         {activeTab === 'cache' &&

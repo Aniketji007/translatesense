@@ -1,4 +1,5 @@
 node_modules/
 *.map
-/vendor/
+/vendor/*
+!/vendor/woocommerce/
 composer.lock

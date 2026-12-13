@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from '@wordpress/element';
+import { useState, useCallback, useRef, useEffect } from '@wordpress/element';
 import { getEvaluatedProviders } from '../../services/providers/providerService';
 import { extractPostStrings, markPostTranslated } from '../services/pageTranslationService';
 import { getCoreInstance } from '../../services/core/coreService';
@@ -137,6 +137,16 @@ export function usePageTranslation(config = {}) {
 
   const lastCompletedProviderRef = useRef('');
   const lastCompletedTargetLangRef = useRef('');
+  const modalTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (modalTimerRef.current) {
+        clearTimeout(modalTimerRef.current);
+        modalTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const targetLang = config.targetLanguage || 'es';
   const sourceLang = config.sourceLanguage || config.defaultLanguage || 'en';
@@ -408,7 +418,7 @@ export function usePageTranslation(config = {}) {
             isOpen: true,
             percent: finalPct,
             status: sprintf( /* translators: %1$s: Completed count, %2$s: Total number of strings. */ __( 'Translation Completed (%1$s/%2$s)', 'translatesense' ), completedCount, total ),
-            subText: `${completedCount} translated, ${failedCount} untranslated`,
+            subText: sprintf( /* translators: %1$s: Completed count, %2$s: Failed count. */ __( '%1$s translated, %2$s untranslated', 'translatesense' ), completedCount, failedCount ),
             isExtracting: false,
           });
           lastCompletedProviderRef.current = null;
@@ -417,7 +427,11 @@ export function usePageTranslation(config = {}) {
         setIsTranslationComplete(allSucceeded);
         setHasAttemptedTranslation(true);
 
-        setTimeout(() => {
+        if (modalTimerRef.current) {
+          clearTimeout(modalTimerRef.current);
+        }
+        modalTimerRef.current = setTimeout(() => {
+          modalTimerRef.current = null;
           setProgress((p) => ({ ...p, isOpen: false }));
           setIsReviewModalOpen(true);
         }, allSucceeded ? 3000 : 2000);
@@ -469,7 +483,7 @@ export function usePageTranslation(config = {}) {
         _n( 'Re-translating %s untranslated string...', 'Re-translating %s untranslated strings...', totalFailed, 'translatesense' ),
         totalFailed
       ),
-      subText: `0 of ${totalFailed} retried`,
+      subText: sprintf( /* translators: %1$s: Retried count, %2$s: Total failed count. */ __( '%1$s of %2$s retried', 'translatesense' ), 0, totalFailed ),
       isExtracting: false,
     });
 
@@ -525,7 +539,7 @@ export function usePageTranslation(config = {}) {
               ...p,
               isOpen: true,
               percent: percentage,
-              subText: `${retriedCount} of ${totalFailed} retried (${successfulRetryCount} succeeded)`,
+              subText: sprintf( /* translators: %1$s: Retried count, %2$s: Total failed count, %3$s: Succeeded count. */ __( '%1$s of %2$s retried (%3$s succeeded)', 'translatesense' ), retriedCount, totalFailed, successfulRetryCount ),
             }));
           }
         );
@@ -560,7 +574,11 @@ export function usePageTranslation(config = {}) {
 
       setIsTranslationComplete(allSuccess);
 
-      setTimeout(() => {
+      if (modalTimerRef.current) {
+        clearTimeout(modalTimerRef.current);
+      }
+      modalTimerRef.current = setTimeout(() => {
+        modalTimerRef.current = null;
         setProgress((p) => ({ ...p, isOpen: false }));
       }, 1800);
     } catch (err) {

@@ -1,10 +1,10 @@
 === TranslateSense – AI Translation for Polylang ===
-Contributors: dragwyb, alkesh7
+Contributors: dragwyb, aniketji007, alkesh7
 Tags: translation, polylang, multilingual, ai translation, automatic translation
 Requires at least: 5.8
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,7 +28,7 @@ TranslateSense also provides **WooCommerce product translation** for slug, title
 * **Polylang Integration:** Manage multilingual content with Polylang and connect translated posts, pages, products, and taxonomy terms.
 * **AI Translation:** Translate WordPress content using OpenAI, Google Gemini, Built-in Browser AI, or supported WordPress AI Connectors.
 * **Bulk Translation:** Translate multiple WordPress posts, pages, custom post types, WooCommerce products, and taxonomy terms into one or more languages.
-* **Background Translation:** Process supported OpenAI and Gemini post translation batches through WP-Cron, monitor progress, and retry failed items.
+* **Background Translation:** Process supported OpenAI and Gemini translation batches through Action Scheduler, monitor progress, and retry failed items.
 * **WooCommerce Product Translation:** Translate supported product titles, slugs, descriptions, short descriptions, global and product attributes, variations, purchase notes, and downloadable file names.
 * **WooCommerce Image Translation:** Translate supported product featured images and gallery images as part of product translation workflows.
 * **Product Relationship Synchronization:** Keep supported upsells, cross-sells, and grouped product relationships connected in translated products.
@@ -140,7 +140,7 @@ Use `wpml-config.xml` to define custom fields, attributes, and extraction rules 
 
 == Plugin Settings ==
 
-Configure the AI provider, API credentials, translation preferences, and supported automatic translation behavior from the TranslateSense settings.
+Configure the AI provider, API credentials, translation preferences, and Translation Context Awareness settings to control how content is translated.
 
 OpenAI and Gemini require your own API credentials. TranslateSense does not include provider API usage in the plugin; charges, quotas, and rate limits are determined by the provider.
 
@@ -155,7 +155,7 @@ The features described in this readme are available without a paid TranslateSens
 3. Automatic AI Translation for WordPress Pages
 4. Choose Your Preferred AI Translation Provider
 5. Configure AI Providers and Translation Models
-6. Customize AI Performance and Translation Prompts
+6. Configure Translation Context and AI Performance
 7. Translate Elementor Pages Without Losing Design
 
 == External Services ==
@@ -190,45 +190,59 @@ If you choose to submit feedback through the plugin, the feedback information yo
 == Frequently Asked Questions ==
 
 = Are translations free? =
+
 TranslateSense does not impose an artificial translation quota or require a paid upgrade for the features described here. OpenAI and Gemini may charge for API usage, and their own quotas and rate limits apply. Browser-based translation depends on browser and device support.
 
 = Does TranslateSense require Polylang? =
+
 Yes. TranslateSense is an addon for Polylang and requires Polylang to manage languages and translated content.
 
 = Do I need an OpenAI or Gemini API key? =
+
 You need your own API key when using OpenAI or Google Gemini. You can also use supported browser-based AI or WordPress AI Connectors where available.
 
 = How can I bulk translate WordPress posts with Polylang? =
+
 Open a Polylang supported Posts, Pages, Custom Post Type, WooCommerce Product, Media or Taxonomy list, select the items you want to translate, and click **Bulk Translate**. Choose one or more target languages and an AI provider to start translating multiple posts in one workflow.
 
 = Can I translate multiple posts into different languages at once? =
+
 Yes. Bulk Translation lets you select multiple posts, pages, or supported custom post types and choose one or more target languages.
 
 = Does browser-based AI work when I close the tab? =
+
 No. Browser-based translation requires the relevant browser tab to remain open while the translation is running.
 
 = Which AI providers does TranslateSense support? =
+
 TranslateSense supports OpenAI, Google Gemini, and Built-in Browser AI in compatible Google Chrome and Microsoft Edge browsers. WordPress 7.0+ users can also connect supported AI providers through WordPress AI Connectors.
 
 = Which editors are supported? =
+
 TranslateSense supports Gutenberg, Elementor, and the Classic Editor, along with the integrations described in this readme.
 
 = Does TranslateSense translate WooCommerce products? =
+
 Yes. It supports the product slug, title, content, excerpt, custom fields, attributes, variations, media, purchase notes and Downloadable file name Translation With linked upsells/cross-sells/related product relationships listed in the WooCommerce section.
 
 = Does TranslateSense support Advanced Custom Fields (ACF)? =
+
 Yes. TranslateSense supports configured ACF fields, including Repeater, Flexible Content, and Group fields, along with supported relationship and media ID mapping.
 
 = What is Page Editor Translation? =
+
 Page Editor Translation lets you translate individual posts directly inside Gutenberg, Elementor, or Classic Editor. You can review, search, and edit translated strings before applying them to your content.
 
 = Can I review translations before publishing? =
+
 Yes. Page Editor Translation applies the translated content to your editor only after you click **Apply to Page**. You can review and save it yourself. Bulk Translation creates translated posts as Draft by default, unless you choose Publish in the plugin settings.
 
 = Can I translate custom fields? =
+
 Yes. TranslateSense supports the listed ACF field types and custom extraction rules through `wpml-config.xml`.
 
 = How does Translation Memory work? =
+
 TranslateSense saves translated strings and package mappings in your WordPress database. When the same source text is encountered again, it can reuse a saved translation instead of sending another request to the AI provider.
 
 == Special Thanks ==
@@ -242,6 +256,34 @@ TranslateSense is open source under the GPLv2 or later license. Explore the sour
 
 
 == Changelog ==
+
+= 1.0.1 =
+* Added a Translation Context Awareness setting and removed the Prompt Customization setting.
+* Added Action Scheduler support for WooCommerce bulk translations to improve background processing and performance.
+* Added confirmation alerts when clicking outside a modal or its overlay, helping prevent accidental modal closures.
+* Fixed post slug formatting when translating encoded source slugs to posts in any target language.
+* Fixed bulk translation of WYSIWYG field content.
+* Fixed an issue where WooCommerce product variation downloadable file names were not translated.
+* Fixed an issue where HTML content inside `code` tags was translated when using browser-based translation providers.
+* Fixed an issue where shortcode content was not translated correctly. Only the content between shortcode opening and closing tags is now translated.
+* Fixed an issue where custom XML configurations for blocks and widgets were incorrectly removed when updating another block's or widget's configuration.
+* Fixed an issue where the Bulk Translate button appeared on the Trash page.
+* Fixed an issue where `post_excerpt` was not translated in the Elementor editor.
+* Fixed JavaScript errors affecting Bulk Translation, Editor Translation, and the dashboard.
+* Fixed PHP object injection risks in serialized metadata and hardened HTML parsing. (@shailu25)
+* Fixed a PHP warning caused by accessing dynamic properties on `$feedback_data` in the feedback notice. (@shailu25)
+* Fixed Chrome Built-in AI `formatCode()` to preserve Traditional Chinese language codes (`zh-hant`, `zh-tw`, and `zh-hk`) instead of converting them to `zh`. (@shailu25)
+* Improved WooCommerce linked product deletion synchronization.
+* Improved TranslateSense dashboard loading and overall user experience.
+* Improved bulk translation performance and processing.
+* Improved error handling in Bulk Translation and Editor Translation.
+* Improved the styling of the Bulk Translation language and provider selection modal.
+* Improved the Feedback Notice interface.
+* Improved custom XML configuration saving with better XML formatting in Elementor.
+* Improved code formatting and compatibility with WordPress coding standards. (@alkesh7)
+* Improved internationalization by making admin, Bulk Translation modal, and Editor Translation modal strings translatable. (@alkesh7)
+* Removed unused code and optimized existing implementations.
+* Tested compatibility with WordPress 7.2.
 
 = 1.0.0 =
 * Expanded WooCommerce integration with product attributes, variations, purchase notes, and downloadable file names.

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from '@wordpress/element';
+import { useState, useEffect, useCallback, useRef } from '@wordpress/element';
 import * as dashboardService from '../services/dashboardService';
 import { __ } from '@wordpress/i18n';
 
@@ -20,7 +20,7 @@ export function useDashboardData() {
     localizedData.activeBuilders || { gutenberg: true, elementor: false }
   );
   const [widgetsData, setWidgetsData] = useState({ gutenberg: [], elementor: [] });
-  const [xmlConfigs, setXmlConfigs] = useState({ all: '', gutenberg: '', elementor: '' });
+  const noticeTimerRef = useRef(null);
   const [settings, setSettings] = useState({
     openai_api_key: '',
     openai_model: 'gpt-4o-mini',
@@ -28,13 +28,16 @@ export function useDashboardData() {
     gemini_model: 'gemini-2.0-flash',
     enabled_providers: ['chrome_ai', 'openai', 'gemini'],
     batch_size: 5,
+    translation_context: '',
   });
   const [languages, setLanguages] = useState(localizedData.languages || {});
   const [stats, setStats] = useState({});
   const [activeProviders, setActiveProviders] = useState(localizedData.activeProviders || {});
   const [providerModels, setProviderModels] = useState(localizedData.providerModels || {});
   const [connectorsUrl] = useState(localizedData.connectorsUrl || 'options-connectors.php');
-  const [loading, setLoading] = useState(true);
+  const [widgetsLoading, setWidgetsLoading] = useState(true);
+  const [settingsLoading, setSettingsLoading] = useState(true);
+  const loading = widgetsLoading || settingsLoading;
   const [notice, setNotice] = useState(null);
   const [cacheCounts, setCacheCounts] = useState({
     strings: 0,
@@ -44,12 +47,25 @@ export function useDashboardData() {
   });
 
   const showNotice = useCallback((message, type = 'success', duration = 5000) => {
+    if (noticeTimerRef.current) {
+      clearTimeout(noticeTimerRef.current);
+      noticeTimerRef.current = null;
+    }
     setNotice({ message, type });
     if (duration > 0) {
-      setTimeout(() => {
+      noticeTimerRef.current = setTimeout(() => {
+        noticeTimerRef.current = null;
         setNotice((current) => (current && current.message === message ? null : current));
       }, duration);
     }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (noticeTimerRef.current) {
+        clearTimeout(noticeTimerRef.current);
+      }
+    };
   }, []);
 
   const dismissNotice = useCallback(() => setNotice(null), []);
@@ -63,61 +79,122 @@ export function useDashboardData() {
     }
   }, []);
 
-  const loadData = useCallback(async () => {
-    try {
-      const [widgetsRes, settingsRes, xmlGutenbergRes, xmlElementorRes, cacheRes] =
-        await Promise.allSettled([
-          dashboardService.fetchWidgets(),
-          dashboardService.fetchSettings(),
-          dashboardService.fetchXmlConfig('gutenberg'),
-          dashboardService.fetchXmlConfig('elementor'),
-          dashboardService.fetchCacheStats(),
-        ]);
+  const applySettingsResponse = useCallback((settingsData) => {
+    if (!settingsData) return;
 
-      if (widgetsRes.status === 'fulfilled' && widgetsRes.value) {
-        setWidgetsData(widgetsRes.value);
-      }
-
-      if (settingsRes.status === 'fulfilled' && settingsRes.value) {
-        if (settingsRes.value.settings) {
-          setSettings((prev) => ({ ...prev, ...settingsRes.value.settings }));
-        }
-        if (settingsRes.value.languages) {
-          setLanguages(settingsRes.value.languages);
-        }
-        if (settingsRes.value.activeBuilders) {
-          setActiveBuilders(settingsRes.value.activeBuilders);
-        }
-        if (settingsRes.value.active_providers) {
-          setActiveProviders(settingsRes.value.active_providers);
-        }
-        if (settingsRes.value.provider_models) {
-          setProviderModels(settingsRes.value.provider_models);
-        }
-        if (settingsRes.value.stats) {
-          setStats(settingsRes.value.stats);
-        }
-      }
-
-      const xmlObj = { all: '', gutenberg: '', elementor: '' };
-      if (xmlGutenbergRes.status === 'fulfilled' && xmlGutenbergRes.value && xmlGutenbergRes.value.xml) {
-        xmlObj.gutenberg = xmlGutenbergRes.value.xml;
-      }
-      if (xmlElementorRes.status === 'fulfilled' && xmlElementorRes.value && xmlElementorRes.value.xml) {
-        xmlObj.elementor = xmlElementorRes.value.xml;
-      }
-      setXmlConfigs(xmlObj);
-
-      if (cacheRes.status === 'fulfilled' && cacheRes.value && cacheRes.value.counts) {
-        setCacheCounts(cacheRes.value.counts);
-      }
-    } catch (err) {
-      showNotice(__( 'Something went wrong while fetching the data.', 'translatesense' ), 'error');
-      console.warn('[TranslateSense] Dashboard data fetch error:', err);
-    } finally {
-      loading && setLoading(false);
+    if (settingsData.settings) {
+      setSettings((prev) => ({ ...prev, ...settingsData.settings }));
+    }
+    if (settingsData.languages) {
+      setLanguages(settingsData.languages);
+    }
+    if (settingsData.activeBuilders || settingsData.active_builders) {
+      setActiveBuilders(settingsData.activeBuilders || settingsData.active_builders);
+    }
+    if (settingsData.active_providers) {
+      setActiveProviders(settingsData.active_providers);
+    }
+    if (settingsData.provider_models) {
+      setProviderModels(settingsData.provider_models);
+    }
+    if (settingsData.cache_counts) {
+      setCacheCounts(settingsData.cache_counts);
+    }
+    if (settingsData.stats) {
+      setStats(settingsData.stats);
     }
   }, []);
+
+  const syncCacheCounts = useCallback((counts, clearedType = null) => {
+    if (!counts) return;
+
+    setCacheCounts(counts);
+    setStats((prev) => {
+      if (!prev || Object.keys(prev).length === 0) return prev;
+      const next = { ...prev };
+      if (counts.packages !== undefined) {
+        next.total_packages = counts.packages;
+      }
+      if (
+        (clearedType === 'translations' || clearedType === 'all') &&
+        counts.translations !== undefined
+      ) {
+        next.cached_results = counts.translations;
+      }
+      return next;
+    });
+  }, []);
+
+  const refreshSettings = useCallback(async () => {
+    const res = await dashboardService.fetchSettings();
+    applySettingsResponse(res);
+    return res;
+  }, [applySettingsResponse]);
+
+  const refreshWidgets = useCallback(async () => {
+    const res = await dashboardService.fetchWidgets();
+    if (res) {
+      setWidgetsData(res);
+    }
+    return res;
+  }, []);
+
+  const refreshCacheStats = useCallback(async () => {
+    const res = await dashboardService.fetchCacheStats();
+    if (res && res.counts) {
+      syncCacheCounts(res.counts);
+    }
+    return res;
+  }, [syncCacheCounts]);
+
+  const refreshCurrentTab = useCallback(
+    async (tab = activeTab) => {
+      if (tab === 'gutenberg' || tab === 'elementor') {
+        return refreshWidgets();
+      }
+      if (tab === 'cache') {
+        return refreshCacheStats();
+      }
+      return refreshSettings();
+    },
+    [activeTab, refreshWidgets, refreshCacheStats, refreshSettings]
+  );
+
+  const loadData = useCallback(async () => {
+    const widgetsPromise = dashboardService
+      .fetchWidgets()
+      .then((res) => {
+        if (res) {
+          setWidgetsData(res);
+        }
+      })
+      .catch((err) => {
+        console.warn('[TranslateSense] Dashboard widgets fetch error:', err);
+      })
+      .finally(() => {
+        setWidgetsLoading(false);
+      });
+
+    const settingsPromise = dashboardService
+      .fetchSettings()
+      .then((res) => {
+        if (res) {
+          applySettingsResponse(res);
+          if (!res.cache_counts) {
+            refreshCacheStats().catch(() => {});
+          }
+        }
+      })
+      .catch((err) => {
+        showNotice(__( 'Something went wrong while fetching the data.', 'translatesense' ), 'error');
+        console.warn('[TranslateSense] Dashboard settings fetch error:', err);
+      })
+      .finally(() => {
+        setSettingsLoading(false);
+      });
+
+    await Promise.allSettled([widgetsPromise, settingsPromise]);
+  }, [applySettingsResponse, refreshCacheStats, showNotice]);
 
   useEffect(() => {
     loadData();
@@ -127,11 +204,7 @@ export function useDashboardData() {
     activeTab,
     changeTab,
     activeBuilders,
-    setActiveBuilders,
     widgetsData,
-    setWidgetsData,
-    xmlConfigs,
-    setXmlConfigs,
     settings,
     setSettings,
     languages,
@@ -142,10 +215,18 @@ export function useDashboardData() {
     cacheCounts,
     setCacheCounts,
     loading,
+    widgetsLoading,
+    settingsLoading,
     notice,
     showNotice,
     dismissNotice,
     loadData,
+    applySettingsResponse,
+    syncCacheCounts,
+    refreshSettings,
+    refreshWidgets,
+    refreshCacheStats,
+    refreshCurrentTab,
   };
 }
 

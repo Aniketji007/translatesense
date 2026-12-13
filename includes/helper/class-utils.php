@@ -23,11 +23,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Utils {
 
 	/**
+	 * Server-side AI provider identifiers.
+	 *
+	 * @var string[]
+	 */
+	const SERVER_PROVIDERS = array( 'openai', 'gemini' );
+
+	/**
 	 * Browser-side AI provider identifiers.
 	 *
 	 * @var string[]
 	 */
-	const BROWSER_PROVIDERS = array( 'chrome_ai', 'chrome_local_ai', 'edge_ai' );
+	const BROWSER_PROVIDERS = array( 'chrome_ai', 'edge_ai' );
 
 	/**
 	 * Supported slug translation modes.
@@ -42,6 +49,78 @@ class Utils {
 	 * @var string
 	 */
 	const DEFAULT_SLUG_TRANSLATION = 'slug_translate';
+
+	/**
+	 * Normalize a provider slug (maps legacy `google` alias to `gemini`).
+	 *
+	 * @param string $provider Provider slug.
+	 * @return string
+	 */
+	public static function normalize_provider( string $provider ): string {
+		$provider = sanitize_key( $provider );
+		if ( 'google' === $provider ) {
+			return 'gemini';
+		}
+
+		return $provider;
+	}
+
+	/**
+	 * Retrieve the list of enabled provider slugs from plugin settings.
+	 *
+	 * Honors an explicitly saved array (including an empty array when all
+	 * providers are disabled) and falls back to default providers only when
+	 * the setting key has never been stored.
+	 *
+	 * @return string[]
+	 */
+	public static function get_enabled_providers(): array {
+		$settings = get_option( 'translatesense_settings', array() );
+		if ( is_array( $settings ) && array_key_exists( 'enabled_providers', $settings ) && is_array( $settings['enabled_providers'] ) ) {
+			return array_values(
+				array_unique(
+					array_filter(
+						array_map( array( __CLASS__, 'normalize_provider' ), $settings['enabled_providers'] )
+					)
+				)
+			);
+		}
+
+		return array( 'chrome_ai', 'openai', 'gemini' );
+	}
+
+	/**
+	 * Validate that a requested AI provider is supported and enabled in settings.
+	 *
+	 * @param string   $provider          Requested provider slug.
+	 * @param string[] $allowed_providers Optional subset of supported providers.
+	 * @return true|WP_Error
+	 */
+	public static function validate_enabled_provider( string $provider, array $allowed_providers = array() ) {
+		$normalized = self::normalize_provider( $provider );
+		$supported  = ! empty( $allowed_providers )
+			? $allowed_providers
+			: array_merge( self::SERVER_PROVIDERS, self::BROWSER_PROVIDERS );
+
+		if ( '' === $normalized || ! in_array( $normalized, $supported, true ) ) {
+			return new WP_Error(
+				'invalid_provider',
+				__( 'Invalid translation provider.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$enabled_providers = self::get_enabled_providers();
+		if ( ! in_array( $normalized, $enabled_providers, true ) ) {
+			return new WP_Error(
+				'provider_disabled',
+				__( 'This translation provider is currently disabled in TranslateSense settings.', 'translatesense' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		return true;
+	}
 
 	/**
 	 * Check whether a provider executes on the client/browser side.
@@ -351,5 +430,22 @@ class Utils {
 			'values'      => $values,
 			'total_chars' => $total_chars,
 		);
+	}
+
+	/**
+	 * Execute a callback with libxml internal error handling enabled,
+	 * clearing errors and restoring the previous handler state afterward.
+	 *
+	 * @param callable $callback Callback to execute.
+	 * @return mixed
+	 */
+	public static function with_libxml_internal_errors( callable $callback ) {
+		$previous_errors = libxml_use_internal_errors( true );
+		try {
+			return $callback();
+		} finally {
+			libxml_clear_errors();
+			libxml_use_internal_errors( $previous_errors );
+		}
 	}
 }

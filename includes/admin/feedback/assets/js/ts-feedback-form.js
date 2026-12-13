@@ -1,6 +1,8 @@
 (function ($) {
     'use strict';
 
+    const { __ } = (window.wp && window.wp.i18n) ? window.wp.i18n : { __: (str) => str };
+
     class TS_Feedback_Form {
 
         constructor() {
@@ -63,6 +65,8 @@
             this.emptyFieldMessage = this.form.find(
                 '#ts-empty-field-msg'
             );
+
+            this.errorHideTimer = null;
 
             this.init();
         }
@@ -173,7 +177,7 @@
                     this.messageField.attr(
                         'placeholder',
                         placeholder ||
-                        'Tell us more about your experience...'
+                        __('Tell us more about your experience...', 'translatesense')
                     );
 
                     /*
@@ -365,7 +369,7 @@
                             response.data &&
                             response.data.message
                             ? response.data.message
-                            : 'Unable to send feedback. Please try again.';
+                            : __('Unable to send feedback. Please try again.', 'translatesense');
 
                     this.showAjaxError(
                         message
@@ -377,7 +381,7 @@
                     this.setLoading(false);
 
                     let message =
-                        'Unable to send feedback. Please try again.';
+                        __('Unable to send feedback. Please try again.', 'translatesense');
 
                     if (
                         xhr.responseJSON &&
@@ -417,6 +421,11 @@
          */
         showValidationError() {
 
+            if (this.errorHideTimer) {
+                clearTimeout(this.errorHideTimer);
+                this.errorHideTimer = null;
+            }
+
             this.emptyFieldMessage
                 .stop(true, true)
                 .fadeIn(150);
@@ -427,8 +436,10 @@
                     'ts-has-error'
                 );
 
-            setTimeout(
+            this.errorHideTimer = setTimeout(
                 () => {
+
+                    this.errorHideTimer = null;
 
                     this.form
                         .find('.ts-reasons')
@@ -449,6 +460,11 @@
          */
         hideValidationError() {
 
+            if (this.errorHideTimer) {
+                clearTimeout(this.errorHideTimer);
+                this.errorHideTimer = null;
+            }
+
             this.emptyFieldMessage.hide();
 
             this.form
@@ -466,7 +482,12 @@
             if (!message) {
 
                 message =
-                    'Unable to send feedback. Please try again.';
+                    __('Unable to send feedback. Please try again.', 'translatesense');
+            }
+
+            if (this.errorHideTimer) {
+                clearTimeout(this.errorHideTimer);
+                this.errorHideTimer = null;
             }
 
             this.emptyFieldMessage
@@ -474,8 +495,10 @@
                 .stop(true, true)
                 .fadeIn(150);
 
-            setTimeout(
+            this.errorHideTimer = setTimeout(
                 () => {
+
+                    this.errorHideTimer = null;
 
                     this.emptyFieldMessage
                         .fadeOut(200);

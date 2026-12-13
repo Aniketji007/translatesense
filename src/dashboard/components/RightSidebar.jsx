@@ -4,7 +4,7 @@
 
 import { DashboardIcons } from './DashboardIcons';
 import { formatMs } from '../../utils/formatting';
-import { __ } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/' }) {
   const totalPosts = stats.successful_translations ? Number(stats.successful_translations).toLocaleString() : 0;
@@ -14,8 +14,8 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
   const totalCharacters = stats.total_characters
     ? (stats.total_characters >= 1000 ? (stats.total_characters / 1000).toFixed(1) + 'K' : stats.total_characters)
     : 0;
-  const timeTaken = formatMs(stats.time_take) || '';
-  const cachedCount = stats.cached_results ? `${Number(stats.cached_results).toLocaleString()} Strings` : 0;
+  const timeTaken = formatMs(stats.time_take || 0);
+  const cachedCount = stats.cached_results ? sprintf( /* translators: %s: Formatted number of cached strings. */ __( '%s Strings', 'translatesense' ), Number(stats.cached_results).toLocaleString() ) : 0;
   const packagesCount = stats.total_packages ? Number(stats.total_packages).toLocaleString() : 0;
   const providers = stats.providers && Object.keys(stats.providers).length > 0 ? Object.keys(stats.providers) : [];
 
@@ -118,7 +118,7 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
               {providers.map(provider => {
                 const providerData = providerBadge(provider);
                 return (
-                  <div className="ts-provider-pill">
+                  <div key={provider} className="ts-provider-pill">
                     <span className={`ts-dot ${providerData.class}`} />
                     {providerData.name}
                   </div>
@@ -133,7 +133,7 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
       <div className="ts-sidebar-card">
         <h3 className="ts-sidebar-title">
           <span className="ts-title-icon">{DashboardIcons.spark()}</span>
-          { __( 'More by Dragwyb', 'translatesense' ) }
+          { sprintf( /* translators: %s: Brand name. */ __( 'More by %s', 'translatesense' ), 'Dragwyb' ) }
         </h3>
 
         <div className="ts-dragwyb-list">

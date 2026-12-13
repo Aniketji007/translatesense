@@ -17,6 +17,7 @@ use TranslateSense\Includes\Translation\Media\Media_Translator;
 use TranslateSense\Includes\Translation\Taxonomy\Taxonomy_Translator;
 
 use WC_Product;
+use WC_Product_Download;
 use WC_Product_Attribute;
 use WP_Term;
 
@@ -65,10 +66,15 @@ class Product_Attribute_Translator extends WC_Base {
 	 * @param array  $context        Translation context.
 	 */
 	public function translate( int $source_post_id, int $target_post_id, string $target_lang, bool $is_existing = false, array $sync_result = array(), array $context = array() ): void {
-		self::translate_attributes( $source_post_id, $target_post_id, $target_lang, $is_existing, $sync_result, $context );
-		self::synchronize_downloads_and_note( $source_post_id, $target_post_id, $target_lang, $context );
-		Media_Translator::synchronize_product_gallery( $source_post_id, $target_post_id, $target_lang, $context, $is_existing );
-		self::clear_current_context();
+		try {
+			self::translate_attributes( $source_post_id, $target_post_id, $target_lang, $is_existing, $sync_result, $context );
+			self::synchronize_downloads_and_note( $source_post_id, $target_post_id, $target_lang, $context );
+			if ( empty( $context['gallery_handled'] ) ) {
+				Media_Translator::synchronize_product_gallery( $source_post_id, $target_post_id, $target_lang, $context, $is_existing );
+			}
+		} finally {
+			self::clear_current_context();
+		}
 	}
 
 	/**
@@ -242,16 +248,13 @@ class Product_Attribute_Translator extends WC_Base {
 							$string_hash
 						);
 						$extracted[] = array(
-							'hash'            => $hash,
-							'name'            => $field_key,
-							'key'             => sprintf( 'Variation #%d Description', $var_id ),
-							'source'          => $desc,
-							'value'           => $desc,
-							'string_hash'     => $string_hash,
-							'type'            => 'woocommerce',
-							'wc_type'         => 'variation_description',
-							'variation_id'    => $var_id,
-							'variation_field' => 'description',
+							'hash'        => $hash,
+							'name'        => $field_key,
+							'key'         => sprintf( 'Variation #%d Description', $var_id ),
+							'source'      => $desc,
+							'value'       => $desc,
+							'string_hash' => $string_hash,
+							'type'        => 'woocommerce',
 						);
 					}
 				}
@@ -263,12 +266,12 @@ class Product_Attribute_Translator extends WC_Base {
 					$cf_items = Custom_Field_Parser::extract_strings( $var_id, $fields, $resolved );
 
 					foreach ( $cf_items as $cf_item ) {
-						$meta_key = (string) ( $cf_item['key'] ?? '' );
+						$meta_key = (string) ( $cf_item['path'] ?? $cf_item['meta_key'] ?? '' );
 						$meta_val = (string) ( $cf_item['value'] ?? '' );
 						if ( '' === $meta_key || '' === trim( $meta_val ) ) {
 							continue;
 						}
-						$field_key = 'wc_var_meta_' . $var_id . '_' . $meta_key;
+						$field_key = 'custom_field_' . $meta_key;
 						$hash      = Hashing_Db::generate_hash( $field_key, $meta_val );
 
 						Hashing_Db::record_package(
@@ -284,29 +287,34 @@ class Product_Attribute_Translator extends WC_Base {
 						);
 
 						$extracted[] = array(
-							'hash'         => $hash,
-							'name'         => $field_key,
-							'key'          => sprintf( 'Variation #%1$d Meta: %2$s', $var_id, $meta_key ),
-							'source'       => $meta_val,
-							'value'        => $meta_val,
-							'string_hash'  => md5( $meta_val ),
-							'type'         => 'woocommerce',
-							'wc_type'      => 'variation_meta',
-							'variation_id' => $var_id,
-							'meta_key'     => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+							'hash'        => $hash,
+							'name'        => $field_key,
+							'key'         => sprintf( 'Variation #%1$d Meta: %2$s', $var_id, $meta_key ),
+							'source'      => $meta_val,
+							'value'       => $meta_val,
+							'string_hash' => md5( $meta_val ),
+							'type'        => 'woocommerce',
+							'meta_key'    => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
 						);
 					}
+				}
+
+				// WooCommerce downloadable file names.
+				$download_strings = self::extract_downloadable_file_strings( $var_obj, $var_id, $post_id, $lang, $builder );
+
+				if ( ! empty( $download_strings ) ) {
+					$extracted = array_merge( $extracted, $download_strings );
 				}
 			}
 		}
 
-		// 3. WooCommerce downloadable file names
-		$download_strings = self::extract_downloadable_file_strings( $product, $post_id, $lang, $builder );
+		// WooCommerce downloadable file names.
+		$download_strings = self::extract_downloadable_file_strings( $product, $post_id, $post_id, $lang, $builder );
 		if ( ! empty( $download_strings ) ) {
 			$extracted = array_merge( $extracted, $download_strings );
 		}
 
-		// 4. WooCommerce purchase note
+		// WooCommerce purchase note.
 		$note_strings = self::extract_purchase_note_string( $product, $post_id, $lang, $builder );
 		if ( ! empty( $note_strings ) ) {
 			$extracted = array_merge( $extracted, $note_strings );
@@ -318,13 +326,14 @@ class Product_Attribute_Translator extends WC_Base {
 	/**
 	 * Extract translatable downloadable file names from a product and record them in Hashing_Db.
 	 *
-	 * @param WC_Product $product Source product.
-	 * @param int        $post_id Source post ID.
-	 * @param string     $lang    Source language slug.
-	 * @param string     $builder Builder slug.
+	 * @param WC_Product|WC_Product_Download $product Source product.
+	 * @param int                            $post_id Source post ID.
+	 * @param int                            $product_id Source product ID.
+	 * @param string                         $lang    Source language slug.
+	 * @param string                         $builder Builder slug.
 	 * @return array Extracted package array items.
 	 */
-	public static function extract_downloadable_file_strings( WC_Product $product, int $post_id, string $lang, string $builder ): array {
+	public static function extract_downloadable_file_strings( $product, int $post_id, int $product_id, string $lang, string $builder ): array {
 		$extracted = array();
 		$downloads = $product->get_downloads();
 
@@ -363,7 +372,7 @@ class Product_Attribute_Translator extends WC_Base {
 
 			if ( $string_id > 0 ) {
 				Hashing_Db::record_package(
-					$post_id,
+					$product_id,
 					$lang,
 					$hash,
 					$builder,
@@ -381,7 +390,6 @@ class Product_Attribute_Translator extends WC_Base {
 					'value'       => $name,
 					'string_hash' => $string_hash,
 					'type'        => 'woocommerce',
-					'wc_type'     => 'downloadable_file_name',
 					'file_id'     => $file_id,
 				);
 			}
@@ -440,23 +448,10 @@ class Product_Attribute_Translator extends WC_Base {
 				'value'       => $note,
 				'string_hash' => $string_hash,
 				'type'        => 'woocommerce',
-				'wc_type'     => 'purchase_note',
 			);
 		}
 
 		return $extracted;
-	}
-
-	/**
-	 * Alias for extract_translatable_product_strings().
-	 *
-	 * @param int    $post_id Source post ID.
-	 * @param string $lang    Source language slug.
-	 * @param string $builder Builder slug.
-	 * @return array Extracted package array items.
-	 */
-	public static function extract_product_strings( int $post_id, string $lang = '', string $builder = '' ): array {
-		return self::extract_translatable_product_strings( $post_id, $lang, $builder );
 	}
 
 	/**
@@ -557,6 +552,10 @@ class Product_Attribute_Translator extends WC_Base {
 	public static function process_product_attributes( WC_Product $source_product, WC_Product $target_product, string $source_lang, string $target_lang, array $context = array() ): void {
 		$source_attributes = $source_product->get_attributes();
 		if ( empty( $source_attributes ) ) {
+			if ( ! empty( $target_product->get_attributes() ) ) {
+				$target_product->set_attributes( array() );
+				$target_product->save();
+			}
 			return;
 		}
 
@@ -776,23 +775,37 @@ class Product_Attribute_Translator extends WC_Base {
 				continue;
 			}
 
-			// Custom attribute mapping is positional because translated labels can change the key.
+			// Custom attribute mapping falls back to positional order while avoiding collisions when positions tie.
 			$source_options = array_values( (array) $source_attr->get_options() );
-			$target_attr    = $target_attributes[ $attr_key ] ?? null;
+			$target_attr    = null;
+			$matched_key    = null;
+
+			if ( isset( $target_attributes[ $attr_key ] ) && ! isset( $matched_target_keys[ $attr_key ] ) ) {
+				$matched_key = $attr_key;
+				$target_attr = $target_attributes[ $attr_key ];
+			}
 
 			if ( ! $target_attr instanceof WC_Product_Attribute ) {
-				$source_key  = sanitize_title( (string) $source_attr->get_name() );
-				$target_attr = $target_attributes[ $source_key ] ?? null;
+				$source_key = sanitize_title( (string) $source_attr->get_name() );
+				if ( isset( $target_attributes[ $source_key ] ) && ! isset( $matched_target_keys[ $source_key ] ) ) {
+					$matched_key = $source_key;
+					$target_attr = $target_attributes[ $source_key ];
+				}
 			}
 
 			if ( ! $target_attr instanceof WC_Product_Attribute ) {
 				$source_position = (int) $source_attr->get_position();
-				foreach ( $target_attributes as $candidate ) {
-					if ( $candidate instanceof WC_Product_Attribute && ! $candidate->is_taxonomy() && (int) $candidate->get_position() === $source_position ) {
+				foreach ( $target_attributes as $candidate_key => $candidate ) {
+					if ( ! isset( $matched_target_keys[ $candidate_key ] ) && $candidate instanceof WC_Product_Attribute && ! $candidate->is_taxonomy() && (int) $candidate->get_position() === $source_position ) {
+						$matched_key = $candidate_key;
 						$target_attr = $candidate;
 						break;
 					}
 				}
+			}
+
+			if ( null !== $matched_key ) {
+				$matched_target_keys[ $matched_key ] = true;
 			}
 
 			$target_key = $attr_key;
@@ -1044,33 +1057,6 @@ class Product_Attribute_Translator extends WC_Base {
 		$target_product->set_downloads( $downloads_to_save );
 
 		return true;
-	}
-
-	/**
-	 * Backward-compatible method name retained for existing internal callers.
-	 * This method now translates names only; it does not synchronize configuration.
-	 *
-	 * @param WC_Product $source_product Source WooCommerce product.
-	 * @param WC_Product $target_product Target WooCommerce product.
-	 * @param string     $source_lang    Source language slug.
-	 * @param string     $target_lang    Target language slug.
-	 * @param array      $context        Translation execution context.
-	 * @return bool True when at least one target download name changed.
-	 */
-	public static function synchronize_downloadable_files(
-		WC_Product $source_product,
-		WC_Product $target_product,
-		string $source_lang,
-		string $target_lang,
-		array $context = array()
-	): bool {
-		return self::translate_downloadable_file_names(
-			$source_product,
-			$target_product,
-			$source_lang,
-			$target_lang,
-			$context
-		);
 	}
 
 	/**

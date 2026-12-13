@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace TranslateSense\Includes\Translation\Custom_Fields;
 
 use TranslateSense\Includes\XML\Custom_Field_Rule_Resolver;
+use TranslateSense\Includes\XML\Xml_Engine;
 use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
 use TranslateSense\Includes\Translation\Translate;
@@ -39,6 +40,7 @@ class Acf {
 	 * @param bool   $is_existing Is existing.
 	 * @param array  $resolved_rules Resolved rules.
 	 * @param array  $custom_opts Custom options.
+	 * @param array  $user_rules User XML rules.
 	 */
 	public static function apply_field_value(
 		int $source_post_id,
@@ -53,8 +55,12 @@ class Acf {
 		string $target_lang,
 		bool $is_existing,
 		array $resolved_rules,
-		array $custom_opts
+		array $custom_opts,
+		array $user_rules = array()
 	): void {
+		if ( empty( $user_rules ) ) {
+			$user_rules = Xml_Engine::get_user_custom_field_rules();
+		}
 		switch ( $field_type ) {
 			case 'text':
 			case 'textarea':
@@ -64,18 +70,18 @@ class Acf {
 					if ( is_string( $raw_val ) && '' !== trim( $raw_val ) ) {
 						// If value contains only numbers, save as-is without translation.
 						if ( Utils::is_only_numbers( $raw_val ) ) {
-							update_post_meta( $target_post_id, $current_path, $raw_val );
+							update_post_meta( $target_post_id, $current_path, wp_slash( $raw_val ) );
 						} else {
 							$res        = Translate::translate_string( $raw_val, $source_lang, $target_lang, 'custom_field_' . $current_path, $custom_opts );
 							$translated = ! empty( $res['translated'] ) ? (string) $res['translated'] : $raw_val;
 
-							update_post_meta( $target_post_id, $current_path, $translated );
+							update_post_meta( $target_post_id, $current_path, wp_slash( $translated ) );
 						}
 					} else {
-						update_post_meta( $target_post_id, $current_path, $raw_val );
+						update_post_meta( $target_post_id, $current_path, is_string( $raw_val ) ? wp_slash( $raw_val ) : $raw_val );
 					}
 				} else {
-					update_post_meta( $target_post_id, $current_path, $raw_val );
+					update_post_meta( $target_post_id, $current_path, is_string( $raw_val ) ? wp_slash( $raw_val ) : $raw_val );
 				}
 				self::write_reference_key( $target_post_id, $current_path, $field_key );
 				break;
@@ -96,57 +102,9 @@ class Acf {
 					}
 					update_post_meta( $target_post_id, $current_path, $link_target );
 				} else {
-					update_post_meta( $target_post_id, $current_path, $source_val );
+					update_post_meta( $target_post_id, $current_path, is_string( $source_val ) ? wp_slash( $source_val ) : $source_val );
 				}
 				self::write_reference_key( $target_post_id, $current_path, $field_key );
-				break;
-
-			case 'repeater':
-				$sub_fields = $field_def['sub_fields'] ?? array();
-				$row_count  = (int) get_post_meta( $source_post_id, $current_path, true );
-
-				update_post_meta( $target_post_id, $current_path, $row_count );
-				self::write_reference_key( $target_post_id, $current_path, $field_key );
-
-				if ( $row_count > 0 && ! empty( $sub_fields ) ) {
-					for ( $i = 0; $i < $row_count; $i++ ) {
-						self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts );
-					}
-				}
-				break;
-
-			case 'flexible_content':
-				$layouts       = $field_def['layouts'] ?? array();
-				$layout_lookup = array();
-				foreach ( $layouts as $layout ) {
-					if ( ! empty( $layout['name'] ) ) {
-						$layout_lookup[ $layout['name'] ] = $layout['sub_fields'] ?? array();
-					}
-				}
-
-				$layout_order = get_post_meta( $source_post_id, $current_path, true );
-				if ( is_string( $layout_order ) && is_serialized( $layout_order ) ) {
-					$layout_order = Utils::safe_unserialize( $layout_order );
-				}
-
-				update_post_meta( $target_post_id, $current_path, $layout_order );
-				self::write_reference_key( $target_post_id, $current_path, $field_key );
-
-				if ( is_array( $layout_order ) ) {
-					foreach ( $layout_order as $i => $layout_name ) {
-						$sub_fields = $layout_lookup[ $layout_name ] ?? array();
-						self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, "{$current_path}_{$i}", $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts );
-					}
-				}
-				break;
-
-			case 'group':
-				$sub_fields = $field_def['sub_fields'] ?? array();
-				self::write_reference_key( $target_post_id, $current_path, $field_key );
-
-				if ( is_array( $sub_fields ) ) {
-					self::apply_subfields( $source_post_id, $target_post_id, $root_meta_key, $current_path, $sub_fields, $source_lang, $target_lang, $is_existing, $resolved_rules, $custom_opts );
-				}
 				break;
 
 			case 'image':
@@ -219,77 +177,9 @@ class Acf {
 
 			default:
 				$raw_val = get_post_meta( $source_post_id, $current_path, true );
-				update_post_meta( $target_post_id, $current_path, $raw_val );
+				update_post_meta( $target_post_id, $current_path, is_string( $raw_val ) ? wp_slash( $raw_val ) : $raw_val );
 				self::write_reference_key( $target_post_id, $current_path, $field_key );
 				break;
-		}
-	}
-
-	/**
-	 * Apply translation and copy rules to a collection of ACF subfields.
-	 *
-	 * @param int    $source_post_id Source post ID.
-	 * @param int    $target_post_id Target post ID.
-	 * @param string $root_meta_key Root meta key.
-	 * @param string $prefix Prefix.
-	 * @param array  $sub_fields Sub fields.
-	 * @param string $source_lang Source language code.
-	 * @param string $target_lang Target language code.
-	 * @param bool   $is_existing Is existing.
-	 * @param array  $resolved_rules Resolved rules.
-	 * @param array  $custom_opts Custom options.
-	 */
-	public static function apply_subfields(
-		int $source_post_id,
-		int $target_post_id,
-		string $root_meta_key,
-		string $prefix,
-		array $sub_fields,
-		string $source_lang,
-		string $target_lang,
-		bool $is_existing,
-		array $resolved_rules,
-		array $custom_opts
-	): void {
-		if ( empty( $sub_fields ) || ! is_array( $sub_fields ) ) {
-			return;
-		}
-
-		foreach ( $sub_fields as $sub ) {
-			if ( empty( $sub['name'] ) ) {
-				continue;
-			}
-
-			$sub_name   = (string) $sub['name'];
-			$sub_path   = "{$prefix}_{$sub_name}";
-			$sub_type   = (string) ( $sub['type'] ?? 'text' );
-			$sub_key    = (string) ( $sub['key'] ?? '' );
-			$sub_rule   = Custom_Field_Rule_Resolver::resolve_field_rule( $sub_path, $resolved_rules, array(), $sub_type );
-			$sub_action = $sub_rule['action'];
-
-			if ( Custom_Field_Rule_Resolver::ACTION_IGNORE === $sub_action ) {
-				continue;
-			}
-
-			if ( Custom_Field_Rule_Resolver::ACTION_COPY_ONCE === $sub_action && $is_existing && metadata_exists( 'post', $target_post_id, $sub_path ) ) {
-				continue;
-			}
-
-			self::apply_field_value(
-				$source_post_id,
-				$target_post_id,
-				$root_meta_key,
-				$sub_path,
-				$sub_type,
-				$sub_key,
-				$sub,
-				$sub_action,
-				$source_lang,
-				$target_lang,
-				$is_existing,
-				$resolved_rules,
-				$custom_opts
-			);
 		}
 	}
 
@@ -313,6 +203,10 @@ class Acf {
 	 * @param string $target_lang Target language code.
 	 */
 	public static function map_attachment_id( int $attachment_id, string $target_lang ): int {
+		if ( ! Polylang_Bridge::is_media_translation_enabled() ) {
+			return $attachment_id;
+		}
+
 		if ( $attachment_id > 0 && function_exists( 'pll_get_post' ) ) {
 			$trans = pll_get_post( $attachment_id, $target_lang );
 			if ( is_numeric( $trans ) && (int) $trans > 0 ) {

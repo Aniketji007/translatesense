@@ -6,9 +6,9 @@ import { DashboardIcons } from './DashboardIcons';
 import { __ } from '@wordpress/i18n';
 
 export const METHODS_CONFIG = [
-  { id: 'gutenberg', label: __( 'Gutenberg', 'translatesense' ) },
+  { id: 'gutenberg', label: 'Gutenberg' },
   { id: 'classic', label: __( 'Classic', 'translatesense' ) },
-  { id: 'elementor', label: __( 'Elementor', 'translatesense' ) },
+  { id: 'elementor', label: 'Elementor' },
   { id: 'bulk', label: __( 'Bulk Translation', 'translatesense' ) },
 ];
 
