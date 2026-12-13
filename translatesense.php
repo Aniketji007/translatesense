@@ -45,7 +45,7 @@ Autoload::instance();
  * Load bundled Action Scheduler before plugins_loaded priority 0 when not already initialized.
  */
 $translatesense_action_scheduler = TRANSLATESENSE_PLUGIN_DIR . 'vendor/woocommerce/action-scheduler/action-scheduler.php';
-if ( ! ( class_exists( 'ActionScheduler', false ) && \ActionScheduler::is_initialized() ) && file_exists( $translatesense_action_scheduler ) && is_readable( $translatesense_action_scheduler ) ) {
+if ( ! class_exists( 'ActionScheduler', false ) && file_exists( $translatesense_action_scheduler ) && is_readable( $translatesense_action_scheduler ) ) {
 	require_once $translatesense_action_scheduler;
 }
 
