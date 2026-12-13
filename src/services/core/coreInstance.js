@@ -459,14 +459,14 @@ class TranslateSenseCore {
         const tagRegex = /(<code\b[^>]*>[\s\S]*?<\/code\s*>|<!--[\s\S]*?-->|<[^>]+>|\[(?:[^\[\]]*)\])/gi;
         const parts = sourceText.split(tagRegex);
 
-        let result = '';
-
         let tempEle = document.createElement('div');
 
         for (let i = 0; i < parts.length; i++) {
             const part = parts[i];
+            const cleanText = part.trim();
 
-            if (!part) {
+            if (!part || !cleanText) {
+                this.appendNoTranslateSpanEle(part, tempEle);
                 continue;
             }
 
@@ -485,12 +485,6 @@ class TranslateSenseCore {
 
             const leadingSpace = leadingMatch ? leadingMatch[0] : '';
             const trailingSpace = trailingMatch ? trailingMatch[0] : '';
-            const cleanText = part.trim();
-
-            if (!cleanText) {
-                result += part;
-                continue;
-            }
 
             if (isEmailOrUrl(cleanText)) {
                 this.appendNoTranslateSpanEle(leadingSpace, tempEle);
