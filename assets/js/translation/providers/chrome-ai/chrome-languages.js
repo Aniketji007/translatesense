@@ -30,11 +30,20 @@
      */
     formatCode(langCode) {
       if (!langCode || typeof langCode !== 'string') return 'en';
-      const clean = langCode.trim().toLowerCase().replace('_', '-');
+
+      langCode = langCode.trim().toLowerCase();
+
+      if (CHROME_AI_SUPPORTED_LANGUAGES.includes(langCode)) return langCode;
+
+      const clean = langCode.replace('_', '-');
+
+      if (CHROME_AI_SUPPORTED_LANGUAGES.includes(clean)) return clean;
+
       if (clean === 'he') return 'iw';
       if (clean === 'nb' || clean === 'nn') return 'no';
       if (clean === 'zh-cn' || clean === 'zh-hans') return 'zh';
       if (clean === 'zh-hant' || clean === 'zh-tw' || clean === 'zh-hk') return 'zh-hant';
+
       return clean.split('-')[0];
     },
 
