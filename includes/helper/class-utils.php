@@ -34,7 +34,21 @@ class Utils {
 	 *
 	 * @var string[]
 	 */
-	const BROWSER_PROVIDERS = array( 'chrome_ai', 'edge_ai' );
+	const BROWSER_PROVIDERS = array( 'chrome_ai', 'edge_ai', 'google_translate' );
+
+	/**
+	 * Toggleable provider identifiers in canonical order.
+	 *
+	 * @var string[]
+	 */
+	const ALL_PROVIDERS = array( 'chrome_ai', 'google_translate', 'openai', 'gemini' );
+
+	/**
+	 * Legacy provider identifiers present prior to key-value storage migration.
+	 *
+	 * @var string[]
+	 */
+	const LEGACY_PROVIDERS = array( 'chrome_ai', 'openai', 'gemini' );
 
 	/**
 	 * Supported slug translation modes.
@@ -66,27 +80,148 @@ class Utils {
 	}
 
 	/**
+	 * Return the default key-value map for all toggleable providers.
+	 *
+	 * @return array<string, bool>
+	 */
+	public static function get_default_enabled_providers_map(): array {
+		return array_fill_keys( self::ALL_PROVIDERS, true );
+	}
+
+	/**
+	 * Check whether an `enabled_providers` value is stored as an associative `provider_id => bool` map.
+	 *
+	 * @param array $enabled_providers Stored or submitted `enabled_providers` value.
+	 * @return bool
+	 */
+	private static function is_associative_provider_map( array $enabled_providers ): bool {
+		if ( empty( $enabled_providers ) ) {
+			return false;
+		}
+
+		foreach ( $enabled_providers as $key => $value ) {
+			if ( ! is_string( $key ) || is_numeric( $key ) || ! is_bool( $value ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Convert a submitted provider list or map into a normalized `provider_id => bool` storage map.
+	 *
+	 * @param array $enabled_providers Submitted provider list or associative map.
+	 * @return array<string, bool>
+	 */
+	public static function format_enabled_providers_map( array $enabled_providers ): array {
+		$enabled_lookup = array();
+
+		if ( self::is_associative_provider_map( $enabled_providers ) ) {
+			foreach ( $enabled_providers as $provider_id => $is_enabled ) {
+				$normalized = self::normalize_provider( (string) $provider_id );
+				if ( '' !== $normalized ) {
+					$enabled_lookup[ $normalized ] = (bool) $is_enabled;
+				}
+			}
+		} else {
+			foreach ( $enabled_providers as $provider_id ) {
+				if ( is_string( $provider_id ) || is_numeric( $provider_id ) ) {
+					$normalized = self::normalize_provider( (string) $provider_id );
+					if ( '' !== $normalized ) {
+						$enabled_lookup[ $normalized ] = true;
+					}
+				}
+			}
+		}
+
+		$map = array();
+		foreach ( self::ALL_PROVIDERS as $provider_id ) {
+			$map[ $provider_id ] = ! empty( $enabled_lookup[ $provider_id ] );
+		}
+
+		return $map;
+	}
+
+	/**
 	 * Retrieve the list of enabled provider slugs from plugin settings.
 	 *
-	 * Honors an explicitly saved array (including an empty array when all
-	 * providers are disabled) and falls back to default providers only when
-	 * the setting key has never been stored.
+	 * Stores enabled providers as a `provider_id => bool` map in `translatesense_settings`.
 	 *
+	 * @param array|null $settings Optional pre-fetched `translatesense_settings` array.
 	 * @return string[]
 	 */
-	public static function get_enabled_providers(): array {
-		$settings = get_option( 'translatesense_settings', array() );
-		if ( is_array( $settings ) && array_key_exists( 'enabled_providers', $settings ) && is_array( $settings['enabled_providers'] ) ) {
-			return array_values(
-				array_unique(
-					array_filter(
-						array_map( array( __CLASS__, 'normalize_provider' ), $settings['enabled_providers'] )
-					)
-				)
+	public static function get_enabled_providers( $settings = null ): array {
+		if ( null === $settings ) {
+			$settings = get_option( 'translatesense_settings', array() );
+		}
+		if ( ! is_array( $settings ) ) {
+			$settings = array();
+		}
+
+		if ( ! isset( $settings['enabled_providers'] ) || ! is_array( $settings['enabled_providers'] ) ) {
+			return self::ALL_PROVIDERS;
+		}
+
+		$raw_enabled  = $settings['enabled_providers'];
+		$needs_update = false;
+		$provider_map = array();
+
+		// Migration step 1: convert legacy list into provider => bool map.
+		if ( ! self::is_associative_provider_map( $raw_enabled ) ) {
+			$existing = array(); // Used as a set: normalized_id => true (dedupes for free).
+
+			foreach ( $raw_enabled as $item ) {
+				if ( is_string( $item ) || is_numeric( $item ) ) {
+					$normalized = self::normalize_provider( (string) $item );
+					if ( $normalized ) { // Same falsy-skip as the original array_filter().
+						$existing[ $normalized ] = true;
+					}
+				}
+			}
+
+			// O(1) lookups instead of in_array() per legacy provider.
+			foreach ( self::LEGACY_PROVIDERS as $legacy_provider ) {
+				$provider_map[ $legacy_provider ] = isset( $existing[ $legacy_provider ] );
+			}
+
+			// Every existing id is enabled (overrides/extends the legacy map).
+			$provider_map = $existing + $provider_map; // see note below
+			$needs_update = true;
+		} else {
+			foreach ( $raw_enabled as $provider_id => $is_enabled ) {
+				$normalized = self::normalize_provider( (string) $provider_id );
+				if ( '' !== $normalized ) {
+					$provider_map[ $normalized ] = (bool) $is_enabled;
+					if ( $normalized !== $provider_id ) {
+						$needs_update = true;
+					}
+				}
+			}
+		}
+
+		// Migration step 2: enable missing non-legacy providers (computed once per request).
+		static $new_providers = null;
+		if ( null === $new_providers ) {
+			$new_providers = array_fill_keys(
+				array_diff( self::ALL_PROVIDERS, self::LEGACY_PROVIDERS ),
+				true
 			);
 		}
 
-		return array( 'chrome_ai', 'openai', 'gemini' );
+		$missing = array_diff_key( $new_providers, $provider_map );
+		if ( $missing ) {
+			$provider_map += $missing; // Appends in ALL_PROVIDERS order, as before.
+			$needs_update  = true;
+		}
+
+		if ( $needs_update ) {
+			$settings['enabled_providers'] = $provider_map;
+			update_option( 'translatesense_settings', $settings );
+		}
+
+		// Keys are already normalized, non-empty and unique, so no second normalize/in_array pass is needed.
+		return array_map( 'strval', array_keys( array_filter( $provider_map ) ) );
 	}
 
 	/**
