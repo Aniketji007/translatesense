@@ -8,7 +8,7 @@ class TranslateSenseCore {
         this.translatedStrings = new Map();
         this.activeControllers = new Set();
         this.defaultProvider = '';
-        this.enabledProviders = ['chrome_ai', 'openai', 'gemini'];
+        this.enabledProviders = ['chrome_ai', 'google_translate', 'openai', 'gemini'];
 
         this.registerProviders();
         this.registerEditors();

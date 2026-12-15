@@ -219,7 +219,7 @@ export function UnifiedBulkSelection({
       p.badgeType === 'error' ||
       (p.isSupported && p.isSupported.available === false);
 
-    if (hasError && (p.id === 'chrome_ai')) {
+    if (hasError && (p.id === 'chrome_ai' || p.id === 'google_translate')) {
       e.stopPropagation();
       if (onViewError) onViewError(p);
       return;
@@ -277,6 +277,10 @@ export function UnifiedBulkSelection({
           <span className="ts-provider-badge on-device-badge">{__('On Device', 'translatesense')}</span>
         </div>
       );
+    }
+
+    if (p.id === 'google_translate') {
+      return <span className="ts-provider-badge available-badge">{__('Free Widget', 'translatesense')}</span>;
     }
 
     // 4. If OpenAI or Gemini is supported and available: display Available badge
