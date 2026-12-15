@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace TranslateSense\Includes\Core;
 
+use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\XML\Xml_Engine;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -222,7 +223,7 @@ class Activator {
 	public static function set_default_options(): void {
 		$defaults = array(
 			'provider'            => 'openai',
-			'enabled_providers'   => array( 'chrome_ai', 'openai', 'gemini' ),
+			'enabled_providers'   => Utils::get_default_enabled_providers_map(),
 			'openai_api_key'      => '',
 			'openai_model'        => 'gpt-4o-mini',
 			'gemini_api_key'      => '',
