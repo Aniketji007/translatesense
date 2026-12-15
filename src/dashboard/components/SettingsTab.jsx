@@ -14,7 +14,7 @@ export function SettingsTab({
   connectorsUrl = 'options-connectors.php',
   providerModels = {},
 }) {
-  const enabledProviders = settings.enabled_providers || ['chrome_ai', 'openai', 'gemini'];
+  const enabledProviders = settings.enabled_providers || ['chrome_ai', 'google_translate', 'openai', 'gemini'];
   const currentDefaultProvider = settings.provider || '';
 
   const getProviderStatus = (id) => {
@@ -201,6 +201,7 @@ export function SettingsTab({
               >
                 <option value="">{ __( '— Select Default —', 'translatesense' ) }</option>
                 <option value="chrome_ai">Chrome Built-in AI</option>
+                <option value="google_translate">Google Translate</option>
                 <option value="openai">OpenAI (ChatGPT)</option>
                 <option value="gemini">Google Gemini AI</option>
               </select>
@@ -459,6 +460,62 @@ export function SettingsTab({
                   <div className="ts-feature-text">
                     <span className="ts-feature-title">{ __( 'Zero Latency & Zero Cost', 'translatesense' ) }</span>
                     <span className="ts-feature-subtext">{ __( 'Fast, private and always available.', 'translatesense' ) }</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Google Translate Widget Card */}
+          <div className={`ts-provider-card google_translate ${enabledProviders.includes('google_translate') ? 'enabled' : ''} ${currentDefaultProvider === 'google_translate' ? 'default-provider' : ''}`}>
+            <div className="ts-provider-card-top">
+              <div className="ts-provider-info">
+                <div className="ts-provider-icon">
+                  <img
+                    src={getProviderLogo('google_translate')}
+                    alt="Google Translate"
+                    className="ts-provider-logo-img"
+                    onError={(e) => {
+                      e.target.style.display = 'none';
+                      if (e.target.parentNode) e.target.parentNode.textContent = 'G';
+                    }}
+                  />
+                </div>
+                <div>
+                  <h4 className="ts-provider-name">{ __( 'Google Translate', 'translatesense' ) }</h4>
+                  <span className="ts-provider-tag ready">{ __( 'Free Widget', 'translatesense' ) }</span>
+                </div>
+              </div>
+              <label className="ts-modern-switch" title={ sprintf( /* translators: %s: Provider brand name. */ __( 'Enable/Disable %s', 'translatesense' ), 'Google Translate' ) }>
+                <input
+                  type="checkbox"
+                  checked={enabledProviders.includes('google_translate')}
+                  onChange={() => toggleProvider('google_translate')}
+                />
+                <span className="ts-modern-slider" />
+              </label>
+            </div>
+            <p className="ts-provider-desc">
+              { __( 'Browser-based website translation powered by the Google Translate widget with broad language support and no API key required.', 'translatesense' ) }
+            </p>
+            <div className="ts-provider-body">
+              <div className="ts-chrome-features-wrap">
+                <div className="ts-feature-item">
+                  <div className="ts-feature-icon-circle blue">
+                    <span className="dashicons dashicons-admin-site-alt3" />
+                  </div>
+                  <div className="ts-feature-text">
+                    <span className="ts-feature-title">{ __( 'Wide Language Coverage', 'translatesense' ) }</span>
+                    <span className="ts-feature-subtext">{ __( 'Supports 130+ languages across all modern browsers.', 'translatesense' ) }</span>
+                  </div>
+                </div>
+                <div className="ts-feature-item">
+                  <div className="ts-feature-icon-circle green">
+                    <span className="dashicons dashicons-yes-alt" />
+                  </div>
+                  <div className="ts-feature-text">
+                    <span className="ts-feature-title">{ __( 'No API Key Needed', 'translatesense' ) }</span>
+                    <span className="ts-feature-subtext">{ __( 'Runs client-side via the Google Translate widget.', 'translatesense' ) }</span>
                   </div>
                 </div>
               </div>

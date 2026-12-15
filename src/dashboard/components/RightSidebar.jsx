@@ -35,6 +35,10 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
         badge.name = 'Chrome Built-in';
         badge.class = 'red';
         break;
+      case 'google_translate':
+        badge.name = 'Google Translate';
+        badge.class = 'blue';
+        break;
       case 'gemini':
         badge.name = 'Gemini';
         badge.class = 'blue';
