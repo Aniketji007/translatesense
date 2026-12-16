@@ -73,6 +73,9 @@
   function isSupported(langCode) {
     if (!langCode) return false;
     const formatted = formatCode(langCode);
+
+    if (LANGUAGE_ALIASES[formatted]) return true;
+
     return GOOGLE_TRANSLATE_LANGUAGES.includes(formatted);
   }
 
