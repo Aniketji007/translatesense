@@ -7,6 +7,8 @@
 (function (window, document) {
   'use strict';
 
+  const STRING_MODAL_ID = 'ts-string-hidden-container';
+
   const __ =
     window.wp && window.wp.i18n && typeof window.wp.i18n.__ === 'function'
       ? window.wp.i18n.__
@@ -39,6 +41,14 @@
     return Boolean(error && error.name === 'AbortError');
   }
 
+  function normalizePostId(postId) {
+    if (postId === null || postId === undefined) {
+      return '';
+    }
+    const str = String(postId).trim();
+    return /^[1-9]\d*$/.test(str) ? str : '';
+  }
+
   function clearGoogleTranslateCookies() {
     const hostname = window.location && window.location.hostname ? window.location.hostname : '';
     const base = 'googtrans=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/';
@@ -53,6 +63,11 @@
     const data = window.TranslateSenseEditorData || window.TranslateSenseBulkData || {};
     const base = data.pluginUrl || '';
     return base ? `${base}assets/img/providers/${id}.png` : '';
+  }
+
+  function getConfiguredPageLanguage(fallbackLang) {
+    const configured = fallbackLang || 'en';
+    return TranslateSenseGoogleLanguageHelper.formatCode(configured) || configured;
   }
 
   function waitForElement(selector, timeout, signal) {
@@ -183,36 +198,21 @@
 
   function GoogleTranslateWidgetProvider(core) {
     this.core = core;
+    this.widgetId = 'ts-google-translate-widget';
     this.widgetInitialized = false;
+    this.widgetPageLang = '';
+    this.modal = null;
     this.activeObserver = null;
-    this.activeTimers = new Set();
+    this.runToken = 0;
+    this._translateQueue = Promise.resolve();
   }
 
-  GoogleTranslateWidgetProvider.prototype.addTimer = function (id) {
-    this.activeTimers.add(id);
-    return id;
-  };
-
-  GoogleTranslateWidgetProvider.prototype.clearTimers = function () {
-    this.activeTimers.forEach(function (id) {
-      window.clearTimeout(id);
-    });
-    this.activeTimers.clear();
-  };
-
-  GoogleTranslateWidgetProvider.prototype.prepareCellContent = function (cell, item) {
-    const sourceText = String(item.content || item.source || '');
-
+  GoogleTranslateWidgetProvider.prototype.prepareCellContent = function (cell, sourceText) {
     if (this.core && typeof this.core.translateTextPreservingHtml === 'function') {
       const prepared = this.core.translateTextPreservingHtml(sourceText);
       if (prepared && prepared.childNodes) {
         Array.from(prepared.childNodes).forEach(function (node) {
-          const clone = node.cloneNode(true);
-          if (clone.nodeType === 1 && clone.classList && clone.classList.contains('no-translate')) {
-            clone.classList.add('notranslate');
-            clone.setAttribute('translate', 'no');
-          }
-          cell.appendChild(clone);
+          cell.appendChild(node);
         });
         return;
       }
@@ -221,10 +221,46 @@
     cell.textContent = sourceText;
   };
 
+  GoogleTranslateWidgetProvider.prototype.getModalForPost = function (postId) {
+    const normalizedPostId = normalizePostId(postId);
+    if (!normalizedPostId) {
+      throw new Error(__('A valid post ID is required for Google Translate.', 'translatesense'));
+    }
+
+    if (typeof window.TranslateSenseStringModal !== 'function') {
+      throw new Error(__('String modal helper is not available.', 'translatesense'));
+    }
+
+    if (this.modal && this.modal.postId !== normalizedPostId) {
+      this.modal.destroy_string_modal(false);
+      this.modal = null;
+    }
+
+    if (!this.modal) {
+      this.modal = new window.TranslateSenseStringModal({
+        id: STRING_MODAL_ID,
+        postId: normalizedPostId
+      });
+    }
+
+    return this.modal;
+  };
+
   GoogleTranslateWidgetProvider.prototype.ensureWidget = async function (sourceLang, signal) {
     await waitForGoogleApi(15000, signal);
 
+    const formattedSource = TranslateSenseGoogleLanguageHelper.formatCode(sourceLang || 'en') || 'en';
     let widgetContainer = document.getElementById(this.widgetId);
+
+    if (this.widgetInitialized && this.widgetPageLang && this.widgetPageLang !== formattedSource) {
+      if (widgetContainer && widgetContainer.parentNode) {
+        widgetContainer.parentNode.removeChild(widgetContainer);
+      }
+      widgetContainer = null;
+      this.widgetInitialized = false;
+      this.widgetPageLang = '';
+    }
+
     if (!widgetContainer) {
       widgetContainer = document.createElement('div');
       widgetContainer.id = this.widgetId;
@@ -232,18 +268,28 @@
       widgetContainer.setAttribute('translate', 'no');
       widgetContainer.setAttribute('aria-hidden', 'true');
       widgetContainer.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0;pointer-events:none;';
+
       (document.body || document.documentElement).appendChild(widgetContainer);
+      this.widgetInitialized = false;
     }
 
     if (!this.widgetInitialized) {
       new window.google.translate.TranslateElement(
         {
-          pageLanguage: TranslateSenseGoogleLanguageHelper.formatCode(sourceLang || 'en') || 'en',
+          pageLanguage: formattedSource,
           autoDisplay: false
         },
         this.widgetId
       );
       this.widgetInitialized = true;
+      this.widgetPageLang = formattedSource;
+
+      document.documentElement.classList.add('notranslate');
+      document.documentElement.setAttribute('translate', 'no');
+
+      document.body.classList.add('notranslate');
+      document.body.classList.add('ts-google-translate-active');
+      document.body.setAttribute('translate', 'no');
     }
 
     const languageSelect = await waitForElement(
@@ -265,7 +311,7 @@
     return languageSelect;
   };
 
-  GoogleTranslateWidgetProvider.prototype.selectLanguage = function (languageSelect, targetLang) {
+  GoogleTranslateWidgetProvider.prototype.selectLanguage = async function (languageSelect, targetLang, depth = 0) {
     const formattedTarget = TranslateSenseGoogleLanguageHelper.formatCode(targetLang);
 
     if (!TranslateSenseGoogleLanguageHelper.isSupported(formattedTarget, languageSelect)) {
@@ -279,7 +325,7 @@
     }
 
     const matchedOption = Array.from(languageSelect.options).find(function (option) {
-      return option.value.toLowerCase() === formattedTarget.toLowerCase() || option.value.toLowerCase() === targetLang.toLowerCase();
+      return option.value.toLowerCase() === formattedTarget.toLowerCase() || option.value.toLowerCase() === String(targetLang).toLowerCase();
     });
 
     if (!matchedOption) {
@@ -293,165 +339,62 @@
     }
 
     languageSelect.value = matchedOption.value;
+
+    await new Promise(resolve => setTimeout(resolve, 1000));
+
     languageSelect.dispatchEvent(new Event('change', { bubbles: true }));
+
+    if (languageSelect.value !== matchedOption.value) {
+
+      if (depth > 5) {
+        throw new Error(__('Google Translate language selector could not be set.', 'translatesense'));
+      }
+
+      await new Promise(resolve => setTimeout(resolve, 1000));
+
+      await this.selectLanguage(languageSelect, targetLang, depth + 1);
+    }
   };
 
-  GoogleTranslateWidgetProvider.prototype.waitAndCollectTranslations = function (entries, options, onProgressCallback) {
-    const wrapper = this.modal.ensure();
-    const signal = options.signal || null;
-    const totalTimeout = options.timeout || 15000;
-    const settleDelay = options.settleDelay || 150;
-    const idleTimeout = options.idleTimeout || 1200;
+  GoogleTranslateWidgetProvider.prototype.restoreLanguage = function (languageSelect) {
+    if (!languageSelect || !languageSelect.isConnected) {
+      return;
+    }
 
-    return new Promise((resolve, reject) => {
-      if (signal && signal.aborted) {
-        reject(createAbortError());
-        return;
+    // Google Translate omits pageLanguage from .goog-te-combo and restores via banner or empty option.
+    const bannerFrames = document.querySelectorAll('.goog-te-banner-frame, iframe.skiptranslate');
+    bannerFrames.forEach(function (frame) {
+      try {
+        const doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
+        const restoreBtn = doc ? doc.querySelector('a[id$=".restore"], button[id$=".restore"]') : null;
+        if (restoreBtn && typeof restoreBtn.click === 'function') {
+          restoreBtn.click();
+        }
+      } catch (e) {
+        // Cross-origin frame access is safely ignored.
       }
-
-      const pending = new Map();
-      const results = [];
-      let finished = false;
-      let hasAnyMutation = false;
-      let maxTimer = null;
-      let idleTimer = null;
-      const cellTimers = new Map();
-
-      entries.forEach(function (entry) {
-        pending.set(entry.hash, entry);
-      });
-
-      const emitEntry = (entry) => {
-        if (!pending.has(entry.hash)) {
-          return;
-        }
-        pending.delete(entry.hash);
-
-        const existingCellTimer = cellTimers.get(entry.hash);
-        if (existingCellTimer) {
-          window.clearTimeout(existingCellTimer);
-          cellTimers.delete(entry.hash);
-        }
-
-        const rawText = String(entry.cell.textContent || '');
-        const hasTranslatedText = rawText.trim() !== '';
-
-        const result = {
-          hash: entry.hash,
-          source: entry.source,
-          translated: hasTranslatedText ? rawText : entry.source,
-          status: hasTranslatedText ? 'Google Translate Completed' : 'Failed'
-        };
-
-        if (!hasTranslatedText) {
-          result.error = __('No translated text was found for this string.', 'translatesense');
-        }
-
-        results.push(result);
-        if (typeof onProgressCallback === 'function') {
-          onProgressCallback(result);
-        }
-
-        if (pending.size === 0) {
-          finalize();
-        }
-      };
-
-      const cleanup = () => {
-        if (this.activeObserver) {
-          this.activeObserver.disconnect();
-          this.activeObserver = null;
-        }
-        if (maxTimer) window.clearTimeout(maxTimer);
-        if (idleTimer) window.clearTimeout(idleTimer);
-        cellTimers.forEach(function (id) { window.clearTimeout(id); });
-        cellTimers.clear();
-        if (signal) signal.removeEventListener('abort', onAbort);
-      };
-
-      const finalize = () => {
-        if (finished) return;
-        finished = true;
-        cleanup();
-
-        Array.from(pending.values()).forEach(emitEntry);
-        resolve(results);
-      };
-
-      const onAbort = () => {
-        if (finished) return;
-        finished = true;
-        cleanup();
-        reject(createAbortError());
-      };
-
-      const scheduleIdleFinalize = () => {
-        if (idleTimer) window.clearTimeout(idleTimer);
-        idleTimer = this.addTimer(
-          window.setTimeout(finalize, hasAnyMutation ? idleTimeout : Math.min(totalTimeout, 3000))
-        );
-      };
-
-      const checkPendingCells = () => {
-        pending.forEach((entry) => {
-          const currentText = String(entry.cell.textContent || '').trim();
-          const hasGoogleFontNode = Boolean(entry.cell.querySelector('font'));
-          const textChanged = currentText !== '' && currentText !== entry.source.trim();
-
-          if (hasGoogleFontNode || textChanged) {
-            hasAnyMutation = true;
-            if (cellTimers.has(entry.hash)) {
-              window.clearTimeout(cellTimers.get(entry.hash));
-            }
-            const timerId = this.addTimer(
-              window.setTimeout(function () {
-                emitEntry(entry);
-              }, settleDelay)
-            );
-            cellTimers.set(entry.hash, timerId);
-          }
-        });
-
-        scheduleIdleFinalize();
-      };
-
-      if (wrapper) {
-        this.activeObserver = new MutationObserver(checkPendingCells);
-        this.activeObserver.observe(wrapper, {
-          childList: true,
-          subtree: true,
-          characterData: true
-        });
-      }
-
-      maxTimer = this.addTimer(window.setTimeout(finalize, totalTimeout));
-
-      if (signal) {
-        signal.addEventListener('abort', onAbort, { once: true });
-      }
-
-      scheduleIdleFinalize();
     });
+
+    if (languageSelect.value !== '') {
+      languageSelect.value = '';
+      languageSelect.dispatchEvent(new Event('change', { bubbles: true }));
+    }
   };
 
-  GoogleTranslateWidgetProvider.prototype.translate = async function (args, onProgressCallback) {
+  GoogleTranslateWidgetProvider.prototype._executeTranslate = async function (args, onProgressCallback) {
     args = args || {};
-    this.widgetId = 'ts-google-translate-widget';
-    this.modal = new window.TranslateSenseStringModal({
-      id: '#ts-review-table-tbody',
-      postId: args.postId
-    });
-
-    const items = Array.isArray(args.items) ? args.items : [];
+    const rawItems = Array.isArray(args.items) ? args.items : [];
     const sourceLang = args.sourceLang || 'en';
     const targetLang = args.targetLang;
     const signal = args.signal || null;
+    const destroyModal = args.destroyModal || false;
+    const destroyWidget = args.destroyWidget || false;
 
     if (signal && signal.aborted) {
       throw createAbortError();
     }
 
-    if (!items.length) {
+    if (!rawItems.length) {
       return [];
     }
 
@@ -464,78 +407,162 @@
       throw new Error(availability.reason);
     }
 
-    // Start from a clean widget/modal state so every translation run triggers reliably.
-    this.destroy();
+    const modal = this.getModalForPost(args.postId);
+    const modalExist = modal.getModalElement();
 
-    try {
-      const stagedEntries = this.modal.appendStrings(
-        items,
-        sourceLang,
-        this.prepareCellContent.bind(this)
-      );
+    const wrapper = modal.ensure();
+    if (!wrapper) {
+      throw new Error(__('Could not initialize translation string modal.', 'translatesense'));
+    }
 
-      if (!stagedEntries.length) {
-        return [];
-      }
+    const seenHashes = new Set();
+    const uniqueItems = [];
 
-      const entries = stagedEntries.map(function (entry) {
-        return {
-          hash: entry.hash,
-          cell: entry.cell,
-          source: String(entry.item.content || entry.item.source || '')
-        };
+    if (!modalExist) {
+      rawItems.forEach(function (item) {
+        item = item || {};
+        const hash = String(item.hash || item.id || '').trim();
+        if (!hash || seenHashes.has(hash)) {
+          return;
+        }
+        seenHashes.add(hash);
+        uniqueItems.push(item);
       });
 
-      const languageSelect = await this.ensureWidget(sourceLang, signal);
+      if (!uniqueItems.length) {
+        return [];
+      }
+    }
 
-      const collectionPromise = this.waitAndCollectTranslations(
-        entries,
-        { signal: signal },
-        onProgressCallback
-      );
+    const runToken = ++this.runToken;
+    let languageSelect = null;
 
-      this.selectLanguage(languageSelect, targetLang);
+    try {
+      if (!modalExist) {
+        modal.appendStrings(
+          uniqueItems,
+          this.prepareCellContent.bind(this)
+        );
+      }
 
-      return await collectionPromise;
+      languageSelect = await this.ensureWidget(sourceLang, signal);
+
+      if (runToken !== this.runToken || (signal && signal.aborted)) {
+        throw createAbortError();
+      }
+
+      await this.selectLanguage(languageSelect, targetLang);
+
+      const unTranslatedString = [];
+
+      await modal.startCellTranslation(rawItems, onProgressCallback, unTranslatedString);
+
+      if (unTranslatedString.length > 0) {
+
+        if (languageSelect) {
+          this.restoreLanguage(languageSelect);
+        }
+        if (this.modal) {
+          this.modal.resetScroll();
+        }
+
+        await modal.addPlaceholderInCells(
+          unTranslatedString,
+          this.prepareCellContent.bind(this)
+        );
+
+        await new Promise(resolve => setTimeout(resolve, 3000));
+
+        languageSelect = await this.ensureWidget(sourceLang, signal);
+
+        await this.selectLanguage(languageSelect, targetLang);
+
+        await modal.translatePlaceholderCells(
+          unTranslatedString,
+          onProgressCallback,
+          this.prepareCellContent.bind(this)
+        );
+      }
     } catch (error) {
       if (isAbortError(error) || (signal && signal.aborted)) {
         throw isAbortError(error) ? error : createAbortError();
       }
-
       throw error;
     } finally {
-      // Auto-trigger cleanup once content translation finishes or aborts.
-      this.destroy();
+      if (languageSelect) {
+        this.restoreLanguage(languageSelect);
+      }
+
+      this.destroy(destroyModal, destroyWidget);
+
+      if (this.modal) {
+        this.modal.resetScroll();
+      }
     }
   };
 
-  GoogleTranslateWidgetProvider.prototype.destroy = function () {
+
+  GoogleTranslateWidgetProvider.prototype.translate = function (args, onProgressCallback) {
+    const run = () => this._executeTranslate(args, onProgressCallback);
+    const next = this._translateQueue.then(run, run);
+    this._translateQueue = next.catch(function () { });
+    return next;
+  };
+
+  GoogleTranslateWidgetProvider.prototype.destroy = function (destroyModal = true, destroyWidget = true) {
+
+    if (!destroyModal && !destroyWidget) return;
+
+    this.runToken += 1;
+
     if (this.activeObserver) {
       this.activeObserver.disconnect();
       this.activeObserver = null;
     }
-    this.clearTimers();
-    this.modal.destroy();
+
+    const hadWidget = Boolean(this.widgetInitialized || document.getElementById(this.widgetId));
+
+    if (destroyModal) {
+      if (this.modal) {
+        this.modal.destroy_string_modal(false);
+        this.modal = null;
+      } else if (typeof window.destroy_string_modal === 'function') {
+        window.destroy_string_modal(false);
+      }
+    }
+
+    if (!destroyWidget) return;
 
     const widgetContainer = document.getElementById(this.widgetId);
     if (widgetContainer && widgetContainer.parentNode) {
       widgetContainer.parentNode.removeChild(widgetContainer);
     }
 
-    document
-      .querySelectorAll('#goog-gt-tt, .goog-te-banner-frame, iframe.skiptranslate, .VIpgJd-ZVi9od-ORHb-OEVmcd')
-      .forEach(function (node) {
-        if (node && node.parentNode) {
-          node.parentNode.removeChild(node);
-        }
-      });
+    if (hadWidget) {
+      document
+        .querySelectorAll('#goog-gt-tt, .goog-te-banner-frame, iframe.skiptranslate, .VIpgJd-ZVi9od-ORHb-OEVmcd')
+        .forEach(function (node) {
+          if (node && node.parentNode) {
+            node.parentNode.removeChild(node);
+          }
+        });
 
-    if (document.body && document.body.style && document.body.style.top) {
-      document.body.style.top = '';
+      if (document.body && document.body.style && document.body.style.top) {
+        document.body.style.top = '';
+      }
+
+      clearGoogleTranslateCookies();
+
+      this.widgetInitialized = false;
+      this.widgetPageLang = '';
+
+      document.documentElement.classList.remove('notranslate');
+      document.documentElement.removeAttribute('translate');
+
+      document.body.classList.remove('notranslate');
+      document.body.removeAttribute('translate');
+      document.body.removeAttribute('ts-google-translate-active');
     }
-
-    clearGoogleTranslateCookies();
-    this.widgetInitialized = false;
   };
 
   function registerGoogleTranslateWidgetProvider(core) {
@@ -564,6 +591,10 @@
       translate: function (args, onProgressCallback) {
         return provider.translate(args, onProgressCallback);
       },
+
+      destroy: function () {
+        provider.destroy();
+      }
     });
 
     return true;

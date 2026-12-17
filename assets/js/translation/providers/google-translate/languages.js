@@ -56,16 +56,16 @@
     const clean = langCode.replace('_', '-');
 
     if (GOOGLE_TRANSLATE_LANGUAGES.includes(langCode)) return langCode;
-    if (LANGUAGE_ALIASES.includes(langCode)) return LANGUAGE_ALIASES[langCode];
+    if (LANGUAGE_ALIASES[langCode]) return LANGUAGE_ALIASES[langCode];
 
     if (GOOGLE_TRANSLATE_LANGUAGES.includes(clean)) return clean;
-    if (LANGUAGE_ALIASES.includes(clean)) return LANGUAGE_ALIASES[clean];
+    if (LANGUAGE_ALIASES[clean]) return LANGUAGE_ALIASES[clean];
 
 
-    const base = lower.split('-')[0];
+    const base = langCode.split('-')[0];
 
     if (GOOGLE_TRANSLATE_LANGUAGES.includes(base)) return base;
-    if (LANGUAGE_ALIASES.includes(base)) return LANGUAGE_ALIASES[base];
+    if (LANGUAGE_ALIASES[base]) return LANGUAGE_ALIASES[base];
 
     return langCode;
   }
