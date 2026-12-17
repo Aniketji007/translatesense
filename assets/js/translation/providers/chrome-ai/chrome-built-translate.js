@@ -1085,7 +1085,9 @@
         }
 
         return results;
-      }
+      },
+
+      destroy: function () {}
     });
   }
 
