@@ -3947,12 +3947,6 @@ class Rest_Api {
 			}
 		}
 
-		$in_memory_translations = isset(
-			$params['in_memory_translations']
-		)
-			? $params['in_memory_translations']
-			: array();
-
 		if ( ! $post_id || empty( $target_lang ) ) {
 			return new WP_Error(
 				'invalid_params',
@@ -3973,6 +3967,8 @@ class Rest_Api {
 				array( 'status' => 400 )
 			);
 		}
+
+		$in_memory_translations = isset( $params['in_memory_translations'] ) ? $params['in_memory_translations'] : array();
 
 		$normalized_translations = self::parse_translation_payload( $in_memory_translations, true );
 		if ( is_wp_error( $normalized_translations ) ) {
