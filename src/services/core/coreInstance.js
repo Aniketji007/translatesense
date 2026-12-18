@@ -246,6 +246,7 @@ class TranslateSenseCore {
             checkAvailability: typeof options.checkAvailability === 'function' ? options.checkAvailability : () => ({ available: true }),
             isLanguageSupported: typeof options.isLanguageSupported === 'function' ? options.isLanguageSupported : () => true,
             translate: options.translate,
+            destroy: typeof options.destroy === 'function' ? options.destroy : () => { },
             docUrl: options.docUrl || '',
         };
 
@@ -389,6 +390,25 @@ class TranslateSenseCore {
             }
         });
         this.activeControllers.clear();
+    }
+
+    /**
+     * Destroy registered provider resources when parent translation modals close.
+     *
+     * @param {string|null} [providerId=null] Optional specific provider ID to destroy.
+     */
+    destroy(providerId = null) {
+        if (providerId) {
+            const provider = this.getProvider(providerId);
+            if (provider && typeof provider.destroy === 'function') {
+                try {
+                    provider.destroy();
+                } catch (err) {
+                    console.warn(`[TranslateSense] Error destroying provider "${providerId}":`, err);
+                }
+            }
+            return;
+        }
     }
 
     /**
@@ -541,7 +561,7 @@ class TranslateSenseCore {
         }
 
         const span = document.createElement('span');
-        span.className = 'no-translate'
+        span.className = 'notranslate'
         span.textContent = content
 
         return span;

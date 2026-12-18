@@ -32,13 +32,8 @@ export function PageApp() {
   const isProgressOpen = Boolean(translation.progress?.isOpen);
 
   const handleOpenProvider = useCallback(() => {
-    const currentPostId =
-      config.postId ||
-      (typeof window !== 'undefined' &&
-        window.TranslateSenseEditorData &&
-        window.TranslateSenseEditorData.postId);
-    if (currentPostId) {
-      dismissInitialPrompt(currentPostId);
+    if (config.postId) {
+      dismissInitialPrompt(config.postId);
     }
     loadProviders();
     setIsProviderModalOpen(true);
@@ -114,7 +109,7 @@ export function PageApp() {
   const selectedProviderObj = translation.providers.find(
     (p) => p.id === translation.selectedProvider
   );
-  const providerTitle = selectedProviderObj?.title || __( 'AI Provider', 'translatesense' );
+  const providerTitle = selectedProviderObj?.title || __('AI Provider', 'translatesense');
   const allLanguages = Object.values(config.languages || {});
 
   const isAnyModalOpen = Boolean(
@@ -134,13 +129,8 @@ export function PageApp() {
   }, [isAnyModalOpen]);
 
   const handleCloseSourcePrompt = useCallback(() => {
-    const currentPostId =
-      config.postId ||
-      (typeof window !== 'undefined' &&
-        window.TranslateSenseEditorData &&
-        window.TranslateSenseEditorData.postId);
-    if (currentPostId) {
-      dismissInitialPrompt(currentPostId);
+    if (config.postId) {
+      dismissInitialPrompt(config.postId);
     }
     translation.setIsSourcePromptOpen(false);
   }, [config.postId, translation.setIsSourcePromptOpen]);
@@ -229,86 +219,86 @@ export function PageApp() {
             className={`ts-modal-content-slot ${showCloseConfirm ? 'is-hidden' : 'is-visible'}`}
             aria-hidden={showCloseConfirm}
           >
-          {/* 1. Error Modal (highest priority) */}
-          {translation.errorModal?.isOpen ? (
-            <ErrorModal
-              isOpen={true}
-              title={translation.errorModal.title}
-              message={translation.errorModal.message}
-              reasonHTML={translation.errorModal.reasonHTML}
-              icon={translation.errorModal.icon}
-              onClose={() =>
-                translation.setErrorModal({
-                  isOpen: false,
-                  title: '',
-                  message: '',
-                  errorObj: null,
-                  reasonHTML: '',
-                })
-              }
-            />
-          ) : translation.isReviewModalOpen ? (
-            /* 3. String Review Modal */
-            <>
-              <ReviewModal
+            {/* 1. Error Modal (highest priority) */}
+            {translation.errorModal?.isOpen ? (
+              <ErrorModal
                 isOpen={true}
-                onClose={() => translation.setIsReviewModalOpen(false)}
-                strings={translation.strings}
-                translationStats={translation.translationStats}
-                onUpdateTranslation={handleUpdateTranslation}
-                onResetTranslation={handleResetTranslation}
-                isExtracting={translation.progress.isExtracting}
-                progressIsOpen={translation.progress?.isOpen}
-                progressPercent={translation.progress.percent}
-                progressStatus={translation.progress.status}
-                progressSubText={translation.progress.subText}
-                progressTargetLang={translation.targetLang}
-                progressLanguages={allLanguages}
-                progressProviderTitle={providerTitle}
-                isCustomFieldsSyncEnabled={translation.isCustomFieldsSyncEnabled}
-                skippedCustomFieldsCount={translation.skippedCustomFieldsCount}
-                showReTranslateAll={translation.showReTranslateAll}
-                isRetrying={translation.isRetrying}
-                isTranslationComplete={translation.isTranslationComplete}
-                hideReviewNotice={translation.hideReviewNotice}
-                onDismissReviewNotice={translation.handleDismissReviewNotice}
-                onReTranslateAll={translation.retranslateFailed}
-                onApply={handleApplyToPage}
+                title={translation.errorModal.title}
+                message={translation.errorModal.message}
+                reasonHTML={translation.errorModal.reasonHTML}
+                icon={translation.errorModal.icon}
+                onClose={() =>
+                  translation.setErrorModal({
+                    isOpen: false,
+                    title: '',
+                    message: '',
+                    errorObj: null,
+                    reasonHTML: '',
+                  })
+                }
               />
-            </>
-          ) : translation.isProviderModalOpen ? (
-            /* 4. Provider Selection Modal */
-            <ProviderModal
-              isOpen={true}
-              onClose={() => translation.setIsProviderModalOpen(false)}
-              providers={translation.providers}
-              selectedProvider={translation.selectedProvider}
-              onSelectProvider={translation.setSelectedProvider}
-              onStartTranslation={handleStartTranslation}
-              onViewError={(p) =>
-                translation.setErrorModal({
-                  isOpen: true,
-                  title: sprintf( /* translators: %s: Title. */ __( '%s Notice', 'translatesense' ), p.title ),
-                  message: '',
-                  reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason,
-                  icon: p.logo,
-                })
-              }
-            />
-          ) : translation.isSourcePromptOpen ? (
-            /* 5. Initial Page Load Guidance Modal */
-            <SourcePrompt
-              isOpen={true}
-              onClose={handleCloseSourcePrompt}
-              onConfirm={() => {
-                handleCloseSourcePrompt();
-                handleOpenProvider();
-              }}
-              sourceLanguage={translation.sourceLang}
-              targetLanguage={translation.targetLang}
-              languages={allLanguages}
-            />
-          ) : null}
+            ) : translation.isReviewModalOpen ? (
+              /* 3. String Review Modal */
+              <>
+                <ReviewModal
+                  isOpen={true}
+                  onClose={() => translation.setIsReviewModalOpen(false)}
+                  strings={translation.strings}
+                  translationStats={translation.translationStats}
+                  onUpdateTranslation={handleUpdateTranslation}
+                  onResetTranslation={handleResetTranslation}
+                  isExtracting={translation.progress.isExtracting}
+                  progressIsOpen={translation.progress?.isOpen}
+                  progressPercent={translation.progress.percent}
+                  progressStatus={translation.progress.status}
+                  progressSubText={translation.progress.subText}
+                  progressTargetLang={translation.targetLang}
+                  progressLanguages={allLanguages}
+                  progressProviderTitle={providerTitle}
+                  isCustomFieldsSyncEnabled={translation.isCustomFieldsSyncEnabled}
+                  skippedCustomFieldsCount={translation.skippedCustomFieldsCount}
+                  showReTranslateAll={translation.showReTranslateAll}
+                  isRetrying={translation.isRetrying}
+                  isTranslationComplete={translation.isTranslationComplete}
+                  hideReviewNotice={translation.hideReviewNotice}
+                  onDismissReviewNotice={translation.handleDismissReviewNotice}
+                  onReTranslateAll={translation.retranslateFailed}
+                  onApply={handleApplyToPage}
+                />
+              </>
+            ) : translation.isProviderModalOpen ? (
+              /* 4. Provider Selection Modal */
+              <ProviderModal
+                isOpen={true}
+                onClose={() => translation.setIsProviderModalOpen(false)}
+                providers={translation.providers}
+                selectedProvider={translation.selectedProvider}
+                onSelectProvider={translation.setSelectedProvider}
+                onStartTranslation={handleStartTranslation}
+                onViewError={(p) =>
+                  translation.setErrorModal({
+                    isOpen: true,
+                    title: sprintf( /* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
+                    message: '',
+                    reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason,
+                    icon: p.logo,
+                  })
+                }
+              />
+            ) : translation.isSourcePromptOpen ? (
+              /* 5. Initial Page Load Guidance Modal */
+              <SourcePrompt
+                isOpen={true}
+                onClose={handleCloseSourcePrompt}
+                onConfirm={() => {
+                  handleCloseSourcePrompt();
+                  handleOpenProvider();
+                }}
+                sourceLanguage={translation.sourceLang}
+                targetLanguage={translation.targetLang}
+                languages={allLanguages}
+              />
+            ) : null}
           </div>
 
           <AlertPopup
