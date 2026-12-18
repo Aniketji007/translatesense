@@ -67,7 +67,6 @@
 
     this.id = normalizeModalId(options.id);
     this.postId = normalizePostId(options.postId);
-    this.rowClass = options.rowClass || 'ts-trans-cell';
     this.cellClass = options.cellClass || 'ts-trans-text';
     this.placeholderPrefix = 'ZXQPH_928374_QXZ';
     this.wrapper = null;
@@ -153,9 +152,6 @@
 
       const sourceText = toSafeText(item.content || item.source || '');
 
-      const row = document.createElement('div');
-      row.className = this.rowClass;
-
       const cell = document.createElement('div');
       cell.id = buildCellId(this.id, hash);
       cell.className = this.cellClass + ' translate';
@@ -164,8 +160,7 @@
 
       this.updateCellText(hash, sourceText, cell, prepareCell);
 
-      row.appendChild(cell);
-      fragment.appendChild(row);
+      fragment.appendChild(cell);
       this.rows.set(hash, cell);
       this.states.set(hash, {
         hash: hash,

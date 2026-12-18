@@ -110,16 +110,12 @@
   z-index:-1;
 }
 
-#ts-string-hidden-container .ts-trans-cell{
-  padding: 0px !important;
+#ts-string-hidden-container .ts-trans-cell .ts-trans-text>span.notranslate{
+  width: 1px;
   height: auto !important;
   line-height: 1.1 !important;
   min-height: unset !important;
   font-size: 12px !important;
-}
-
-#ts-string-hidden-container .ts-trans-cell .ts-trans-text>span.notranslate{
-  width: 1px;
   overflow: hidden;
 }
 
