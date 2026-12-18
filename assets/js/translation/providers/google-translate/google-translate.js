@@ -65,11 +65,6 @@
     return base ? `${base}assets/img/providers/${id}.png` : '';
   }
 
-  function getConfiguredPageLanguage(fallbackLang) {
-    const configured = fallbackLang || 'en';
-    return TranslateSenseGoogleLanguageHelper.formatCode(configured) || configured;
-  }
-
   function waitForElement(selector, timeout, signal) {
     return new Promise(function (resolve, reject) {
       if (signal && signal.aborted) {
@@ -208,14 +203,25 @@
   }
 
   GoogleTranslateWidgetProvider.prototype.prepareCellContent = function (cell, sourceText) {
+    let textNodes = 0;
+
     if (this.core && typeof this.core.translateTextPreservingHtml === 'function') {
       const prepared = this.core.translateTextPreservingHtml(sourceText);
       if (prepared && prepared.childNodes) {
         Array.from(prepared.childNodes).forEach(function (node) {
+          if (node.nodeType === Node.TEXT_NODE && node.textContent.trim() !== '') {
+            textNodes += 1;
+          }
           cell.appendChild(node);
         });
+
+        cell.setAttribute('data-text-nodes', textNodes);
         return;
       }
+    }
+
+    if (textNodes === 0) {
+      textNodes = Array.from(cell.childNodes).filter(n => n.nodeType === Node.TEXT_NODE && n.textContent.trim() !== '').length;
     }
 
     cell.textContent = sourceText;

@@ -155,7 +155,6 @@
 
       const row = document.createElement('div');
       row.className = this.rowClass;
-      row.dataset.stringId = hash;
 
       const cell = document.createElement('div');
       cell.id = buildCellId(this.id, hash);
@@ -270,19 +269,21 @@
 
   TranslateSenseStringModal.prototype._updateTranslatedString = async function (hash, sourceText, depth = 0) {
     const cellEle = this.getModalElement().querySelector(
-      `div.ts-trans-cell[data-string-id="${hash}"]`
+      `div.${this.cellClass}[data-string-id="${hash}"]`
     );
 
-    if (!cellEle || depth > 3) {
+    if (!cellEle || depth > 2) {
       return cellEle.innerText;
     }
+
+    const textNodeCount = parseInt(cellEle.getAttribute('data-text-nodes')) || 0;
 
     if (cellEle.innerText === sourceText && !cellEle.querySelector('font[dir][style]')) {
       await new Promise((resolve) => {
         let completed = false;
 
         const observer = new MutationObserver(() => {
-          if (cellEle.innerText !== sourceText || cellEle.querySelector('font[dir][style]')) {
+          if (cellEle.innerText !== sourceText && cellEle.querySelectorAll('font[dir][style]').length >= textNodeCount) {
             depth = 4;
             cleanup();
             resolve();
@@ -292,7 +293,7 @@
         const timeout = setTimeout(() => {
           cleanup();
           resolve();
-        }, 5000);
+        }, 2000);
 
         const cleanup = () => {
           if (completed) {
