@@ -799,7 +799,7 @@ class Bulk_Process {
 			);
 
 			// Taxonomy and media jobs are executed by the browser, so claim their retry atomically
-			// to prevent two browser sessions from processing the same job.
+			// to prevent two browser from processing the same job.
 			$is_client_driven   = $is_term || $is_media;
 			$retry_where        = $is_client_driven
 				? array(

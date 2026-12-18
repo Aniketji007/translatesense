@@ -3,7 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
  * BulkProgress Component (Step 3 Progress Bar Card)
  */
 export function BulkProgress({
-  statusText = __( 'Translating content...', 'translatesense' ),
+  statusText = __('Translating content...', 'translatesense'),
   percent = 0,
   completedPosts = 0,
   totalPosts = 0,
@@ -21,7 +21,7 @@ export function BulkProgress({
       {activeBatches && activeBatches.length > 1 && (
         <div className="ts-batch-switcher-container">
           <label htmlFor="ts-batch-select" className="ts-batch-select-label">
-            { __( 'Background Batch:', 'translatesense' ) }
+            {__('Background Batch:', 'translatesense')}
           </label>
           <select
             id="ts-batch-select"
@@ -35,7 +35,7 @@ export function BulkProgress({
                 <option key={b.batch_id} value={b.batch_id}>
                   {sprintf(
                     /* translators: 1: Short batch ID, 2: Finished jobs, 3: Total jobs, 4: Batch status. */
-                    __( 'Batch %1$s... (%2$s/%3$s done, %4$s)', 'translatesense' ),
+                    __('Batch %1$s... (%2$s/%3$s done, %4$s)', 'translatesense'),
                     b.batch_id.substring(0, 8),
                     done,
                     b.total_jobs,
@@ -56,12 +56,12 @@ export function BulkProgress({
           </span>
           <div className="ts-notice-text">
             <strong className="ts-notice-title">
-              {isChromeAi ? __( 'Keep Window Open ', 'translatesense' ) : __( 'Server-Side Translation Active ', 'translatesense' )}
+              {isChromeAi ? __('Keep Window Open ', 'translatesense') : __('Server-Side Translation Active ', 'translatesense')}
             </strong>
             <span className="ts-notice-desc">
               {isChromeAi
-                ? __( 'Translation is running in your browser session. Navigating away will cancel remaining jobs.', 'translatesense' )
-                : __( 'Your translations are processing in the background on the server. You can safely close this window or navigate away at any time.', 'translatesense' )}
+                ? __('Translation is running in your browser. Navigating away will cancel remaining jobs.', 'translatesense')
+                : __('Your translations are processing in the background on the server. You can safely close this window or navigate away at any time.', 'translatesense')}
             </span>
           </div>
         </div>

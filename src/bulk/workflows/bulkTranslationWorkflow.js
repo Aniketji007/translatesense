@@ -374,7 +374,7 @@ async function executeBrowserTranslation(job, jobContext) {
   );
 
   if (!core) {
-    throw new Error(__('Built-in AI translation is unavailable in this browser session.', 'translatesense'));
+    throw new Error(__('Built-in AI translation is unavailable in this browser.', 'translatesense'));
   }
 
   const extracted = await extractTranslationStrings(

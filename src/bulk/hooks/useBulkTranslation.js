@@ -95,7 +95,7 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
   const bulkRunTokenRef = useRef(0);
   const bulkAbortControllerRef = useRef(null);
 
-  // Provider capability detection: Chrome Built-in AI and Edge Built-in AI run in the active browser session
+  // Provider capability detection: Chrome Built-in AI and Edge Built-in AI run in the active browser
   const isBrowserAiSession = useMemo(() => {
     if (progressSessionType === 'new_queue') {
       return isBrowserAiProvider(selectedProvider);
