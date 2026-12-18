@@ -395,19 +395,20 @@ class TranslateSenseCore {
     /**
      * Destroy registered provider resources when parent translation modals close.
      *
-     * @param {string|null} [providerId=null] Optional specific provider ID to destroy.
      */
-    destroy(providerId = null) {
-        if (providerId) {
-            const provider = this.getProvider(providerId);
-            if (provider && typeof provider.destroy === 'function') {
-                try {
-                    provider.destroy();
-                } catch (err) {
-                    console.warn(`[TranslateSense] Error destroying provider "${providerId}":`, err);
+    destroy() {
+        const allProviders = Array.from(this.providers.values());
+        for (const provider of allProviders) {
+            if (provider && provider.id) {
+                const providerData = this.getProvider(provider.id);
+                if (providerData && typeof providerData.destroy === 'function') {
+                    try {
+                        providerData.destroy();
+                    } catch (err) {
+                        console.warn(`[TranslateSense] Error destroying provider "${provider}":`, err);
+                    }
                 }
             }
-            return;
         }
     }
 
