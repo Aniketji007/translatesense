@@ -191,7 +191,7 @@
       const result = {
         hash: item.hash || '',
         source: sourceText,
-        status: 'Local AI Completed',
+        status: 'Completed',
         translated: sourceText
       };
 
