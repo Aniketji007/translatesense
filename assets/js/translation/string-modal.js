@@ -243,7 +243,6 @@
         translated: sourceText
       };
 
-
       if (translatedText && '' !== translatedText && translatedText !== sourceText && translatedText.includes(this.placeholderPrefix)) {
         let updatedText = translatedText.replace(this.placeholderPrefix + ' : ', '');
         updatedText = translatedText.replace(this.placeholderPrefix + ' :', '');
@@ -273,7 +272,8 @@
 
     const textNodeCount = parseInt(cellEle.getAttribute('data-text-nodes')) || 0;
 
-    if (cellEle.innerText === sourceText && !cellEle.querySelector('font[dir][style]')) {
+    if (cellEle.querySelectorAll('font[dir][style]').length < textNodeCount) {
+
       await new Promise((resolve) => {
         let completed = false;
 
@@ -288,7 +288,7 @@
         const timeout = setTimeout(() => {
           cleanup();
           resolve();
-        }, 2000);
+        }, 1500);
 
         const cleanup = () => {
           if (completed) {
