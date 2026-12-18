@@ -226,7 +226,7 @@
         return;
       }
 
-      const sourceText = item.contains || item.source || '';
+      const sourceText = item.content || item.source || '';
 
       this.updateCellText(hash, this.placeholderPrefix + ' : ' + sourceText, null, prepareCell);
     }
@@ -249,8 +249,15 @@
         translated: sourceText
       };
 
+
       if (translatedText && '' !== translatedText && translatedText !== sourceText && translatedText.includes(this.placeholderPrefix)) {
-        result.translated = translatedText.replace(this.placeholderPrefix + ' : ', '');
+        let updatedText = translatedText.replace(this.placeholderPrefix + ' : ', '');
+        updatedText = translatedText.replace(this.placeholderPrefix + ' :', '');
+
+        if (!updatedText.includes(this.placeholderText)) {
+          result.translated = updatedText;
+        }
+
         onProgressCallback(result);
       } else {
         onProgressCallback(result);
@@ -370,6 +377,39 @@
 
     return true;
   };
+
+  TranslateSenseStringModal.prototype.scrollToBottom = async function () {
+    const wrapper = this.getModalElement();
+
+    if (!wrapper) {
+      return;
+    }
+
+    wrapper.scrollTop = 0;
+
+    const wrapperHeight = wrapper.clientHeight;
+    const wrapperScrollHeight = wrapper.scrollHeight;
+
+    if (!wrapper || !wrapperScrollHeight || wrapperHeight <= 0 || wrapperScrollHeight <= 0 || wrapperHeight >= wrapperScrollHeight) {
+      return;
+    }
+
+    const scrollStep = (wrapperHeight / (wrapperScrollHeight + (wrapperHeight / 2)));
+    const scrollLimit = wrapperScrollHeight - wrapperHeight;
+
+    for (let i = 0; i <= 1; i += scrollStep) {
+      const maxScroll = Math.min(scrollLimit, wrapperScrollHeight * i);
+      wrapper.scrollTop = maxScroll;
+
+      if (maxScroll === scrollLimit) {
+        break;
+      }
+
+      await new Promise(resolve => setTimeout(resolve, 150));
+    }
+
+    return true;
+  }
 
   TranslateSenseStringModal.prototype.resetScroll = function () {
     const wrapper = this.getModalElement();

@@ -453,6 +453,8 @@
 
       await this.selectLanguage(languageSelect, targetLang);
 
+      await modal.scrollToBottom();
+
       const unTranslatedString = [];
 
       await modal.startCellTranslation(rawItems, onProgressCallback, unTranslatedString);
@@ -471,11 +473,11 @@
           this.prepareCellContent.bind(this)
         );
 
-        await new Promise(resolve => setTimeout(resolve, 3000));
-
         languageSelect = await this.ensureWidget(sourceLang, signal);
 
         await this.selectLanguage(languageSelect, targetLang);
+
+        await modal.scrollToBottom();
 
         await modal.translatePlaceholderCells(
           unTranslatedString,

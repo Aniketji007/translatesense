@@ -118,6 +118,11 @@
   font-size: 12px !important;
 }
 
+#ts-string-hidden-container .ts-trans-cell .ts-trans-text>span.notranslate{
+  width: 1px;
+  overflow: hidden;
+}
+
 /* Hide google translate widget top panel */
 body.ts-google-translate-active iframe.skiptranslate[id=":1.container"]{
   display: none;
