@@ -3552,7 +3552,7 @@ class Rest_Api {
 		}
 
 		if ( isset( $input['max_tokens'] ) ) {
-			$updated['max_tokens'] = max( 1, min( 4096, absint( $input['max_tokens'] ) ) );
+			$updated['max_tokens'] = max( 1, min( 10000, absint( $input['max_tokens'] ) ) );
 		}
 
 		if ( isset( $input['temperature'] ) ) {

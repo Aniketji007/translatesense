@@ -1607,6 +1607,59 @@
   transform: scale(1.15);
 }
 
+.ts-param-default {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ts-gray-500);
+  margin-top: auto;
+}
+
+.ts-param-reset-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: transparent;
+  border: 1px solid var(--ts-gray-200);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ts-gray-700);
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: var(--ts-transition);
+}
+
+.ts-param-reset-btn:hover:not(:disabled) {
+  background: var(--ts-white);
+  border-color: var(--ts-primary);
+  color: var(--ts-primary);
+}
+
+.ts-param-reset-btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px var(--ts-primary-ring);
+}
+
+.ts-param-reset-btn:disabled {
+  color: var(--ts-gray-400);
+  border-color: transparent;
+  cursor: default;
+  opacity: 0.7;
+}
+
+.ts-reset-defaults-btn {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 /* ==========================================================================
    Context-Aware Translation Settings
    ========================================================================== */
