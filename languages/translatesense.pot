@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-19T05:58:58+00:00\n"
+"POT-Creation-Date: 2026-12-19T14:39:16+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: translatesense\n"
@@ -300,13 +300,13 @@ msgid "Number of translations (%1$d) does not match the number of input keys (%2
 msgstr ""
 
 #. translators: %s: Provider name in uppercase
-#: includes/ai/class-ai-connector-bridge.php:868
+#: includes/ai/class-ai-connector-bridge.php:869
 #, php-format
 msgid "API Quota / Rate Limit reached for %s. Please verify your billing plan or API quota limits."
 msgstr ""
 
 #. translators: %s: Provider name in uppercase
-#: includes/ai/class-ai-connector-bridge.php:872
+#: includes/ai/class-ai-connector-bridge.php:873
 #, php-format
 msgid "Authentication failed for %s. Please verify that your API key is correct in TranslateSense Settings."
 msgstr ""
@@ -364,9 +364,9 @@ msgstr ""
 #: includes/rest/class-rest-api.php:1281
 #: includes/rest/class-rest-api.php:1559
 #: includes/rest/class-rest-api.php:1981
-#: includes/rest/class-rest-api.php:3610
-#: includes/rest/class-rest-api.php:4097
-#: includes/rest/class-rest-api.php:4310
+#: includes/rest/class-rest-api.php:3601
+#: includes/rest/class-rest-api.php:4088
+#: includes/rest/class-rest-api.php:4301
 msgid "Invalid item type specified."
 msgstr ""
 
@@ -674,19 +674,19 @@ msgstr ""
 msgid "Every 3 Days"
 msgstr ""
 
-#: includes/helper/class-utils.php:243
+#: includes/helper/class-utils.php:194
 msgid "Invalid translation provider."
 msgstr ""
 
-#: includes/helper/class-utils.php:252
+#: includes/helper/class-utils.php:203
 msgid "This translation provider is currently disabled in TranslateSense settings."
 msgstr ""
 
-#: includes/helper/class-utils.php:473
+#: includes/helper/class-utils.php:420
 msgid "The selected target language is not configured in Polylang."
 msgstr ""
 
-#: includes/helper/class-utils.php:483
+#: includes/helper/class-utils.php:430
 msgid "The user account for translation could not be verified."
 msgstr ""
 
@@ -695,7 +695,7 @@ msgid "A valid source post and target language are required."
 msgstr ""
 
 #: includes/integrations/polylang/class-polylang-bridge.php:313
-#: includes/translation/builders/class-base-builder.php:118
+#: includes/translation/builders/class-base-builder.php:119
 msgid "Source post not found."
 msgstr ""
 
@@ -759,9 +759,9 @@ msgstr ""
 
 #: includes/rest/class-rest-api.php:1072
 #: includes/rest/class-rest-api.php:2250
-#: includes/rest/class-rest-api.php:4557
-#: includes/rest/class-rest-api.php:4961
-#: includes/rest/class-rest-api.php:5015
+#: includes/rest/class-rest-api.php:4548
+#: includes/rest/class-rest-api.php:4952
+#: includes/rest/class-rest-api.php:5006
 msgid "The requested post could not be found."
 msgstr ""
 
@@ -780,7 +780,7 @@ msgid "You must be logged in to extract taxonomy strings."
 msgstr ""
 
 #: includes/rest/class-rest-api.php:1292
-#: includes/rest/class-rest-api.php:3615
+#: includes/rest/class-rest-api.php:3606
 msgid "The selected taxonomy is not supported for translation."
 msgstr ""
 
@@ -811,9 +811,9 @@ msgstr ""
 #: includes/rest/class-rest-api.php:1351
 #: includes/rest/class-rest-api.php:2790
 #: includes/rest/class-rest-api.php:2883
-#: includes/rest/class-rest-api.php:3307
-#: includes/rest/class-rest-api.php:3851
-#: includes/rest/class-rest-api.php:4207
+#: includes/rest/class-rest-api.php:3303
+#: includes/rest/class-rest-api.php:3842
+#: includes/rest/class-rest-api.php:4198
 msgid "Invalid request data."
 msgstr ""
 
@@ -847,7 +847,7 @@ msgid "You are not allowed to edit the source post."
 msgstr ""
 
 #: includes/rest/class-rest-api.php:1454
-#: includes/rest/class-rest-api.php:3890
+#: includes/rest/class-rest-api.php:3881
 #: assets/js/translation/providers/google-translate/google-translate.js:408
 msgid "A target language is required."
 msgstr ""
@@ -895,7 +895,7 @@ msgid "Valid post IDs and target languages are required."
 msgstr ""
 
 #: includes/rest/class-rest-api.php:1762
-#: includes/rest/class-rest-api.php:4175
+#: includes/rest/class-rest-api.php:4166
 msgid "A valid batch ID is required."
 msgstr ""
 
@@ -936,7 +936,7 @@ msgstr ""
 #: includes/rest/class-rest-api.php:1972
 #: includes/rest/class-rest-api.php:2378
 #: includes/rest/class-rest-api.php:2454
-#: includes/rest/class-rest-api.php:4281
+#: includes/rest/class-rest-api.php:4272
 msgid "The requested translation job could not be found."
 msgstr ""
 
@@ -1104,183 +1104,183 @@ msgid "A valid post_id parameter is required."
 msgstr ""
 
 #: includes/rest/class-rest-api.php:3138
-#: includes/rest/class-rest-api.php:3672
+#: includes/rest/class-rest-api.php:3663
 #: includes/translation/class-translate.php:127
 msgid "Post not found."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3362
+#: includes/rest/class-rest-api.php:3353
 msgid "Settings updated successfully."
 msgstr ""
 
 #. translators: %1$s: AI provider ID, %2$s: validation error.
-#: includes/rest/class-rest-api.php:3522
+#: includes/rest/class-rest-api.php:3513
 #, php-format
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3525
+#: includes/rest/class-rest-api.php:3516
 msgid "Invalid API key."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3526
+#: includes/rest/class-rest-api.php:3517
 msgid "API key validation failed."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3599
+#: includes/rest/class-rest-api.php:3590
 msgid "Post or term ID is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3620
+#: includes/rest/class-rest-api.php:3611
 msgid "Taxonomy term not found."
 msgstr ""
 
 #. translators: 1: Source editor type, 2: Target editor type.
-#: includes/rest/class-rest-api.php:3708
+#: includes/rest/class-rest-api.php:3699
 #, php-format
 msgid "Source editor type (%1$s) must be same as Current Post editor type (%2$s)."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3728
+#: includes/rest/class-rest-api.php:3719
 msgid "Source language is required. It seems the post is not assigned a language."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3880
+#: includes/rest/class-rest-api.php:3871
 msgid "A valid strings array is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3953
+#: includes/rest/class-rest-api.php:3944
 #: includes/translation/class-translate.php:122
 msgid "Post ID and Target Language are required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:3966
+#: includes/rest/class-rest-api.php:3957
 msgid "The selected post does not have a language assigned in Polylang."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4058
+#: includes/rest/class-rest-api.php:4049
 msgid "Item IDs array is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4071
+#: includes/rest/class-rest-api.php:4062
 msgid "Target languages array is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4120
+#: includes/rest/class-rest-api.php:4111
 msgid "No valid item IDs were supplied."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4229
+#: includes/rest/class-rest-api.php:4220
 msgid "Job ID and update data are required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4300
+#: includes/rest/class-rest-api.php:4291
 msgid "Invalid translation job status."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4322
+#: includes/rest/class-rest-api.php:4313
 msgid "The target post does not belong to this translation job."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4330
+#: includes/rest/class-rest-api.php:4321
 msgid "No valid job fields were supplied."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4356
+#: includes/rest/class-rest-api.php:4347
 msgid "You are not allowed to update the target translation term."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4370
+#: includes/rest/class-rest-api.php:4361
 msgid "You are not allowed to update the target translation media item."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4382
+#: includes/rest/class-rest-api.php:4373
 msgid "You are not allowed to update the target translation post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4545
-#: includes/rest/class-rest-api.php:4949
-#: includes/rest/class-rest-api.php:5003
+#: includes/rest/class-rest-api.php:4536
+#: includes/rest/class-rest-api.php:4940
+#: includes/rest/class-rest-api.php:4994
 msgid "A valid Post ID is required."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4567
-#: includes/rest/class-rest-api.php:4971
-#: includes/rest/class-rest-api.php:5025
+#: includes/rest/class-rest-api.php:4558
+#: includes/rest/class-rest-api.php:4962
+#: includes/rest/class-rest-api.php:5016
 msgid "You do not have permission to edit this post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4593
+#: includes/rest/class-rest-api.php:4584
 msgid "You do not have permission to access this source post."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4728
+#: includes/rest/class-rest-api.php:4719
 msgid "The selected taxonomy term does not have a language assigned in Polylang."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4765
+#: includes/rest/class-rest-api.php:4756
 msgid "The translated taxonomy term could not be saved."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4815
+#: includes/rest/class-rest-api.php:4806
 msgid "The selected media attachment does not have a language assigned in Polylang."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4850
+#: includes/rest/class-rest-api.php:4841
 msgid "The translated media attachment could not be saved."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4898
+#: includes/rest/class-rest-api.php:4889
 msgid "Invalid cache type specified."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4908
+#: includes/rest/class-rest-api.php:4899
 msgid "Failed to clear cache."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4914
+#: includes/rest/class-rest-api.php:4905
 msgid "Strings cache"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4915
+#: includes/rest/class-rest-api.php:4906
 msgid "Translations cache"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4916
+#: includes/rest/class-rest-api.php:4907
 msgid "Translation logs & queue"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4917
+#: includes/rest/class-rest-api.php:4908
 msgid "Packages cache"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4918
+#: includes/rest/class-rest-api.php:4909
 msgid "All caches"
 msgstr ""
 
-#: includes/rest/class-rest-api.php:4921
-#: assets/build/dashboard/index.js:12
+#: includes/rest/class-rest-api.php:4912
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:335
 msgid "Cache"
 msgstr ""
 
 #. translators: %s: Cache type label
-#: includes/rest/class-rest-api.php:4928
+#: includes/rest/class-rest-api.php:4919
 #, php-format
 msgid "%s cleared successfully."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:5041
+#: includes/rest/class-rest-api.php:5032
 msgid "Initial prompt modal dismissed."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:5115
-#: includes/rest/class-rest-api.php:5122
-#: includes/rest/class-rest-api.php:5127
+#: includes/rest/class-rest-api.php:5106
+#: includes/rest/class-rest-api.php:5113
+#: includes/rest/class-rest-api.php:5118
 msgid "Invalid translation data."
 msgstr ""
 
-#: includes/rest/class-rest-api.php:5131
+#: includes/rest/class-rest-api.php:5122
 msgid "The translation payload is too large."
 msgstr ""
 
@@ -1604,8 +1604,8 @@ msgstr ""
 #: assets/build/bulk/index.js:1
 #: assets/build/bulk/index.js:15
 #: assets/build/dashboard/index.js:2
-#: assets/build/dashboard/index.js:10
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:14
+#: assets/build/dashboard/index.js:16
 #: assets/build/page/index.js:1
 #: assets/build/page/index.js:4
 #: assets/build/page/index.js:5
@@ -1821,7 +1821,7 @@ msgstr ""
 #. translators: 1: Builder name, 2: Unit name.
 #: assets/build/bulk/index.js:5
 #: assets/build/bulk/index.js:7
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:13
 #: src/bulk/components/LanguageSelection.jsx:77
 #: src/bulk/components/ProviderSelection.jsx:89
 #: src/dashboard/components/BuilderConfigTab.jsx:268
@@ -1863,7 +1863,7 @@ msgstr[1] ""
 
 #. translators: %s: plugin name.
 #: assets/build/bulk/index.js:8
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: assets/build/page/index.js:1
 #: src/services/api/reviewService.js:10
 #, js-format
@@ -1871,7 +1871,7 @@ msgid "If %s making your translation work easier,"
 msgstr ""
 
 #: assets/build/bulk/index.js:8
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: assets/build/page/index.js:1
 #: src/services/api/reviewService.js:15
 msgid "leave a review on WordPress.org."
@@ -1879,7 +1879,7 @@ msgstr ""
 
 #. translators: %s: Plugin brand name.
 #: assets/build/bulk/index.js:8
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: assets/build/page/index.js:1
 #: src/components/ReviewNotice/ReviewNotice.jsx:44
 #, js-format
@@ -1887,14 +1887,14 @@ msgid "%s Review Notice"
 msgstr ""
 
 #: assets/build/bulk/index.js:8
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: assets/build/page/index.js:1
 #: src/components/ReviewNotice/ReviewNotice.jsx:65
 msgid "Already Reviewed"
 msgstr ""
 
 #: assets/build/bulk/index.js:8
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: assets/build/page/index.js:1
 #: src/components/ReviewNotice/ReviewNotice.jsx:73
 msgid "Dismiss"
@@ -1968,9 +1968,9 @@ msgstr ""
 #. translators: %s: Formatted number of characters.
 #. translators: %s: Character count.
 #: assets/build/bulk/index.js:12
-#: assets/build/dashboard/index.js:5
+#: assets/build/dashboard/index.js:9
 #: src/bulk/components/ProgressSummary.jsx:84
-#: src/dashboard/components/SettingsTab.jsx:548
+#: src/dashboard/components/SettingsTab.jsx:650
 #, js-format
 msgid "%s characters"
 msgstr ""
@@ -2286,8 +2286,8 @@ msgstr ""
 #: assets/build/bulk/index.js:13
 #: assets/build/bulk/index.js:15
 #: assets/build/dashboard/index.js:1
-#: assets/build/dashboard/index.js:10
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:14
+#: assets/build/dashboard/index.js:16
 #: assets/build/page/index.js:1
 #: assets/build/page/index.js:5
 #: assets/build/page/index.js:6
@@ -2401,8 +2401,8 @@ msgid "This item doesn't have a language assigned in %s."
 msgstr ""
 
 #: assets/build/bulk/index.js:15
-#: assets/build/dashboard/index.js:10
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:14
+#: assets/build/dashboard/index.js:16
 #: assets/build/page/index.js:5
 #: assets/build/page/index.js:6
 #: assets/js/editor/editor-modal.js:490
@@ -2416,7 +2416,7 @@ msgid "Close Modal?"
 msgstr ""
 
 #: assets/build/bulk/index.js:15
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: assets/build/page/index.js:5
 #: src/components/AlertPopup/AlertPopup.jsx:12
 msgid "Are you sure you want to close this modal? Any unsaved changes or ongoing progress may be lost."
@@ -2674,7 +2674,7 @@ msgstr ""
 #: assets/build/bulk/index.js:24
 #: assets/build/dashboard/index.js:3
 #: assets/build/page/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:131
+#: src/dashboard/components/SettingsTab.jsx:138
 #: src/services/providers/providerService.js:132
 msgid "Activate Provider"
 msgstr ""
@@ -2835,104 +2835,104 @@ msgstr ""
 
 #. translators: %s: Formatted number of cached strings.
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:18
+#: src/dashboard/components/RightSidebar.jsx:16
 #, js-format
 msgid "%s Strings"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:56
+#: src/dashboard/components/RightSidebar.jsx:54
 msgid "Dashboard Sidebar"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:62
+#: src/dashboard/components/RightSidebar.jsx:60
 msgid "Translation Overview"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:70
+#: src/dashboard/components/RightSidebar.jsx:68
 msgid "Total Posts"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
 #: assets/build/page/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:78
+#: src/dashboard/components/RightSidebar.jsx:76
 #: src/page/components/TranslationStats.jsx:34
 msgid "Strings"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
 #: assets/build/page/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:86
+#: src/dashboard/components/RightSidebar.jsx:84
 #: src/page/components/TranslationStats.jsx:26
 msgid "Characters"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:94
+#: src/dashboard/components/RightSidebar.jsx:92
 msgid "Time Taken"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:107
+#: src/dashboard/components/RightSidebar.jsx:105
 msgid "Translation Cache"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:115
+#: src/dashboard/components/RightSidebar.jsx:113
 msgid "Active Packages"
 msgstr ""
 
 #. translators: %s: Brand name.
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:140
+#: src/dashboard/components/RightSidebar.jsx:138
 #, js-format
 msgid "More by %s"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:149
-#: src/dashboard/components/RightSidebar.jsx:154
+#: src/dashboard/components/RightSidebar.jsx:147
+#: src/dashboard/components/RightSidebar.jsx:152
 msgid "Automate WordPress workflows with AI agents."
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
+#: src/dashboard/components/RightSidebar.jsx:149
 #: src/dashboard/components/RightSidebar.jsx:151
-#: src/dashboard/components/RightSidebar.jsx:153
 msgid "AI Agent Workflows"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:164
-#: src/dashboard/components/RightSidebar.jsx:169
+#: src/dashboard/components/RightSidebar.jsx:162
+#: src/dashboard/components/RightSidebar.jsx:167
 msgid "Advanced contact forms and lead generation."
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
+#: src/dashboard/components/RightSidebar.jsx:164
 #: src/dashboard/components/RightSidebar.jsx:166
-#: src/dashboard/components/RightSidebar.jsx:168
 msgid "Smart Form Builder"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:179
-#: src/dashboard/components/RightSidebar.jsx:184
+#: src/dashboard/components/RightSidebar.jsx:177
+#: src/dashboard/components/RightSidebar.jsx:182
 msgid "AI chatbot and customer support."
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:181
+#: src/dashboard/components/RightSidebar.jsx:179
 msgid "AI Chatbot"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: src/dashboard/components/RightSidebar.jsx:183
+#: src/dashboard/components/RightSidebar.jsx:181
 msgid "Click to Chat"
 msgstr ""
 
 #: assets/build/dashboard/index.js:1
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheConfirmModal.jsx:25
 #: src/dashboard/components/CacheTab.jsx:30
 msgid "Clear Cache"
@@ -2989,7 +2989,7 @@ msgstr ""
 
 #. translators: %s: Plugin brand name.
 #: assets/build/dashboard/index.js:2
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:51
 #: src/dashboard/components/FooterBar.jsx:33
 #, js-format
@@ -2997,7 +2997,7 @@ msgid "Clear Entire %s Cache"
 msgstr ""
 
 #: assets/build/dashboard/index.js:2
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:52
 #: src/dashboard/components/FooterBar.jsx:34
 msgid "Permanently purges ALL translated sentences, extracted source strings, widget mapping packages, and bulk batch logs."
@@ -3564,391 +3564,445 @@ msgid "Go to Posts (Bulk Translate) ↗"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:72
+#: src/dashboard/components/SettingsTab.jsx:79
 msgid "Fast & Cost-Effective"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:73
+#: src/dashboard/components/SettingsTab.jsx:80
 msgid "Flagship Reasoning"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:74
+#: src/dashboard/components/SettingsTab.jsx:81
 msgid "Legacy"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:77
+#: src/dashboard/components/SettingsTab.jsx:84
 msgid "High Speed & Quality"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:78
+#: src/dashboard/components/SettingsTab.jsx:85
 msgid "Fast & Efficient"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:79
+#: src/dashboard/components/SettingsTab.jsx:86
 msgid "Deep Context"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:144
+#: src/dashboard/components/SettingsTab.jsx:151
 msgid "WP Connector Active"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:145
+#: src/dashboard/components/SettingsTab.jsx:152
 msgid "Manage in WP Connectors ↗"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:138
-#: src/dashboard/components/SettingsTab.jsx:152
+#: src/dashboard/components/SettingsTab.jsx:145
+#: src/dashboard/components/SettingsTab.jsx:159
 msgid "API Key Needed"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:139
+#: src/dashboard/components/SettingsTab.jsx:146
 msgid "Manage API key in WP Connectors ↗"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:132
+#: src/dashboard/components/SettingsTab.jsx:139
 msgid "Activate in WP Connectors ↗"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:152
+#: src/dashboard/components/SettingsTab.jsx:159
 msgid "Configured"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:166
-msgid "Enter OpenAI API Key"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:179
-msgid "Enter Gemini API Key"
-msgstr ""
-
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:189
-#: src/dashboard/components/SettingsTab.jsx:197
+#: src/dashboard/components/SettingsTab.jsx:170
+#: src/dashboard/components/SettingsTab.jsx:178
 msgid "No API Key Required"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:190
+#: src/dashboard/components/SettingsTab.jsx:171
 msgid "Local On-Device Processing. Your data stays on your device."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
 #: assets/js/translation/providers/google-translate/google-translate.js:584
-#: src/dashboard/components/SettingsTab.jsx:194
+#: src/dashboard/components/SettingsTab.jsx:175
 msgid "Google Translate"
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:198
+#: src/dashboard/components/SettingsTab.jsx:179
 msgid "Wide Language Coverage. Supports 130+ languages across all modern browsers."
 msgstr ""
 
 #: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:230
+#: src/dashboard/components/SettingsTab.jsx:189
+msgid "Enter OpenAI API Key"
+msgstr ""
+
+#: assets/build/dashboard/index.js:3
+#: src/dashboard/components/SettingsTab.jsx:202
+msgid "Enter Gemini API Key"
+msgstr ""
+
+#. translators: %s: Default setting value.
+#: assets/build/dashboard/index.js:4
+#: src/dashboard/components/SettingsTab.jsx:249
+#, js-format
+msgid "Default: %s"
+msgstr ""
+
+#. translators: 1: Setting label, 2: Default value.
+#: assets/build/dashboard/index.js:5
+#: src/dashboard/components/SettingsTab.jsx:259
+#, js-format
+msgid "Reset %1$s to default (%2$s)"
+msgstr ""
+
+#. translators: %s: Default value.
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:265
+#, js-format
+msgid "Reset to default (%s)"
+msgstr ""
+
+#: assets/build/dashboard/index.js:6
+#: assets/build/dashboard/index.js:12
+#: src/dashboard/components/BuilderConfigTab.jsx:202
+#: src/dashboard/components/SettingsTab.jsx:270
+msgid "Reset"
+msgstr ""
+
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:290
 msgid "AI Translation Engines & Models"
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:231
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:291
 msgid "Configure active translation engines, API authentication keys, and target neural models."
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:17
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:24
 msgid "API key cannot contain spaces."
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:20
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:27
 msgid "Invalid OpenAI API key format. Keys should start with \"sk-\"."
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:23
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:30
 msgid "Invalid Gemini API key format. Please enter a complete key."
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:294
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:354
 msgid "WordPress AI Connector"
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:302
-#: src/dashboard/components/SettingsTab.jsx:328
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:362
+#: src/dashboard/components/SettingsTab.jsx:388
 msgid "Get Key ↗"
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:320
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:380
 msgid "API Key"
 msgstr ""
 
 #. translators: %s: Provider name.
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:356
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:416
 #, js-format
 msgid "Hide %s API key"
 msgstr ""
 
 #. translators: %s: Provider name.
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:357
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:417
 #, js-format
 msgid "Show %s API key"
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:374
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:434
 msgid "Translation Model"
 msgstr ""
 
 #. translators: %s: Provider name.
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:404
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:464
 #, js-format
 msgid "%s is the default provider"
 msgstr ""
 
 #. translators: %s: Provider name.
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:405
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:465
 #, js-format
 msgid "Set %s as default provider"
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:409
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:469
 msgid "Default provider"
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:410
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:470
 msgid "Set as default provider"
 msgstr ""
 
 #. translators: %s: Provider brand name.
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:419
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:479
 #, js-format
 msgid "Enable/Disable %s"
 msgstr ""
 
 #. translators: %s: Provider brand name.
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:424
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:484
 #, js-format
 msgid "Enable %s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:98
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:105
 msgid "At least one translation provider must remain enabled."
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:440
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:500
 msgid "AI Performance & Execution Controls"
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:441
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:501
 msgid "Tune batching concurrency, token allocation, timeouts, and translation creativity."
 msgstr ""
 
-#: assets/build/dashboard/index.js:3
-#: src/dashboard/components/SettingsTab.jsx:448
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:278
+msgid "AI performance controls reset to default values. Click Save Settings to apply."
+msgstr ""
+
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:508
+msgid "Reset Batch Size, Timeout Wait, Max Tokens, and Temperature to default values"
+msgstr ""
+
+#: assets/build/dashboard/index.js:6
+#: src/dashboard/components/SettingsTab.jsx:511
+msgid "Reset to Defaults"
+msgstr ""
+
+#: assets/build/dashboard/index.js:6
+#: assets/build/dashboard/index.js:7
+#: src/dashboard/components/SettingsTab.jsx:518
+#: src/dashboard/components/SettingsTab.jsx:533
+#: src/dashboard/components/SettingsTab.jsx:538
 msgid "Batch Size"
 msgstr ""
 
 #. translators: %s: Number of items processed per batch.
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:451
+#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:521
+#: src/dashboard/components/SettingsTab.jsx:541
 #, js-format
 msgid "%s item"
 msgid_plural "%s items"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:455
-msgid "Translatable strings packaged per single AI request."
+#: assets/build/dashboard/index.js:7
+#: src/dashboard/components/SettingsTab.jsx:525
+msgid "Set how many translations AI processes at once. Lower values use fewer resources."
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:470
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:551
+#: src/dashboard/components/SettingsTab.jsx:562
+#: src/dashboard/components/SettingsTab.jsx:567
 msgid "Timeout Wait"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:473
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:554
 msgid "Maximum wait limit before retrying API translation."
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:488
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:576
+#: src/dashboard/components/SettingsTab.jsx:587
+#: src/dashboard/components/SettingsTab.jsx:592
 msgid "Max Tokens"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:491
-msgid "Max output tokens allocated for JSON translated responses."
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:579
+msgid "Set how much AI can translate per request. Lower values can reduce API costs."
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:506
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:601
+#: src/dashboard/components/SettingsTab.jsx:614
+#: src/dashboard/components/SettingsTab.jsx:619
 msgid "Temperature"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:110
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:117
 msgid "0.0 - 0.25: Highly Precise & Literal (Best for UI & Technical Terms)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:111
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:118
 msgid "0.3 - 0.6: Balanced & Natural (Recommended)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:112
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:119
 msgid "0.7 - 1.0: Creative & Fluid (More expressive variation)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:529
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:631
 msgid "Translation Context"
 msgstr ""
 
 #. translators: 1: First provider name, 2: Second provider name.
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:530
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:632
 #, js-format
 msgid "Provide brand details, preferred tone, audience, or terminology instructions to make %1$s and %2$s translations context-aware. Leave empty to use default behavior."
 msgstr ""
 
-#: assets/build/dashboard/index.js:4
-#: src/dashboard/components/SettingsTab.jsx:540
+#: assets/build/dashboard/index.js:8
+#: src/dashboard/components/SettingsTab.jsx:642
 msgid ""
 "Translation tone: Professional and natural.\n"
 "Brand details: Mention about your brand, products, or target audience.\n"
 "Terminology: Keep brand names or specific terms untranslated."
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:559
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:661
 msgid "Clear"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:571
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:673
 msgid "Create Post Settings"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:572
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:674
 msgid "Configure default post status and URL slug handling applied during bulk translation."
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:579
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:681
 msgid "Post Status"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:582
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:684
 msgid "Status for created posts in bulk translation (Draft or Publish)."
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:593
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:695
 msgid "Draft (Default)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:594
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:696
 msgid "Publish"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:601
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:703
 msgid "Slug Translation"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:604
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:706
 msgid "KEEP ORIGINAL"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:606
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:708
 msgid "TITLE BASED"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:607
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:709
 msgid "TRANSLATE SLUG"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:610
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:712
 msgid "How URL permalinks/slugs are generated for translated posts."
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:621
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:723
 msgid "Translate Slug (Default)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:622
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:724
 msgid "Generate from Translated Title"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:623
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:725
 msgid "Keep Original Slug"
 msgstr ""
 
 #. translators: %s: Plugin brand name.
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:634
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:736
 #, js-format
 msgid "Multilingual Setup (%s)"
 msgstr ""
 
 #. translators: %s: Plugin brand name.
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:635
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:737
 #, js-format
 msgid "Active languages detected from %s integration for full-site automatic and editor translations."
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:638
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:740
 msgid "Manage Languages ↗"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: src/dashboard/components/SettingsTab.jsx:656
+#: assets/build/dashboard/index.js:9
+#: src/dashboard/components/SettingsTab.jsx:758
 msgid "DEFAULT"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:156
 #: src/dashboard/components/WidgetCard.jsx:19
 #: src/dashboard/components/WidgetTableRow.jsx:59
@@ -3956,13 +4010,13 @@ msgstr ""
 msgid "Supported"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
+#: assets/build/dashboard/index.js:9
 #: src/dashboard/components/WidgetCard.jsx:19
 msgid "Custom"
 msgstr ""
 
-#: assets/build/dashboard/index.js:5
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:158
 #: src/dashboard/components/WidgetCard.jsx:19
 #: src/dashboard/components/WidgetTableRow.jsx:63
@@ -3970,19 +4024,19 @@ msgid "Unsupported"
 msgstr ""
 
 #. translators: %s: Widget category name.
-#: assets/build/dashboard/index.js:6
+#: assets/build/dashboard/index.js:10
 #: src/dashboard/components/WidgetCard.jsx:26
 #, js-format
 msgid "Category: %s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:6
+#: assets/build/dashboard/index.js:10
 #: src/dashboard/components/WidgetCard.jsx:27
 msgid "Standard"
 msgstr ""
 
 #. translators: %s: Number of fields to translate.
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:11
 #: src/dashboard/components/WidgetCard.jsx:33
 #, js-format
 msgid "%s Translate Field"
@@ -3991,8 +4045,8 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: Number of fields that are not translated.
-#: assets/build/dashboard/index.js:7
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:11
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/WidgetCard.jsx:39
 #: src/dashboard/components/WidgetTableRow.jsx:38
 #, js-format
@@ -4000,8 +4054,8 @@ msgid "%s No Translate"
 msgstr ""
 
 #. translators: %s: Number of XPaths.
-#: assets/build/dashboard/index.js:7
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:11
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/WidgetCard.jsx:51
 #: src/dashboard/components/WidgetTableRow.jsx:50
 #, js-format
@@ -4010,27 +4064,27 @@ msgid_plural "%s XPaths"
 msgstr[0] ""
 msgstr[1] ""
 
-#: assets/build/dashboard/index.js:7
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:11
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/WidgetCard.jsx:67
 #: src/dashboard/components/WidgetTableRow.jsx:79
 msgid "Edit Config"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:11
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/WidgetCard.jsx:76
 #: src/dashboard/components/WidgetTableRow.jsx:88
 msgid "Generate"
 msgstr ""
 
-#: assets/build/dashboard/index.js:7
+#: assets/build/dashboard/index.js:11
 #: src/dashboard/components/WidgetTableRow.jsx:23
 msgid "standard"
 msgstr ""
 
 #. translators: %s: Number of fields to translate.
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/WidgetTableRow.jsx:32
 #, js-format
 msgid "%s Translate field"
@@ -4039,436 +4093,431 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: XML text.
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/WidgetTableRow.jsx:74
 #, js-format
 msgid "Edit %s rule directly"
 msgstr ""
 
 #. translators: %s: XML text.
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/WidgetTableRow.jsx:86
 #, js-format
 msgid "Generate %s configuration rule"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:109
 #: src/dashboard/components/PaginationBar.jsx:11
 msgid "blocks"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:109
 #: src/dashboard/components/PaginationBar.jsx:11
 msgid "widgets"
 msgstr ""
 
 #. translators: %1$s: Start idx, %2$s: End idx, %3$s: Total items, %4$s: Unit.
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/PaginationBar.jsx:31
 #, js-format
 msgid "Showing %1$s–%2$s of %3$s %4$s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/PaginationBar.jsx:40
 msgid "< Prev"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/PaginationBar.jsx:64
 msgid "Next >"
 msgstr ""
 
 #. translators: %1$s: Builder name, %2$s: Unit name.
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:122
 #, js-format
 msgid "Search %1$s %2$s..."
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:139
 msgid "All Categories"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:155
 msgid "All Statuses"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:157
 msgid "Custom Config"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:169
 msgid "Name (A to Z)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:170
 msgid "Name (Z to A)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:171
 msgid "Fields (High to Low)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:172
 msgid "Fields (Low to High)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:173
 msgid "Status (Supported first)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:186
 msgid "Grid"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:193
 msgid "List"
 msgstr ""
 
-#: assets/build/dashboard/index.js:8
-#: src/dashboard/components/BuilderConfigTab.jsx:202
-msgid "Reset"
-msgstr ""
-
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:214
 msgid "Opening..."
 msgstr ""
 
 #. translators: %s: Builder name.
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:214
 #, js-format
 msgid "Generate %s Config"
 msgstr ""
 
 #. translators: %s: Builder name.
-#: assets/build/dashboard/index.js:8
+#: assets/build/dashboard/index.js:12
 #: src/dashboard/components/BuilderConfigTab.jsx:224
 #, js-format
 msgid "Edit %s Config"
 msgstr ""
 
 #. translators: %s: Name of the item type, such as widgets or blocks.
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:13
 #: src/dashboard/components/BuilderConfigTab.jsx:248
 #, js-format
 msgid "No matching %s found for the selected filters."
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:13
 #: src/dashboard/components/BuilderConfigTab.jsx:269
 msgid "CATEGORY"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:13
 #: src/dashboard/components/BuilderConfigTab.jsx:270
 msgid "MAPPED FIELDS"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:13
 #: src/dashboard/components/BuilderConfigTab.jsx:271
 msgid "STATUS"
 msgstr ""
 
-#: assets/build/dashboard/index.js:9
+#: assets/build/dashboard/index.js:13
 #: src/dashboard/components/BuilderConfigTab.jsx:272
 msgid "ACTIONS"
 msgstr ""
 
 #. translators: %s: Name of the item type, such as widgets or blocks.
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/BuilderConfigTab.jsx:290
 #, js-format
 msgid "No matching %s found."
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:31
 msgid "Are you sure you want to proceed?"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:35
 msgid "Clear Translations Cache (Memory)"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:36
 msgid "Removing this cache means repeated texts and previously translated sentences will call AI again, incurring additional token usage."
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:39
 msgid "Clear Central Source Strings Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:40
 msgid "Removes extracted source strings from local memory index. Strings will be re-extracted when translating posts."
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:43
 msgid "Clear Translation Logs & Batches"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:44
 msgid "Permanently clears historical background batch logs, error reports, and translation execution time records."
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:47
 msgid "Clear Block & Widget Packages"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:48
 msgid "Post-level widget/block mappings will be cleared and regenerated automatically during the next translation.."
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:86
 msgid "TOTAL CACHED DATABASE RECORDS"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:89
 msgid "Across Translation Memory, Source Strings, Bulk Logs & Widget Packages"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:95
 msgid "Translations:"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:100
 msgid "Strings:"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:105
 msgid "Packages:"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:110
 msgid "Logs:"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:124
 msgid "Translations Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:125
 msgid "AI Translation Memory"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:129
 msgid "Active & Caching"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:129
 #: src/dashboard/components/CacheTab.jsx:165
 #: src/dashboard/components/CacheTab.jsx:237
 msgid "Empty"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:134
 msgid "translated string pairs"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:137
 msgid "Stores previously translated sentences mapped to target languages and MD5 hashes. Eliminates duplicate AI queries when retranslating pages or encountering repeated texts."
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:149
 msgid "Clear Translations Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:160
 msgid "Strings Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:161
 msgid "Central Translation Memory"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:165
 msgid "Active & Indexed"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:170
 msgid "unique source strings"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:173
 msgid "Stores normalized source strings extracted from your blocks and widgets with their respective MD5 hashes as central Translation Memory index references."
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:185
 msgid "Clear Strings Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:196
 msgid "Translation Logs & Queue"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:197
 msgid "Bulk History & Batches"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:201
 msgid "Logged"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:201
 msgid "No Logs"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:206
 msgid "queue & history records"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:209
 msgid "Stores bulk translation batch entries, execution time statistics, completed/failed statuses, and background queue records for historical auditing."
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:221
 msgid "Clear Translation Logs"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:232
 msgid "Packages Cache"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:233
 msgid "Block & Widget Mapping Context"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:237
 msgid "Active & Linked"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:242
 msgid "mapped field packages"
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:245
 msgid "Maintains associations between specific post IDs, editor types, widget keys, and string hashes. Allows instant reconstruction of translated layouts without reparsing."
 msgstr ""
 
-#: assets/build/dashboard/index.js:10
+#: assets/build/dashboard/index.js:14
 #: src/dashboard/components/CacheTab.jsx:257
 msgid "Clear Packages Cache"
 msgstr ""
 
 #. translators: %s: Widget or block name.
-#: assets/build/dashboard/index.js:11
+#: assets/build/dashboard/index.js:15
 #: src/dashboard/components/XmlConfigModal.jsx:114
 #, js-format
 msgid "If you close now, any unsaved XML rule changes for %s will be lost and will not update your active configuration."
 msgstr ""
 
 #. translators: %s: Builder name.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/components/XmlConfigModal.jsx:122
 #, js-format
 msgid "If you close now, any unsaved %s custom XML configuration changes will be lost and will not be saved."
 msgstr ""
 
 #. translators: %1$s: Name, %2$s: Dynamic value.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/components/XmlConfigModal.jsx:139
 #, js-format
 msgid "Configure %1$s (%2$s)"
 msgstr ""
 
 #. translators: 1: Builder name, 2: Format name.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/components/XmlConfigModal.jsx:140
 #, js-format
 msgid "Edit %1$s Custom %2$s Configuration"
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/components/XmlConfigModal.jsx:150
 msgid "Specify translation mappings and child <xpath> tags for GUTENBERG. When saved, this updates the active configuration."
 msgstr ""
 
 #. translators: %s: Dynamic value.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/components/XmlConfigModal.jsx:151
 #, js-format
 msgid "Specify translation mappings for %s. When saved, this updates the active configuration."
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/components/XmlConfigModal.jsx:171
 msgid "Save Config"
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/components/XmlConfigModal.jsx:182
 msgid "Continue Editing XML"
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/hooks/useDashboardData.js:189
 msgid "Something went wrong while fetching the data."
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:86
 msgid "Settings saved successfully!"
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:93
 msgid "Failed to save settings"
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: assets/build/page/index.js:5
 #: src/dashboard/DashboardApp.jsx:97
 #: src/dashboard/DashboardApp.jsx:173
@@ -4479,106 +4528,106 @@ msgid "Unknown error"
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:103
 #, js-format
 msgid "Error saving settings: %s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:183
 msgid "Cache statistics refreshed successfully!"
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:185
 #, js-format
 msgid "Failed to refresh cache stats: %s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:199
 msgid "Cache cleared successfully!"
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:201
 #, js-format
 msgid "Failed to clear cache: %s"
 msgstr ""
 
 #. translators: %s: plugin name.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:222
 #, js-format
 msgid "Loading %s Dashboard..."
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:276
 msgid "Dashboard Tabs"
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:285
 msgid "Home"
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:294
 msgid "General Settings"
 msgstr ""
 
 #. translators: %s: Editor brand name.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:305
 #, js-format
 msgid "%s Blocks"
 msgstr ""
 
 #. translators: %s: Page builder brand name.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:319
 #, js-format
 msgid "%s Widgets"
 msgstr ""
 
 #. translators: %s: Page builder name.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:167
 #, js-format
 msgid "Opening %s Editor sandbox... Add widget with placeholder 'Translate This Content'."
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:170
 msgid "Sandbox generated, but no editor URL was returned."
 msgstr ""
 
 #. translators: %s: Error message.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:173
 #, js-format
 msgid "Failed to open mapping sandbox: %s"
 msgstr ""
 
 #. translators: %s: XML text.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:149
 #, js-format
 msgid "%s configuration saved successfully!"
 msgstr ""
 
 #. translators: %1$s: XML text, %2$s: Error message.
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:155
 #, js-format
 msgid "Error saving %1$s: %2$s"
 msgstr ""
 
-#: assets/build/dashboard/index.js:12
+#: assets/build/dashboard/index.js:16
 #: src/dashboard/DashboardApp.jsx:155
 msgid "Validation error"
 msgstr ""
