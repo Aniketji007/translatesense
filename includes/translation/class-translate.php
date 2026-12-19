@@ -766,7 +766,7 @@ class Translate {
 			$source_lang,
 			$target_lang,
 			$provider,
-			get_option( 'translatesense_settings', array() )
+			Utils::settings()->get_settings()
 		);
 
 		if ( is_wp_error( $translated_batch ) ) {
@@ -913,8 +913,7 @@ class Translate {
 	 */
 	public static function get_prompt( array $settings = array() ): string {
 		if ( ! array_key_exists( 'translation_context', $settings ) ) {
-			$saved    = get_option( 'translatesense_settings', array() );
-			$settings = is_array( $saved ) ? $saved : array();
+			$settings = Utils::settings()->get_settings( array( 'translation_context' ) );
 		}
 
 		$context = isset( $settings['translation_context'] )

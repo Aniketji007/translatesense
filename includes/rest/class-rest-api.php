@@ -3195,13 +3195,9 @@ class Rest_Api {
 
 		global $wpdb;
 
-		$raw_settings = get_option(
-			'translatesense_settings',
-			array()
-		);
-		$raw_settings = is_array( $raw_settings ) ? $raw_settings : array();
+		$raw_settings = Utils::settings()->get_settings();
 
-		$enabled_providers = Utils::get_enabled_providers( $raw_settings );
+		$enabled_providers = Utils::get_enabled_providers();
 
 		$defaults = array(
 			'provider'            => '',
@@ -3311,10 +3307,8 @@ class Rest_Api {
 			);
 		}
 
-		$current = get_option(
-			'translatesense_settings',
-			array()
-		);
+		$settings_manager = Utils::settings();
+		$current          = $settings_manager->get_settings();
 
 		$updated = self::sanitize_settings( $params, $current );
 
@@ -3325,10 +3319,7 @@ class Rest_Api {
 			return $updated;
 		}
 
-		update_option(
-			'translatesense_settings',
-			$updated
-		);
+		$settings_manager->update_settings( $updated, null, true );
 
 		$bridge = Ai_Connector_Bridge::get_instance();
 

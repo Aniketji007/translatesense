@@ -221,26 +221,7 @@ class Activator {
 	 * @return void
 	 */
 	public static function set_default_options(): void {
-		$defaults = array(
-			'provider'            => 'openai',
-			'enabled_providers'   => Utils::get_default_enabled_providers_map(),
-			'openai_api_key'      => '',
-			'openai_model'        => 'gpt-4o-mini',
-			'gemini_api_key'      => '',
-			'gemini_model'        => 'gemini-3.5-flash-lite',
-			'auto_translate_save' => false,
-			'batch_size'          => 5,
-			'response_timeout'    => 30,
-			'max_tokens'          => 500,
-			'temperature'         => 0.2,
-			'translation_context' => '',
-			'slug_translation'    => 'slug_translate',
-			'post_status'         => 'draft',
-		);
-
-		if ( false === get_option( 'translatesense_settings' ) ) {
-			update_option( 'translatesense_settings', $defaults );
-		}
+		Utils::settings()->get_settings();
 
 		if ( false === get_option( 'translatesense_install_date' ) ) {
 			update_option( 'translatesense_install_date', gmdate( 'Y-m-d H:i:s' ), false );

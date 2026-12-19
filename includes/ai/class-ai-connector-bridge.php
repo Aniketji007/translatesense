@@ -100,7 +100,7 @@ class Ai_Connector_Bridge {
 	 * @return void
 	 */
 	private function load_saved_settings(): void {
-		$main_settings = get_option( 'translatesense_settings', array() );
+		$main_settings = Utils::settings()->get_settings( array( 'openai_api_key', 'gemini_api_key' ) );
 		$legacy_opt    = get_option( 'translatesense_api_keys', array() );
 
 		$this->legacy_keys = array(
@@ -725,14 +725,17 @@ class Ai_Connector_Bridge {
 		$updated = update_option( 'translatesense_api_keys', $sanitized );
 
 		// Synchronize with main plugin settings for backward compatibility.
-		$main_settings = get_option( 'translatesense_settings', array() );
+		$settings_manager = Utils::settings();
+		$main_settings    = $settings_manager->get_settings();
+
 		if ( isset( $sanitized['openai'] ) ) {
 			$main_settings['openai_api_key'] = $sanitized['openai'];
 		}
 		if ( isset( $sanitized['gemini'] ) ) {
 			$main_settings['gemini_api_key'] = $sanitized['gemini'];
 		}
-		update_option( 'translatesense_settings', $main_settings );
+
+		$settings_manager->update_settings( $main_settings, null, true );
 
 		$this->legacy_keys      = $sanitized;
 		$this->active_providers = null; // Invalidate cached providers.
