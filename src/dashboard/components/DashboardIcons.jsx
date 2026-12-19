@@ -132,6 +132,19 @@ export const DashboardIcons = {
       <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
     </svg>
   ),
+  key: ({ size = 15, className = '' } = {}) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <circle cx={7.5} cy={15.5} r={4.5} />
+      <path d="m10.7 12.3 9.3-9.3" />
+      <path d="m16 7 3 3" />
+      <path d="m18 5 2 2" />
+    </svg>
+  ),
+  star: ({ size = 18, filled = false, className = '' } = {}) => (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill={filled ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+    </svg>
+  ),
   radioChecked: ({ size = 18, className = '' } = {}) => (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" className={`ts-radio-icon checked ${className}`} aria-hidden="true">
       <circle cx={12} cy={12} r={10} stroke="#3858e9" strokeWidth={2} fill="rgba(37, 99, 235, 0.08)" />
