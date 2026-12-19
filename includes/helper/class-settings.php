@@ -81,8 +81,7 @@ class Settings {
 			'gemini_api_key'      => '',
 			'gemini_model'        => 'gemini-3.5-flash-lite',
 			'auto_translate_save' => false,
-			'batch_size'          => 5,
-			'response_timeout'    => 30,
+			'response_timeout'    => 60,
 			'max_tokens'          => 500,
 			'temperature'         => 0.2,
 			'translation_context' => '',
@@ -244,10 +243,6 @@ class Settings {
 			}
 
 			unset( $settings['custom_prompt'], $settings['default_prompt'] );
-
-			if ( isset( $settings['batch_size'] ) && 25 === $settings['batch_size'] ) {
-				$settings['batch_size'] = 5;
-			}
 
 			if ( isset( $settings['max_tokens'] ) && 4096 === $settings['max_tokens'] ) {
 				$settings['max_tokens'] = 500;

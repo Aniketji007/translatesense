@@ -4,11 +4,10 @@
 
 import { useState } from '@wordpress/element';
 import { DashboardIcons } from './DashboardIcons';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 
 const DEFAULT_PERFORMANCE_SETTINGS = {
-  batch_size: 5,
-  response_timeout: 30,
+  response_timeout: 60,
   max_tokens: 500,
   temperature: 0.2,
 };
@@ -226,17 +225,15 @@ export function SettingsTab({
     ? settings.slug_translation
     : 'slug_translate';
 
-  const curBatchSize = parseInt(settings.batch_size, 10) || DEFAULT_PERFORMANCE_SETTINGS.batch_size;
   const curTimeout = parseInt(settings.response_timeout, 10) || DEFAULT_PERFORMANCE_SETTINGS.response_timeout;
   const curMaxTokens = parseInt(settings.max_tokens, 10) || DEFAULT_PERFORMANCE_SETTINGS.max_tokens;
   const parsedTemp = parseFloat(settings.temperature);
   const curTemperature = Number.isNaN(parsedTemp) ? DEFAULT_PERFORMANCE_SETTINGS.temperature : parsedTemp;
 
-  const isBatchModified = curBatchSize !== DEFAULT_PERFORMANCE_SETTINGS.batch_size;
   const isTimeoutModified = curTimeout !== DEFAULT_PERFORMANCE_SETTINGS.response_timeout;
   const isMaxTokensModified = curMaxTokens !== DEFAULT_PERFORMANCE_SETTINGS.max_tokens;
   const isTempModified = Math.abs(curTemperature - DEFAULT_PERFORMANCE_SETTINGS.temperature) > 0.001;
-  const hasPerformanceChanges = isBatchModified || isTimeoutModified || isMaxTokensModified || isTempModified;
+  const hasPerformanceChanges = isTimeoutModified || isMaxTokensModified || isTempModified;
 
   const handleResetPerformanceField = (field) => {
     setSettings({ ...settings, [field]: DEFAULT_PERFORMANCE_SETTINGS[field] });
@@ -505,78 +502,20 @@ export function SettingsTab({
             className="ts-btn ts-btn-secondary ts-btn-sm ts-reset-defaults-btn"
             disabled={!hasPerformanceChanges}
             onClick={handleResetPerformance}
-            title={__('Reset Batch Size, Timeout Wait, Max Tokens, and Temperature to default values', 'translatesense')}
+            title={__('Reset Timeout Wait, Max Tokens, and Temperature to default values', 'translatesense')}
           >
             {DashboardIcons.refresh({ size: 13 })}
             <span>{__('Reset to Defaults', 'translatesense')}</span>
           </button>
         </div>
         <div className="ts-params-grid">
-          {/* Batch Size */}
-          <div className="ts-param-card">
-            <div className="ts-param-header">
-              <span className="ts-param-title">{__('Batch Size', 'translatesense')}</span>
-              <span className="ts-param-badge">{sprintf(
-                /* translators: %s: Number of items processed per batch. */
-                _n('%s item', '%s items', curBatchSize, 'translatesense'),
-                curBatchSize
-              )}</span>
-            </div>
-            <p className="ts-param-desc">{__('Set how many translations AI processes at once. Lower values use fewer resources.', 'translatesense')}</p>
-            <input
-              type="range"
-              min={1}
-              max={40}
-              step={1}
-              className="ts-param-slider"
-              value={curBatchSize}
-              aria-label={__('Batch Size', 'translatesense')}
-              onChange={(e) => setSettings({ ...settings, batch_size: parseInt(e.target.value, 10) })}
-            />
-            {renderParamDefault(
-              'batch_size',
-              __('Batch Size', 'translatesense'),
-              sprintf(
-                /* translators: %s: Number of items processed per batch. */
-                _n('%s item', '%s items', DEFAULT_PERFORMANCE_SETTINGS.batch_size, 'translatesense'),
-                DEFAULT_PERFORMANCE_SETTINGS.batch_size
-              ),
-              isBatchModified
-            )}
-          </div>
-
-          {/* Response Timeout */}
-          <div className="ts-param-card">
-            <div className="ts-param-header">
-              <span className="ts-param-title">{__('Timeout Wait', 'translatesense')}</span>
-              <span className="ts-param-badge">{`${curTimeout}s`}</span>
-            </div>
-            <p className="ts-param-desc">{__('Maximum wait limit before retrying API translation.', 'translatesense')}</p>
-            <input
-              type="range"
-              min={5}
-              max={300}
-              step={5}
-              className="ts-param-slider"
-              value={curTimeout}
-              aria-label={__('Timeout Wait', 'translatesense')}
-              onChange={(e) => setSettings({ ...settings, response_timeout: parseInt(e.target.value, 10) })}
-            />
-            {renderParamDefault(
-              'response_timeout',
-              __('Timeout Wait', 'translatesense'),
-              `${DEFAULT_PERFORMANCE_SETTINGS.response_timeout}s`,
-              isTimeoutModified
-            )}
-          </div>
-
           {/* Max Tokens */}
           <div className="ts-param-card">
             <div className="ts-param-header">
               <span className="ts-param-title">{__('Max Tokens', 'translatesense')}</span>
               <span className="ts-param-badge">{curMaxTokens.toLocaleString()}</span>
             </div>
-            <p className="ts-param-desc">{__('Set how much AI can translate per request. Lower values can reduce API costs.', 'translatesense')}</p>
+            <p className="ts-param-desc">{__('Lower values help avoid API limits; higher values reduce API requests.', 'translatesense')}</p>
             <input
               type="range"
               min={256}
@@ -619,6 +558,30 @@ export function SettingsTab({
               __('Temperature', 'translatesense'),
               DEFAULT_PERFORMANCE_SETTINGS.temperature.toFixed(2),
               isTempModified
+            )}
+          </div>
+          {/* Response Timeout */}
+          <div className="ts-param-card">
+            <div className="ts-param-header">
+              <span className="ts-param-title">{__('Timeout Wait', 'translatesense')}</span>
+              <span className="ts-param-badge">{`${curTimeout}s`}</span>
+            </div>
+            <p className="ts-param-desc">{__('Maximum wait limit before retrying API translation.', 'translatesense')}</p>
+            <input
+              type="range"
+              min={5}
+              max={300}
+              step={5}
+              className="ts-param-slider"
+              value={curTimeout}
+              aria-label={__('Timeout Wait', 'translatesense')}
+              onChange={(e) => setSettings({ ...settings, response_timeout: parseInt(e.target.value, 10) })}
+            />
+            {renderParamDefault(
+              'response_timeout',
+              __('Timeout Wait', 'translatesense'),
+              `${DEFAULT_PERFORMANCE_SETTINGS.response_timeout}s`,
+              isTimeoutModified
             )}
           </div>
         </div>

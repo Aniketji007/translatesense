@@ -317,11 +317,6 @@ class Rest_Api {
 							return is_array( $value ) ? array_map( 'sanitize_key', $value ) : array();
 						},
 					),
-					'batch_size'          => array(
-						'required'          => false,
-						'type'              => 'integer',
-						'sanitize_callback' => 'absint',
-					),
 					'response_timeout'    => array(
 						'required'          => false,
 						'type'              => 'integer',
@@ -3205,8 +3200,7 @@ class Rest_Api {
 			'openai_model'        => 'gpt-4o-mini',
 			'gemini_api_key'      => '',
 			'gemini_model'        => 'gemini-3.5-flash-lite',
-			'batch_size'          => 5,
-			'response_timeout'    => 30,
+			'response_timeout'    => 60,
 			'max_tokens'          => 500,
 			'temperature'         => 0.2,
 			'translation_context' => '',
@@ -3532,10 +3526,6 @@ class Rest_Api {
 
 		if ( isset( $input['enabled_providers'] ) && is_array( $input['enabled_providers'] ) ) {
 			$updated['enabled_providers'] = Utils::format_enabled_providers_map( $input['enabled_providers'] );
-		}
-
-		if ( isset( $input['batch_size'] ) ) {
-			$updated['batch_size'] = max( 1, min( 40, absint( $input['batch_size'] ) ) );
 		}
 
 		if ( isset( $input['response_timeout'] ) ) {

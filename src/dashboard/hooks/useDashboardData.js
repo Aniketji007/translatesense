@@ -27,7 +27,6 @@ export function useDashboardData() {
     gemini_api_key: '',
     gemini_model: 'gemini-2.0-flash',
     enabled_providers: ['chrome_ai', 'google_translate', 'openai', 'gemini'],
-    batch_size: 5,
     translation_context: '',
   });
   const [languages, setLanguages] = useState(localizedData.languages || {});
