@@ -65,6 +65,13 @@ class Utils {
 	const DEFAULT_SLUG_TRANSLATION = 'slug_translate';
 
 	/**
+	 * Return setting instance.
+	 */
+	public static function settings(): Settings {
+		return Settings::get_instance();
+	}
+
+	/**
 	 * Normalize a provider slug (maps legacy `google` alias to `gemini`).
 	 *
 	 * @param string $provider Provider slug.
@@ -153,7 +160,7 @@ class Utils {
 	 */
 	public static function get_enabled_providers( $settings = null ): array {
 		if ( null === $settings ) {
-			$settings = get_option( 'translatesense_settings', array() );
+			$settings = self::settings()->get_settings();
 		}
 		if ( ! is_array( $settings ) ) {
 			$settings = array();
@@ -163,64 +170,8 @@ class Utils {
 			return self::ALL_PROVIDERS;
 		}
 
-		$raw_enabled  = $settings['enabled_providers'];
-		$needs_update = false;
-		$provider_map = array();
+		$provider_map = self::format_enabled_providers_map( $settings['enabled_providers'] );
 
-		// Migration step 1: convert legacy list into provider => bool map.
-		if ( ! self::is_associative_provider_map( $raw_enabled ) ) {
-			$existing = array(); // Used as a set: normalized_id => true (dedupes for free).
-
-			foreach ( $raw_enabled as $item ) {
-				if ( is_string( $item ) || is_numeric( $item ) ) {
-					$normalized = self::normalize_provider( (string) $item );
-					if ( $normalized ) { // Same falsy-skip as the original array_filter().
-						$existing[ $normalized ] = true;
-					}
-				}
-			}
-
-			// O(1) lookups instead of in_array() per legacy provider.
-			foreach ( self::LEGACY_PROVIDERS as $legacy_provider ) {
-				$provider_map[ $legacy_provider ] = isset( $existing[ $legacy_provider ] );
-			}
-
-			// Every existing id is enabled (overrides/extends the legacy map).
-			$provider_map = $existing + $provider_map; // see note below
-			$needs_update = true;
-		} else {
-			foreach ( $raw_enabled as $provider_id => $is_enabled ) {
-				$normalized = self::normalize_provider( (string) $provider_id );
-				if ( '' !== $normalized ) {
-					$provider_map[ $normalized ] = (bool) $is_enabled;
-					if ( $normalized !== $provider_id ) {
-						$needs_update = true;
-					}
-				}
-			}
-		}
-
-		// Migration step 2: enable missing non-legacy providers (computed once per request).
-		static $new_providers = null;
-		if ( null === $new_providers ) {
-			$new_providers = array_fill_keys(
-				array_diff( self::ALL_PROVIDERS, self::LEGACY_PROVIDERS ),
-				true
-			);
-		}
-
-		$missing = array_diff_key( $new_providers, $provider_map );
-		if ( $missing ) {
-			$provider_map += $missing; // Appends in ALL_PROVIDERS order, as before.
-			$needs_update  = true;
-		}
-
-		if ( $needs_update ) {
-			$settings['enabled_providers'] = $provider_map;
-			update_option( 'translatesense_settings', $settings );
-		}
-
-		// Keys are already normalized, non-empty and unique, so no second normalize/in_array pass is needed.
 		return array_map( 'strval', array_keys( array_filter( $provider_map ) ) );
 	}
 
@@ -279,10 +230,7 @@ class Utils {
 			return $provider;
 		}
 
-		$settings = get_option( 'translatesense_settings', array() );
-		$saved    = is_array( $settings ) && ! empty( $settings['provider'] )
-			? sanitize_key( (string) $settings['provider'] )
-			: '';
+		$saved = sanitize_key( (string) self::settings()->get_setting( 'provider', '' ) );
 
 		return '' !== $saved ? $saved : 'openai';
 	}
@@ -295,8 +243,7 @@ class Utils {
 	 */
 	public static function get_slug_translation( array $settings = array() ): string {
 		if ( empty( $settings ) ) {
-			$saved    = get_option( 'translatesense_settings', array() );
-			$settings = is_array( $saved ) ? $saved : array();
+			$settings = self::settings()->get_settings();
 		}
 
 		$raw = isset( $settings['slug_translation'] ) && ! empty( $settings['slug_translation'] )
