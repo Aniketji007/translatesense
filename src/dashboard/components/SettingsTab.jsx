@@ -522,7 +522,7 @@ export function SettingsTab({
                 curBatchSize
               )}</span>
             </div>
-            <p className="ts-param-desc">{__('Translatable strings packaged per single AI request.', 'translatesense')}</p>
+            <p className="ts-param-desc">{__('Set how many translations AI processes at once. Lower values use fewer resources.', 'translatesense')}</p>
             <input
               type="range"
               min={1}
@@ -555,7 +555,7 @@ export function SettingsTab({
             <input
               type="range"
               min={5}
-              max={120}
+              max={300}
               step={5}
               className="ts-param-slider"
               value={curTimeout}
@@ -576,12 +576,12 @@ export function SettingsTab({
               <span className="ts-param-title">{__('Max Tokens', 'translatesense')}</span>
               <span className="ts-param-badge">{curMaxTokens.toLocaleString()}</span>
             </div>
-            <p className="ts-param-desc">{__('Max output tokens allocated for JSON translated responses.', 'translatesense')}</p>
+            <p className="ts-param-desc">{__('Set how much AI can translate per request. Lower values can reduce API costs.', 'translatesense')}</p>
             <input
               type="range"
-              min={512}
+              min={256}
               max={10000}
-              step={512}
+              step={256}
               className="ts-param-slider"
               value={curMaxTokens}
               aria-label={__('Max Tokens', 'translatesense')}
