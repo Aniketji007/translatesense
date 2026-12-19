@@ -879,7 +879,7 @@ class Translate {
 			$model = $settings['gemini_model'] ?? 'gemini-3.5-flash-lite';
 		}
 
-			$batch_size  = ! empty( $settings['batch_size'] ) ? max( 1, (int) $settings['batch_size'] ) : 25;
+			$batch_size  = ! empty( $settings['batch_size'] ) ? max( 1, (int) $settings['batch_size'] ) : 5;
 			$chunks      = array_chunk( $texts, $batch_size, true );
 			$all_results = array();
 

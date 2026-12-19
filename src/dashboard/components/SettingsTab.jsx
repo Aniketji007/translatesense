@@ -448,8 +448,8 @@ export function SettingsTab({
               <span className="ts-param-title">{__('Batch Size', 'translatesense')}</span>
               <span className="ts-param-badge">{sprintf(
                 /* translators: %s: Number of items processed per batch. */
-                _n('%s item', '%s items', settings.batch_size || 25, 'translatesense'),
-                settings.batch_size || 25
+                _n('%s item', '%s items', settings.batch_size || 5, 'translatesense'),
+                settings.batch_size || 5
               )}</span>
             </div>
             <p className="ts-param-desc">{__('Translatable strings packaged per single AI request.', 'translatesense')}</p>
@@ -459,7 +459,7 @@ export function SettingsTab({
               max={50}
               step={1}
               className="ts-param-slider"
-              value={settings.batch_size || 25}
+              value={settings.batch_size || 5}
               onChange={(e) => setSettings({ ...settings, batch_size: parseInt(e.target.value, 10) })}
             />
           </div>
@@ -486,7 +486,7 @@ export function SettingsTab({
           <div className="ts-param-card">
             <div className="ts-param-header">
               <span className="ts-param-title">{__('Max Tokens', 'translatesense')}</span>
-              <span className="ts-param-badge">{(settings.max_tokens || 4096).toLocaleString()}</span>
+              <span className="ts-param-badge">{(settings.max_tokens || 500).toLocaleString()}</span>
             </div>
             <p className="ts-param-desc">{__('Max output tokens allocated for JSON translated responses.', 'translatesense')}</p>
             <input
@@ -495,7 +495,7 @@ export function SettingsTab({
               max={16384}
               step={512}
               className="ts-param-slider"
-              value={settings.max_tokens || 4096}
+              value={settings.max_tokens || 500}
               onChange={(e) => setSettings({ ...settings, max_tokens: parseInt(e.target.value, 10) })}
             />
           </div>

@@ -3209,9 +3209,9 @@ class Rest_Api {
 			'openai_model'        => 'gpt-4o-mini',
 			'gemini_api_key'      => '',
 			'gemini_model'        => 'gemini-3.5-flash-lite',
-			'batch_size'          => 25,
+			'batch_size'          => 5,
 			'response_timeout'    => 30,
-			'max_tokens'          => 4096,
+			'max_tokens'          => 500,
 			'temperature'         => 0.2,
 			'translation_context' => '',
 			'slug_translation'    => 'slug_translate',
@@ -3544,7 +3544,7 @@ class Rest_Api {
 		}
 
 		if ( isset( $input['batch_size'] ) ) {
-			$updated['batch_size'] = max( 1, min( 500, absint( $input['batch_size'] ) ) );
+			$updated['batch_size'] = max( 1, min( 40, absint( $input['batch_size'] ) ) );
 		}
 
 		if ( isset( $input['response_timeout'] ) ) {
@@ -3552,7 +3552,7 @@ class Rest_Api {
 		}
 
 		if ( isset( $input['max_tokens'] ) ) {
-			$updated['max_tokens'] = max( 1, min( 100000, absint( $input['max_tokens'] ) ) );
+			$updated['max_tokens'] = max( 1, min( 4096, absint( $input['max_tokens'] ) ) );
 		}
 
 		if ( isset( $input['temperature'] ) ) {
