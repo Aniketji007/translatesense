@@ -1324,6 +1324,7 @@
   padding: 0 36px 0 34px !important;
   font-size: 13px !important;
   line-height: 38px !important;
+  border-radius: 8px !important;
 }
 
 .ts-provider-input-wrap.has-error .ts-provider-key-input {
@@ -1369,6 +1370,7 @@
   max-width: none;
   padding: 0 28px 0 12px;
   font-size: 13px;
+  border-radius: 8px;
 }
 
 .ts-provider-field-error {
@@ -1575,6 +1577,7 @@
 
 .ts-param-card .ts-form-select {
   margin-top: 4px;
+  border-radius: 8px;
 }
 
 .ts-param-slider {

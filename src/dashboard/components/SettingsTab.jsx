@@ -156,6 +156,22 @@ export function SettingsTab({
 
   const providers = [
     {
+      id: 'chrome_ai',
+      name: 'Chrome Built-in AI',
+      fallbackText: 'AI',
+      tagClass: 'ready',
+      tagText: __('No API Key Required', 'translatesense'),
+      description: __('Local On-Device Processing. Your data stays on your device.', 'translatesense'),
+    },
+    {
+      id: 'google_translate',
+      name: __('Google Translate', 'translatesense'),
+      fallbackText: 'G',
+      tagClass: 'ready',
+      tagText: __('No API Key Required', 'translatesense'),
+      description: __('Wide Language Coverage. Supports 130+ languages across all modern browsers.', 'translatesense'),
+    },
+    {
       id: 'openai',
       name: 'OpenAI (ChatGPT)',
       fallbackText: 'AI',
@@ -180,23 +196,7 @@ export function SettingsTab({
       getKeyUrl: 'https://aistudio.google.com/app/apikey',
       status: geminiStatus,
       ...getProviderBadge('gemini', geminiStatus, settings.gemini_api_key),
-    },
-    {
-      id: 'chrome_ai',
-      name: 'Chrome Built-in AI',
-      fallbackText: 'AI',
-      tagClass: 'ready',
-      tagText: __('No API Key Required', 'translatesense'),
-      description: __('Local On-Device Processing. Your data stays on your device.', 'translatesense'),
-    },
-    {
-      id: 'google_translate',
-      name: __('Google Translate', 'translatesense'),
-      fallbackText: 'G',
-      tagClass: 'ready',
-      tagText: __('No API Key Required', 'translatesense'),
-      description: __('Wide Language Coverage. Supports 130+ languages across all modern browsers.', 'translatesense'),
-    },
+    }
   ];
 
   const handleApiKeyChange = (providerId, keyField, value) => {
