@@ -7,6 +7,8 @@ export function BulkProgress({
   percent = 0,
   completedPosts = 0,
   totalPosts = 0,
+  retryingRequests = 0,
+  totalRetryRequests = 0,
   timerText = '00:00 elapsed',
   isChromeAi = false,
   activeBatches = [],
@@ -72,6 +74,16 @@ export function BulkProgress({
         <div className="ts-progress-header">
           <span className="ts-progress-status">{statusText}</span>
           <div className="ts-progress-meta">
+            {totalRetryRequests > 0 && (
+              <span className="ts-progress-retrying-count">
+                {sprintf(
+                  /* translators: 1: Active retrying requests count, 2: Total retry requests in batch. */
+                  __('Retrying Requests: %1$d/%2$d', 'translatesense'),
+                  retryingRequests,
+                  totalRetryRequests
+                )}
+              </span>
+            )}
             <span className="ts-progress-posts-count">
               {completedPosts} / {totalPosts} {itemPlural} ({Math.round(percent)}%)
             </span>

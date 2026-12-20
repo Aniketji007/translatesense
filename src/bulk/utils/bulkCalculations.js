@@ -72,6 +72,7 @@ export function getOverallProgress(items) {
  *   alreadyExists: number,
  *   pending: number,
  *   running: number,
+ *   retrying: number,
  *   totalCharacters: number,
  *   completedCharacters: number
  * }}
@@ -85,6 +86,7 @@ export function calculateBatchStats(items) {
     alreadyExists: 0,
     pending: 0,
     running: 0,
+    retrying: 0,
     totalCharacters: 0,
     completedCharacters: 0,
   };
@@ -100,6 +102,8 @@ export function calculateBatchStats(items) {
 
     stats.totalCharacters += chars;
 
+    const isRetrying = Boolean(item.isRetrying || item.is_retrying) || status === 'retrying';
+
     if (status === 'completed') {
       stats.completed++;
       stats.completedCharacters += (compChars || chars);
@@ -110,6 +114,9 @@ export function calculateBatchStats(items) {
       stats.failed++;
     } else if (status === 'skipped') {
       stats.skipped++;
+    } else if (isRetrying) {
+      stats.retrying++;
+      stats.completedCharacters += compChars;
     } else if (status === 'running' || status === 'processing' || status === 'cancelling') {
       stats.running++;
       stats.completedCharacters += compChars;

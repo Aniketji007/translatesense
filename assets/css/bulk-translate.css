@@ -775,7 +775,7 @@
 
 .ts-trans-title-col {
   flex: 1;
-  min-width: 0;
+  min-width: auto;
 }
 
 .ts-trans-title-text {
@@ -794,6 +794,11 @@
   justify-content: flex-start;
   width: 190px;
   flex-shrink: 0;
+}
+
+.ts-translation-item.retrying .ts-trans-status-col{
+  width: 100%;
+  flex-shrink: 1;
 }
 
 .ts-trans-status-col:last-child {
@@ -853,6 +858,21 @@ button.ts-row-status.already-exists:hover{
 
 .ts-row-status.failed .dashicons {
   color: #dc2626;
+}
+
+button.ts-row-status.warning{
+  border: 1px solid #fde68a;
+  background: #ffffff;
+  color: #92400e;
+  cursor: pointer;
+  border-radius: var(--ts-radius-md);
+  padding: 6px 12px;
+}
+
+button.ts-row-status.warning:hover{
+  background: #fef3c7;
+  border-color: #fcd34d;
+  color: #78350f;
 }
 
 button.ts-row-status {
@@ -1263,6 +1283,58 @@ button.ts-error-detail-btn:hover {
   background: #fff7ed;
   color: #c2410c;
   border: 1px solid #fed7aa;
+}
+
+.ts-retry-status-wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: 100%;
+  flex-shrink: 1;
+  justify-content: space-evenly;
+}
+
+.ts-row-status.retrying,
+.ts-post-status-pill.retrying {
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
+}
+
+.ts-row-status.retrying {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-weight: 600;
+  font-size: 11.5px;
+}
+
+.ts-row-status.retrying .dashicons {
+  color: #b45309;
+}
+
+.ts-row-status.retrying .ts-spinner-circle {
+  border-color: rgba(180, 83, 9, 0.25);
+  border-top-color: #b45309;
+}
+
+.ts-row-status.retrying .ts-ellipsis-dots .ts-dot {
+  background-color: #b45309;
+}
+
+.ts-progress-retrying-count {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 12px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: #fffbeb;
+  color: #b45309;
+  border: 1px solid #fde68a;
 }
 
 .ts-stat-card.gray {

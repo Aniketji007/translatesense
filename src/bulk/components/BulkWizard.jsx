@@ -31,6 +31,7 @@ export function BulkWizard({
     providers,
     activeBatches,
     currentBatchId,
+    currentBatch,
     setCurrentBatchId,
     postResultsMap,
     orderedPostIds,
@@ -353,6 +354,8 @@ export function BulkWizard({
           statusText={statusText}
           progressPercent={progressPercent}
           totalJobsCount={totalJobsCount}
+          retryingRequests={currentBatch?.retrying_jobs ?? statsSummary?.retrying ?? 0}
+          totalRetryRequests={currentBatch?.total_retry_requests ?? 0}
           formattedTimer={formattedTimer}
           humanReadableTimer={humanReadableTimer}
           statsSummary={statsSummary}
