@@ -42,7 +42,7 @@ class Bulk_Process {
 	const WATCHDOG_HOOK              = 'translatesense_bulk_watchdog';
 	const WATCHDOG_INTERVAL          = 'translatesense_bulk_watchdog_interval';
 	const RUNNING_JOB_TIMEOUT        = 10 * MINUTE_IN_SECONDS;
-	const MAX_RETRY_ATTEMPTS         = 3;
+	const MAX_RETRY_ATTEMPTS         = 5;
 	const RETRY_META_OPTION          = 'translatesense_bulk_retry_meta';
 	const DIAGNOSTICS_OPTION         = 'translatesense_bulk_diagnostics';
 	const TAXONOMY_JOB_TIMEOUT       = 30 * MINUTE_IN_SECONDS;
@@ -1202,32 +1202,46 @@ class Bulk_Process {
 
 		if ( empty( $rows ) ) {
 			return array(
-				'success'             => true,
-				'batch_id'            => $batch_id,
-				'overall_status'      => 'completed',
-				'progress_percent'    => 100,
-				'current_status'      => __( 'All selected translations already exist.', 'translatesense' ),
-				'total_jobs'          => 0,
-				'completed_jobs'      => 0,
-				'already_exists_jobs' => 0,
-				'failed_jobs'         => 0,
-				'running_jobs'        => 0,
-				'pending_jobs'        => 0,
-				'skipped_jobs'        => 0,
-				'total_strings'       => 0,
-				'completed_strings'   => 0,
-				'pending_strings'     => 0,
-				'items'               => array(),
+				'success'              => true,
+				'batch_id'             => $batch_id,
+				'overall_status'       => 'completed',
+				'progress_percent'     => 100,
+				'current_status'       => __( 'All selected translations already exist.', 'translatesense' ),
+				'total_jobs'           => 0,
+				'completed_jobs'       => 0,
+				'already_exists_jobs'  => 0,
+				'failed_jobs'          => 0,
+				'running_jobs'         => 0,
+				'retrying_jobs'        => 0,
+				'total_retry_requests' => 0,
+				'pending_jobs'         => 0,
+				'skipped_jobs'         => 0,
+				'total_strings'        => 0,
+				'completed_strings'    => 0,
+				'pending_strings'      => 0,
+				'items'                => array(),
 			);
 		}
 
-		$total_jobs          = count( $rows );
-		$completed_jobs      = 0;
-		$already_exists_jobs = 0;
-		$failed_jobs         = 0;
-		$running_jobs        = 0;
-		$pending_jobs        = 0;
-		$skipped_jobs        = 0;
+		$total_jobs           = count( $rows );
+		$completed_jobs       = 0;
+		$already_exists_jobs  = 0;
+		$failed_jobs          = 0;
+		$running_jobs         = 0;
+		$retrying_jobs        = 0;
+		$pending_jobs         = 0;
+		$skipped_jobs         = 0;
+		$active_retry_running = 0;
+
+		$retry_meta_map       = self::get_retry_meta_map();
+		$diag                 = self::get_diagnostics();
+		$batch_retry_job_ids  = ( ! empty( $batch_id ) && isset( $diag['retry_job_ids_by_batch'][ $batch_id ] ) && is_array( $diag['retry_job_ids_by_batch'][ $batch_id ] ) )
+			? $diag['retry_job_ids_by_batch'][ $batch_id ]
+			: array();
+		$unique_retry_job_ids = array();
+		foreach ( $batch_retry_job_ids as $r_jid => $unused_flag ) {
+			$unique_retry_job_ids[ (int) $r_jid ] = true;
+		}
 
 		$total_strings     = 0;
 		$completed_strings = 0;
@@ -1245,13 +1259,31 @@ class Bulk_Process {
 				continue;
 			}
 
-			$status = $row['status'];
+			$job_id         = (int) $row['id'];
+			$retry_entry    = isset( $retry_meta_map[ $job_id ] ) && is_array( $retry_meta_map[ $job_id ] ) ? $retry_meta_map[ $job_id ] : array();
+			$retry_attempts = (int) ( $retry_entry['attempts'] ?? 0 );
+			$rl_failures    = (int) ( $retry_entry['rate_limit_failures'] ?? 0 );
+			$has_retry_meta = ! empty( $retry_entry ) && ( $retry_attempts > 0 || $rl_failures > 0 );
+			$status         = $row['status'];
+			$is_scheduled_r = ( 'pending' === $status && $has_retry_meta );
+			$is_active_r    = ( 'running' === $status && $has_retry_meta );
+			$is_retrying    = ( $is_scheduled_r || $is_active_r );
+
+			if ( $has_retry_meta ) {
+				$unique_retry_job_ids[ $job_id ] = true;
+			}
+
 			if ( 'completed' === $status ) {
 				++$completed_jobs;
 			} elseif ( 'already_exists' === $status ) {
 				++$already_exists_jobs;
 			} elseif ( 'failed' === $status ) {
 				++$failed_jobs;
+			} elseif ( $is_retrying ) {
+				++$retrying_jobs;
+				if ( $is_active_r ) {
+					++$active_retry_running;
+				}
 			} elseif ( 'running' === $status || 'cancelling' === $status ) {
 				++$running_jobs;
 			} elseif ( 'skipped' === $status ) {
@@ -1340,6 +1372,12 @@ class Bulk_Process {
 				'provider'             => $row['provider'],
 				'editor_type'          => $editor_type,
 				'status'               => $status,
+				'is_retrying'          => $is_retrying,
+				'retry_state'          => $is_scheduled_r ? 'scheduled' : ( $is_active_r ? 'running' : '' ),
+				'retry_attempt'        => max( $retry_attempts, $rl_failures ),
+				'retry_max'            => self::get_max_retry_attempts(),
+				'next_retry_at'        => $is_scheduled_r ? (int) ( $retry_entry['next_retry_at'] ?? 0 ) : 0,
+				'retry_error_category' => $is_retrying ? sanitize_key( (string) ( $retry_entry['last_error_code'] ?? '' ) ) : '',
 				'progress_status'      => $row['progress_status'],
 				'progress_percent'     => $item_progress,
 				'total_strings'        => $t_str,
@@ -1361,7 +1399,8 @@ class Bulk_Process {
 
 		}
 
-		$total_jobs = count( $items );
+		$total_jobs           = count( $items );
+		$total_retry_requests = count( $unique_retry_job_ids );
 
 		$pending_strings = max( 0, $total_strings - $completed_strings );
 
@@ -1394,7 +1433,7 @@ class Bulk_Process {
 			} else {
 				$overall_status = 'completed';
 			}
-		} elseif ( $running_jobs > 0 || $completed_jobs > 0 ) {
+		} elseif ( $running_jobs > 0 || $retrying_jobs > 0 || $completed_jobs > 0 ) {
 			$overall_status = 'running';
 		}
 
@@ -1421,28 +1460,36 @@ class Bulk_Process {
 			$current_status = __( 'Batch translations skipped.', 'translatesense' );
 		} elseif ( 'failed' === $overall_status ) {
 			$current_status = __( 'Batch translation failed.', 'translatesense' );
+		} elseif ( $retrying_jobs > 0 && $active_retry_running > 0 ) {
+			/* translators: 1: Active retrying requests count, 2: Total retry requests in batch */
+			$current_status = sprintf( __( 'Retry attempt in progress (%1$d/%2$d retry requests)...', 'translatesense' ), $retrying_jobs, $total_retry_requests );
+		} elseif ( $retrying_jobs > 0 && 0 === $running_jobs ) {
+			/* translators: 1: Active retrying requests count, 2: Total retry requests in batch */
+			$current_status = sprintf( __( 'Request failed. Retrying (%1$d/%2$d retry requests)...', 'translatesense' ), $retrying_jobs, $total_retry_requests );
 		} elseif ( $running_jobs > 0 ) {
 			/* translators: 1: Completed jobs count, 2: Total jobs count */
 			$current_status = sprintf( __( 'Processing (%1$d/%2$d jobs)...', 'translatesense' ), $completed_jobs + $already_exists_jobs + $skipped_jobs + 1, $total_jobs );
 		}
 
 		return array(
-			'success'             => true,
-			'batch_id'            => $batch_id,
-			'overall_status'      => $overall_status,
-			'progress_percent'    => $overall_progress,
-			'current_status'      => $current_status,
-			'total_jobs'          => $total_jobs,
-			'completed_jobs'      => $completed_jobs,
-			'already_exists_jobs' => $already_exists_jobs,
-			'failed_jobs'         => $failed_jobs,
-			'running_jobs'        => $running_jobs,
-			'pending_jobs'        => $pending_jobs,
-			'skipped_jobs'        => $skipped_jobs,
-			'total_strings'       => $total_strings,
-			'completed_strings'   => $completed_strings,
-			'pending_strings'     => $pending_strings,
-			'items'               => $items,
+			'success'              => true,
+			'batch_id'             => $batch_id,
+			'overall_status'       => $overall_status,
+			'progress_percent'     => $overall_progress,
+			'current_status'       => $current_status,
+			'total_jobs'           => $total_jobs,
+			'completed_jobs'       => $completed_jobs,
+			'already_exists_jobs'  => $already_exists_jobs,
+			'failed_jobs'          => $failed_jobs,
+			'running_jobs'         => $running_jobs,
+			'retrying_jobs'        => $retrying_jobs,
+			'total_retry_requests' => $total_retry_requests,
+			'pending_jobs'         => $pending_jobs,
+			'skipped_jobs'         => $skipped_jobs,
+			'total_strings'        => $total_strings,
+			'completed_strings'    => $completed_strings,
+			'pending_strings'      => $pending_strings,
+			'items'                => $items,
 		);
 	}
 

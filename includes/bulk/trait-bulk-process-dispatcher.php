@@ -1076,6 +1076,7 @@ trait Bulk_Process_Dispatcher_Trait {
 		$defaults = array(
 			'worker_requests_total'    => 0,
 			'worker_requests_by_batch' => array(),
+			'retry_job_ids_by_batch'   => array(),
 			'lock_contentions'         => 0,
 			'loopback_kicks'           => 0,
 			'loopback_failures'        => 0,
@@ -1093,6 +1094,38 @@ trait Bulk_Process_Dispatcher_Trait {
 
 		$stored = get_option( self::DIAGNOSTICS_OPTION, array() );
 		return is_array( $stored ) ? array_merge( $defaults, $stored ) : $defaults;
+	}
+
+	/**
+	 * Record a unique retried job ID against its batch so retry totals are never double-counted.
+	 *
+	 * @param string $batch_id Batch ID.
+	 * @param int    $job_id   Queue job ID.
+	 * @return void
+	 */
+	private static function record_batch_retry_job( string $batch_id, int $job_id ): void {
+		if ( '' === $batch_id || $job_id <= 0 ) {
+			return;
+		}
+
+		$diag = self::get_diagnostics();
+		if ( ! isset( $diag['retry_job_ids_by_batch'] ) || ! is_array( $diag['retry_job_ids_by_batch'] ) ) {
+			$diag['retry_job_ids_by_batch'] = array();
+		}
+		if ( ! isset( $diag['retry_job_ids_by_batch'][ $batch_id ] ) || ! is_array( $diag['retry_job_ids_by_batch'][ $batch_id ] ) ) {
+			$diag['retry_job_ids_by_batch'][ $batch_id ] = array();
+		}
+
+		if ( isset( $diag['retry_job_ids_by_batch'][ $batch_id ][ $job_id ] ) ) {
+			return;
+		}
+
+		$diag['retry_job_ids_by_batch'][ $batch_id ][ $job_id ] = true;
+		if ( count( $diag['retry_job_ids_by_batch'] ) > 20 ) {
+			$diag['retry_job_ids_by_batch'] = array_slice( $diag['retry_job_ids_by_batch'], -20, null, true );
+		}
+
+		update_option( self::DIAGNOSTICS_OPTION, $diag, false );
 	}
 
 	/**
@@ -1319,6 +1352,8 @@ trait Bulk_Process_Dispatcher_Trait {
 		$is_retranslation        = $existing_target_post_id > 0 && $existing_target_post_id !== $post_id;
 		$retry_meta              = self::get_job_retry_meta( $job_id );
 		$attempt                 = (int) ( $retry_meta['attempts'] ?? 0 ) + 1;
+		$is_retry_attempt        = ( (int) ( $retry_meta['attempts'] ?? 0 ) > 0 || (int) ( $retry_meta['rate_limit_failures'] ?? 0 ) > 0 );
+		$retry_attempt_num       = max( (int) ( $retry_meta['attempts'] ?? 0 ), (int) ( $retry_meta['rate_limit_failures'] ?? 0 ) );
 
 		// Double-check: if queue post is more than 1 day old, fail it immediately and do not translate.
 		$created_ts = ! empty( $job['created_at'] ) ? strtotime( $job['created_at'] . ' UTC' ) : 0;
@@ -1340,12 +1375,20 @@ trait Bulk_Process_Dispatcher_Trait {
 			return null;
 		}
 
+		$claim_status = $is_retry_attempt
+			? sprintf(
+				/* translators: %d: Retry attempt number. */
+				__( 'Retry attempt #%d in progress...', 'translatesense' ),
+				$retry_attempt_num
+			)
+			: ( $is_retranslation ? 'Preparing existing translation update...' : 'Extracting strings...' );
+
 		// Atomically claim and mark as running.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$claimed = $wpdb->query(
 			$wpdb->prepare(
 				"UPDATE {$table} SET status = 'running', progress_status = %s, updated_at = %s WHERE id = %d AND status = 'pending'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$is_retranslation ? 'Preparing existing translation update...' : 'Extracting strings...',
+				$claim_status,
 				gmdate( 'Y-m-d H:i:s' ),
 				$job_id
 			)
@@ -1477,17 +1520,24 @@ trait Bulk_Process_Dispatcher_Trait {
 				$job_id,
 				array(
 					'total_strings'   => $total_str,
-					'progress_status' => $is_retranslation
+					'progress_status' => $is_retry_attempt
 						? sprintf(
-							/* translators: %d: Number of strings. */
-							__( 'Updating existing translation (%d strings)...', 'translatesense' ),
+							/* translators: 1: retry attempt number, 2: number of strings found */
+							__( 'Retry attempt #%1$d in progress (%2$d strings)...', 'translatesense' ),
+							$retry_attempt_num,
 							$total_str
 						)
-						: sprintf(
-							/* translators: %d: Number of strings found. */
-							__( 'Translating strings (%d found)...', 'translatesense' ),
-							$total_str
-						),
+						: ( $is_retranslation
+							? sprintf(
+								/* translators: %d: Number of strings. */
+								__( 'Updating existing translation (%d strings)...', 'translatesense' ),
+								$total_str
+							)
+							: sprintf(
+								/* translators: %d: Number of strings found. */
+								__( 'Translating strings (%d found)...', 'translatesense' ),
+								$total_str
+							) ),
 					'sent_data'       => wp_json_encode( $strings_to_send, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
 					'updated_at'      => gmdate( 'Y-m-d H:i:s' ),
 				)
@@ -1663,7 +1713,7 @@ trait Bulk_Process_Dispatcher_Trait {
 				$classification = self::classify_job_failure( $e, $last_wp_error );
 				$error_category = $classification['category'];
 				$is_rate_limit  = ( 'rate_limit' === $error_category );
-				$max_attempts   = $is_rate_limit ? 10 : self::get_max_retry_attempts();
+				$max_attempts   = self::get_max_retry_attempts();
 
 				if ( $is_rate_limit ) {
 					self::increment_diagnostic_counter( 'rate_limit_responses' );
@@ -1683,6 +1733,7 @@ trait Bulk_Process_Dispatcher_Trait {
 						$error_category,
 						$consecutive_rl
 					);
+					self::record_batch_retry_job( $batch_id, $job_id );
 
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 					$wpdb->update(
@@ -1691,14 +1742,15 @@ trait Bulk_Process_Dispatcher_Trait {
 							'status'          => 'pending',
 							'progress_status' => $is_rate_limit
 								? sprintf(
-									/* translators: 1: consecutive retry count, 2: delay in seconds */
-									__( 'Rate limit reached; retrying (#%1$d) after %2$ds...', 'translatesense' ),
+									/* translators: 1: consecutive retry count, 2: max retry attempts, 3: delay in seconds */
+									__( 'Request failed. Retrying (#%1$d/%2$d) after %3$ds...', 'translatesense' ),
 									$consecutive_rl,
+									$max_attempts,
 									$backoff
 								)
 								: sprintf(
 									/* translators: 1: next attempt number, 2: max attempts, 3: delay in seconds */
-									__( 'Retrying (%1$d/%2$d) after %3$ds...', 'translatesense' ),
+									__( 'Request failed. Retrying (%1$d/%2$d) after %3$ds...', 'translatesense' ),
 									$attempt + 1,
 									$max_attempts,
 									$backoff
