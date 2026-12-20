@@ -186,7 +186,7 @@ class Utils {
 			}
 
 			// Every existing id is enabled (overrides/extends the legacy map).
-			$provider_map = $existing + $provider_map; // see note below
+			$provider_map = $existing + $provider_map; // see note below.
 			$needs_update = true;
 		} else {
 			foreach ( $raw_enabled as $provider_id => $is_enabled ) {
