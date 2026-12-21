@@ -4378,6 +4378,25 @@ class Rest_Api {
 			}
 		}
 
+		if ( isset( $job->batch_id ) && isset( $clean_data['status'], $clean_data['progress_status'] ) && 'cancelled' === $clean_data['status'] && 'Cancelled by user' === $clean_data['progress_status'] ) {
+			$update_status = Bulk_Process::update_batch_status(
+				$job->batch_id,
+				$clean_data['status'],
+				$clean_data['progress_status']
+			);
+
+			if ( is_wp_error( $update_status ) ) {
+				return $update_status;
+			}
+
+			return rest_ensure_response(
+				array(
+					'success' => (bool) $update_status,
+					'job_id'  => $job_id,
+				)
+			);
+		}
+
 		$updated = Bulk_Process::update_job(
 			$job_id,
 			$clean_data
