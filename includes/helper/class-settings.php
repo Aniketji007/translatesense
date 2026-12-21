@@ -44,7 +44,7 @@ class Settings {
 	 *
 	 * @var string
 	 */
-	private $settings_version = '1';
+	private $settings_version = '1.0.0';
 
 	/**
 	 * In-memory cache of the complete settings array.
