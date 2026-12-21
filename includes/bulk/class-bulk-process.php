@@ -1493,6 +1493,108 @@ class Bulk_Process {
 		);
 	}
 
+
+	/**
+	 * Stop or update all pending and running jobs for a batch.
+	 *
+	 * @param string $batch_id       Batch ID.
+	 * @param string $status         New job status.
+	 * @param string $status_message Status message.
+	 * @return array|WP_Error
+	 */
+	public static function update_batch_status(
+		string $batch_id,
+		$status = 'cancelled',
+		$status_message = ''
+	) {
+		global $wpdb;
+
+		$table = self::get_table_name();
+
+		// Validate batch ID.
+		$batch_id = sanitize_text_field( $batch_id );
+
+		if ( '' === $batch_id ) {
+			return new WP_Error(
+				'invalid_parameters',
+				__( 'Invalid batch ID provided.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		// Validate status.
+		$valid_job_status = array(
+			'pending',
+			'running',
+			'retrying',
+			'waiting',
+			'completed',
+			'failed',
+			'skipped',
+			'cancelled',
+		);
+
+		$status = sanitize_key( $status );
+
+		if ( ! in_array( $status, $valid_job_status, true ) ) {
+			return new WP_Error(
+				'invalid_status',
+				__( 'Invalid job status provided.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$status_message = sanitize_text_field( $status_message );
+		$now            = current_time( 'mysql', true );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$update_count = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = %s, progress_status = %s, updated_at = %s WHERE batch_id = %s AND status != %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$status,
+				$status_message,
+				$now,
+				$batch_id,
+				$status
+			)
+		);
+
+		if ( false === $update_count ) {
+			return new WP_Error(
+				'database_update_failed',
+				__( 'Unable to update batch status.', 'translatesense' ),
+				array( 'status' => 500 )
+			);
+		}
+
+		// Check whether the batch exists if no rows were updated.
+		if ( 0 === (int) $update_count ) {
+			$batch_exists = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT id FROM {$table} WHERE batch_id = %s LIMIT 1", // // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$batch_id
+				)
+			);
+
+			if ( null === $batch_exists ) {
+				return new WP_Error(
+					'batch_not_found',
+					__( 'Batch not found.', 'translatesense' ),
+					array( 'status' => 404 )
+				);
+			}
+		}
+
+		return array(
+			'success'        => true,
+			'message'        => __( 'Batch status updated successfully.', 'translatesense' ),
+			'batch_id'       => $batch_id,
+			'status'         => $status,
+			'status_message' => $status_message,
+			'update_count'   => (int) $update_count,
+		);
+	}
+
 	/**
 	 * Skip pending and record cancellation for running background translations of a specific post in a batch.
 	 *
