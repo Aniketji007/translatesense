@@ -262,8 +262,8 @@ function createBulkRunState(jobsList = []) {
 async function handleExpiredBulkJob(job, index, state, context) {
   const postId = String(job.post_id);
   const targetLang = String(job.target_language);
-  const errorMessage = __('Translation job expired: queued for more than 1 day.', 'translatesense');
-  const progressStatus = __('Failed: Job expired (more than 1 day old)', 'translatesense');
+  const errorMessage = 'Translation job expired: queued for more than 1 day.';
+  const progressStatus = 'Failed: Job expired (more than 1 day old)';
 
   state.failedCount += 1;
   state.runningJobs[index].status = 'failed';
@@ -714,7 +714,7 @@ async function processBulkTranslationJob(job, index, state, runOptions, context)
   } catch (error) {
     if (isAbortError(error) || signal?.aborted || (typeof isCancelled === 'function' && isCancelled())) {
       state.runningJobs[index].status = 'cancelled';
-      const cancelledStatus = __('Cancelled by user', 'translatesense');
+      const cancelledStatus = 'Cancelled by user';
 
       if (useBrowserAi) {
         updateBulkJob(
@@ -738,11 +738,11 @@ async function processBulkTranslationJob(job, index, state, runOptions, context)
     state.failedCount += 1;
     state.runningJobs[index].status = 'failed';
 
-    const errorMessage = error?.message || __('Translation failed.', 'translatesense');
+    const errorMessage = error?.message || 'Translation failed.';
 
     updateBulkJobData = {
       status: 'failed',
-      progress_status: sprintf( /* translators: %s: Error message. */ __('Failed: %s', 'translatesense'), errorMessage),
+      progress_status: 'Failed: ' + errorMessage,
       error_message: errorMessage,
       total_strings: rawStrings.length || 0,
       time_take: Math.round(performance.now() - jobStartTime),
