@@ -281,6 +281,15 @@ class Bulk_Process {
 		$cutoff_mysql     = gmdate( 'Y-m-d H:i:s', $cutoff );
 		$target_languages = array_values( array_unique( $target_languages ) );
 
+		$unused_job_response_keys = array(
+			'batch_id'     => true,
+			'item_type'    => true,
+			'created_by'   => true,
+			'sent_data'    => true,
+			'receive_data' => true,
+			'updated_at'   => true,
+		);
+
 		foreach ( $post_ids as $p_id ) {
 			$item_id          = (int) $p_id;
 			$source_term      = $is_term ? get_term( $item_id, $subtype ) : null;
@@ -455,7 +464,7 @@ class Bulk_Process {
 				// queue jobs because there is no work left for the batch to process.
 
 				if ( 'already_exists' === $job_status ) {
-					$created_jobs[] = array_merge( $insert_data, $temp_data );
+					$created_jobs[] = array_diff_key( array_merge( $insert_data, $temp_data ), $unused_job_response_keys );
 					continue;
 				}
 
@@ -474,12 +483,10 @@ class Bulk_Process {
 				}
 
 				$insert_data['id']              = $job_id;
-				$insert_data['subtype']         = $item_subtype;
 				$insert_data['source_edit_url'] = $source_edit_url;
 				$insert_data['created_at']      = str_replace( ' ', 'T', $now_utc ) . 'Z';
-				$insert_data['updated_at']      = str_replace( ' ', 'T', $now_utc ) . 'Z';
 
-				$created_jobs[] = array_merge( $insert_data, $temp_data );
+				$created_jobs[] = array_diff_key( array_merge( $insert_data, $temp_data ), $unused_job_response_keys );
 			}
 		}
 
@@ -490,15 +497,8 @@ class Bulk_Process {
 		}
 
 		return array(
-			'batch_id'   => $batch_id,
-			'type'       => $type,
-			'subtype'    => $subtype,
-			'total_jobs' => count( $created_jobs ),
-			'notice'     => empty( $created_jobs ) ? __( 'No new translation jobs were added. The selected items may already be translated or could not be queued.', 'translatesense' ) : '',
-			'jobs'       => $created_jobs,
-			'post_ids'   => $post_ids,
-			'is_backend' => $is_backend,
-			'provider'   => $provider,
+			'batch_id' => $batch_id,
+			'jobs'     => $created_jobs,
 		);
 	}
 
@@ -1202,7 +1202,6 @@ class Bulk_Process {
 
 		if ( empty( $rows ) ) {
 			return array(
-				'success'              => true,
 				'batch_id'             => $batch_id,
 				'overall_status'       => 'completed',
 				'progress_percent'     => 100,
@@ -1210,15 +1209,9 @@ class Bulk_Process {
 				'total_jobs'           => 0,
 				'completed_jobs'       => 0,
 				'already_exists_jobs'  => 0,
-				'failed_jobs'          => 0,
-				'running_jobs'         => 0,
 				'retrying_jobs'        => 0,
 				'total_retry_requests' => 0,
-				'pending_jobs'         => 0,
 				'skipped_jobs'         => 0,
-				'total_strings'        => 0,
-				'completed_strings'    => 0,
-				'pending_strings'      => 0,
 				'items'                => array(),
 			);
 		}
@@ -1229,7 +1222,6 @@ class Bulk_Process {
 		$failed_jobs          = 0;
 		$running_jobs         = 0;
 		$retrying_jobs        = 0;
-		$pending_jobs         = 0;
 		$skipped_jobs         = 0;
 		$active_retry_running = 0;
 
@@ -1242,9 +1234,6 @@ class Bulk_Process {
 		foreach ( $batch_retry_job_ids as $r_jid => $unused_flag ) {
 			$unique_retry_job_ids[ (int) $r_jid ] = true;
 		}
-
-		$total_strings     = 0;
-		$completed_strings = 0;
 
 		$items = array();
 
@@ -1288,15 +1277,10 @@ class Bulk_Process {
 				++$running_jobs;
 			} elseif ( 'skipped' === $status ) {
 				++$skipped_jobs;
-			} else {
-				++$pending_jobs;
 			}
 
 			$t_str = (int) $row['total_strings'];
 			$c_str = (int) $row['completed_strings'];
-
-			$total_strings     += $t_str;
-			$completed_strings += $c_str;
 
 			$target_post_id = (int) $row['target_post_id'];
 			if ( $is_taxonomy ) {
@@ -1363,9 +1347,6 @@ class Bulk_Process {
 
 			$items[] = array(
 				'id'                   => (int) $row['id'],
-				'batch_id'             => $row['batch_id'],
-				'item_type'            => $row_type,
-				'subtype'              => $is_taxonomy ? ( $term_taxonomy ?? '' ) : ( $post ? $post->post_type : '' ),
 				'post_id'              => $post_id,
 				'post_title'           => $post_title,
 				'target_language'      => $row['target_language'],
@@ -1382,7 +1363,6 @@ class Bulk_Process {
 				'progress_percent'     => $item_progress,
 				'total_strings'        => $t_str,
 				'completed_strings'    => $c_str,
-				'pending_strings'      => max( 0, $t_str - $c_str ),
 				'total_characters'     => $t_chars,
 				'completed_characters' => $c_chars,
 				'target_post_id'       => $target_post_id,
@@ -1391,18 +1371,13 @@ class Bulk_Process {
 				'source_edit_url'      => $source_edit_url,
 				'view_url'             => $view_url,
 				'error_message'        => $row['error_message'],
-				'sent_data'            => ! empty( $row['sent_data'] ) ? json_decode( $row['sent_data'], true ) : null,
-				'receive_data'         => ! empty( $row['receive_data'] ) ? json_decode( $row['receive_data'], true ) : null,
 				'created_at'           => ! empty( $row['created_at'] ) ? str_replace( ' ', 'T', (string) $row['created_at'] ) . 'Z' : '',
-				'updated_at'           => ! empty( $row['updated_at'] ) ? str_replace( ' ', 'T', (string) $row['updated_at'] ) . 'Z' : '',
 			);
 
 		}
 
 		$total_jobs           = count( $items );
 		$total_retry_requests = count( $unique_retry_job_ids );
-
-		$pending_strings = max( 0, $total_strings - $completed_strings );
 
 		// Calculate overall batch progress percentage (post-weighted: each post contributes equally).
 		$overall_progress = 0;
@@ -1472,7 +1447,6 @@ class Bulk_Process {
 		}
 
 		return array(
-			'success'              => true,
 			'batch_id'             => $batch_id,
 			'overall_status'       => $overall_status,
 			'progress_percent'     => $overall_progress,
@@ -1480,15 +1454,9 @@ class Bulk_Process {
 			'total_jobs'           => $total_jobs,
 			'completed_jobs'       => $completed_jobs,
 			'already_exists_jobs'  => $already_exists_jobs,
-			'failed_jobs'          => $failed_jobs,
-			'running_jobs'         => $running_jobs,
 			'retrying_jobs'        => $retrying_jobs,
 			'total_retry_requests' => $total_retry_requests,
-			'pending_jobs'         => $pending_jobs,
 			'skipped_jobs'         => $skipped_jobs,
-			'total_strings'        => $total_strings,
-			'completed_strings'    => $completed_strings,
-			'pending_strings'      => $pending_strings,
 			'items'                => $items,
 		);
 	}

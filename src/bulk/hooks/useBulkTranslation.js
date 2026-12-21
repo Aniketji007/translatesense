@@ -263,13 +263,11 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
             postTitle: item.post_title || `${prefix} #${item.post_id}`,
             provider: item.provider || batchData.provider || 'openai',
             sourceEditUrl: item.source_edit_url || '',
-            itemSubtype: item.subtype || '',
             translations: {},
           };
         }
         if (item.post_title) updated[pId].postTitle = item.post_title;
         if (item.source_edit_url) updated[pId].sourceEditUrl = item.source_edit_url;
-        if (item.subtype) updated[pId].itemSubtype = item.subtype;
 
         updated[pId].translations[tLang] = {
           targetLang: item.target_language,
@@ -791,7 +789,6 @@ export function useBulkTranslation(initialPostIds = [], options = {}) {
 
       populateMapFromBatch(
         {
-          subtype: batchRes.subtype || subtype,
           provider: selectedProvider,
           items: batchJobs,
         },

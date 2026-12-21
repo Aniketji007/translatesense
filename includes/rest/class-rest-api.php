@@ -3993,6 +3993,9 @@ class Rest_Api {
 			}
 		}
 
+		// sync_warnings is kept in Base_Builder::translate_post() for the background
+		unset( $result['sync_warnings'] );
+
 		return rest_ensure_response( $result );
 	}
 
