@@ -426,7 +426,8 @@
     args = args || {};
     const rawItems = Array.isArray(args.items) ? args.items : [];
     const targetLang = args.targetLang;
-    let sourceLang = TranslateSenseGoogleLanguageHelper.formatCode(args.sourceLang || 'en') || 'en';
+    const sourceLang = TranslateSenseGoogleLanguageHelper.formatCode(args.sourceLang || 'en') || 'en';
+    const formattedTargetLang = TranslateSenseGoogleLanguageHelper.formatCode(targetLang) || 'en';
 
     const signal = args.signal || null;
     const destroyModal = args.destroyModal || false;
@@ -499,7 +500,7 @@
 
       const unTranslatedString = [];
 
-      await modal.startCellTranslation(rawItems, onProgressCallback, unTranslatedString);
+      await modal.startCellTranslation(rawItems, onProgressCallback, (sourceLang === targetLang || sourceLang === formattedTargetLang), unTranslatedString);
 
       if (unTranslatedString.length > 0) {
 
@@ -524,6 +525,7 @@
         await modal.translatePlaceholderCells(
           unTranslatedString,
           onProgressCallback,
+          (sourceLang === targetLang || sourceLang === formattedTargetLang),
           this.prepareCellContent.bind(this)
         );
       }
