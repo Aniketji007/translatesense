@@ -340,12 +340,14 @@
     let matchedOption = findOption();
 
     // Handle source and target language conflicts.
-    if ([targetLang, formattedTarget].includes(sourceLang)) {
+    if ([targetLang, formattedTarget].includes(sourceLang) && !matchedOption) {
       const tempSource = TranslateSenseGoogleLanguageHelper.getAllLang()
         .find(item => item !== sourceLang);
 
       if (tempSource) {
         await this.selectLanguage(languageSelect, tempSource, sourceLang);
+
+        await new Promise(resolve => setTimeout(resolve, 2000));
 
         matchedOption = findOption();
       }
