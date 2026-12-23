@@ -703,8 +703,24 @@
 
     // If Translator API exists without availability method, treat as available
     const translatorApi = getTranslateSenseTranslatorApi();
-    if (translatorApi) {
-      return returnWithCache({ available: true });
+
+    if (!translatorApi) {
+      return returnWithCache({
+        available: false,
+        reasonTitle: getTranslateSenseAiReasonTitle('translation-api-not-available'),
+        reason: reason,
+        reasonHTML: buildTranslateSenseAiReasonHtml('translation-api-not-available', {
+          browserType,
+          browserName: browserInfo.name,
+          scheme: browserInfo.scheme,
+          sourceLanguage,
+          targetLanguage,
+          reason
+        }),
+        actionHtml: getTranslateSenseAiActionHtml('setup', browserType),
+        noticeType: 'warning',
+        type: 'translation-api-not-available'
+      })
     }
 
     const sourceLanguage = TranslateSenseLanguageHelper.formatCode(sourceLang);
@@ -1087,7 +1103,7 @@
         return results;
       },
 
-      destroy: function () {}
+      destroy: function () { }
     });
   }
 
