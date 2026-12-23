@@ -240,8 +240,8 @@ export function PllStringsApp() {
                       <span className="ts-info-icon" aria-hidden="true">ℹ️</span>
                       <span>
                         {scope === 'missing_all'
-                          ? __('Targeting missing Polylang string translations. Choose target language(s) to translate into:', 'translatesense')
-                          : __('Targeting all registered Polylang strings. Choose target language(s) to translate into:', 'translatesense')}
+                          ? __('Targeting missing Polylang string translations. Choose one or more target languages for translation.', 'translatesense')
+                          : __('Targeting all registered Polylang strings. Choose one or more target languages for translation.', 'translatesense')}
                       </span>
                     </div>
                   }
