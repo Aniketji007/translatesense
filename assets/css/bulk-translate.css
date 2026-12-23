@@ -1465,8 +1465,20 @@ button.ts-error-detail-btn:hover {
 .ts-bulk-unified-body {
   display: inline-flex;
   flex-direction: column;
-  overflow: hidden;
+  overflow: hidden auto;
   padding-inline: 24px;
+}
+
+.ts-bulk-unified-body::-webkit-scrollbar {
+  width: 5px;
+}
+.ts-bulk-unified-body::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+.ts-bulk-unified-body::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 4px;
 }
 
 .ts-bulk-columns {
