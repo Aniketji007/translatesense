@@ -944,11 +944,6 @@ class Rest_Api {
 							return is_array( $value ) && ! empty( $value );
 						},
 					),
-					'page_params'      => array(
-						'required' => false,
-						'type'     => 'object',
-						'default'  => array(),
-					),
 				),
 			)
 		);
@@ -5393,11 +5388,8 @@ class Rest_Api {
 		$target_languages = ( is_array( $params ) && isset( $params['target_languages'] ) && is_array( $params['target_languages'] ) )
 			? $params['target_languages']
 			: (array) $request->get_param( 'target_languages' );
-		$page_params      = ( is_array( $params ) && isset( $params['page_params'] ) && is_array( $params['page_params'] ) )
-			? $params['page_params']
-			: array();
 
-		$result = Polylang_Strings::retrieve_strings( $scope, $target_languages, $page_params );
+		$result = Polylang_Strings::retrieve_strings( $scope, $target_languages );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}

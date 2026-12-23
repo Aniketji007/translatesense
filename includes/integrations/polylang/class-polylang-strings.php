@@ -181,66 +181,7 @@ class Polylang_Strings {
 	const SUPPORTED_SCOPES = array(
 		'all',
 		'missing_all',
-		'current_page',
-		'missing_current_page',
 	);
-
-	/**
-	 * Filter, sort, and paginate registered strings to mirror Polylang's PLL_Table_String::prepare_items().
-	 *
-	 * @param array $registered  All registered Polylang strings.
-	 * @param array $page_params Query params from the current strings admin URL (group, s, orderby, order, paged).
-	 * @param array $mo_by_lang  Imported PLL_MO instances keyed by language slug.
-	 * @return array
-	 */
-	private static function get_current_page_candidates( array $registered, array $page_params, array $mo_by_lang ): array {
-		$data = $registered;
-
-		$group = isset( $page_params['group'] ) ? sanitize_text_field( (string) $page_params['group'] ) : '';
-		if ( '' !== $group && '-1' !== $group ) {
-			$data = wp_list_filter( $data, array( 'context' => $group ) );
-		}
-
-		$search = isset( $page_params['s'] ) ? trim( sanitize_text_field( (string) $page_params['s'] ) ) : '';
-		if ( '' !== $search ) {
-			$matched_translations = array();
-			foreach ( $mo_by_lang as $mo ) {
-				foreach ( wp_list_pluck( $mo->entries, 'translations' ) as $orig => $trans ) {
-					if ( isset( $trans[0] ) && false !== stripos( (string) $trans[0], $search ) ) {
-						$matched_translations[ $orig ] = true;
-					}
-				}
-			}
-
-			foreach ( $data as $key => $row ) {
-				$name   = isset( $row['name'] ) ? (string) $row['name'] : '';
-				$string = isset( $row['string'] ) ? (string) $row['string'] : '';
-				if ( false === stripos( $name, $search ) && false === stripos( $string, $search ) && ! isset( $matched_translations[ $string ] ) ) {
-					unset( $data[ $key ] );
-				}
-			}
-		}
-
-		$orderby = isset( $page_params['orderby'] ) ? sanitize_key( (string) $page_params['orderby'] ) : '';
-		$order   = ( isset( $page_params['order'] ) && 'desc' === strtolower( (string) $page_params['order'] ) ) ? 'desc' : 'asc';
-		if ( in_array( $orderby, array( 'string', 'name', 'context' ), true ) ) {
-			uasort(
-				$data,
-				static function ( $a, $b ) use ( $orderby, $order ): int {
-					$cmp = strcmp( (string) ( $a[ $orderby ] ?? '' ), (string) ( $b[ $orderby ] ?? '' ) );
-					return 'asc' === $order ? $cmp : -$cmp;
-				}
-			);
-		}
-
-		$per_page = (int) get_user_meta( get_current_user_id(), 'pll_strings_per_page', true );
-		if ( $per_page < 1 ) {
-			$per_page = 20;
-		}
-		$paged = isset( $page_params['paged'] ) ? max( 1, absint( $page_params['paged'] ) ) : 1;
-
-		return array_slice( $data, ( $paged - 1 ) * $per_page, $per_page, true );
-	}
 
 	/**
 	 * Retrieve registered Polylang strings and existing translations for the requested scope.
@@ -248,12 +189,11 @@ class Polylang_Strings {
 	 * Loads PLL_MO only for selected target languages and evaluates missing translations
 	 * independently for each (string_key, target_language) pair.
 	 *
-	 * @param string   $scope            One of: all, missing_all, current_page, missing_current_page.
+	 * @param string   $scope            One of: all, missing_all.
 	 * @param string[] $target_languages Selected target language slugs.
-	 * @param array    $page_params      Optional current-page query params (group, s, orderby, order, paged).
 	 * @return array|WP_Error
 	 */
-	public static function retrieve_strings( string $scope, array $target_languages, array $page_params = array() ) {
+	public static function retrieve_strings( string $scope, array $target_languages ) {
 		if ( ! class_exists( '\PLL_Admin_Strings' ) || ! class_exists( '\PLL_MO' ) ) {
 			return new WP_Error(
 				'polylang_unavailable',
@@ -295,8 +235,7 @@ class Polylang_Strings {
 		}
 
 		$registered      = \PLL_Admin_Strings::get_strings();
-		$is_current_page = ( 'current_page' === $scope || 'missing_current_page' === $scope );
-		$is_missing_only = ( 'missing_all' === $scope || 'missing_current_page' === $scope );
+		$is_missing_only = ( 'missing_all' === $scope );
 		$lang_slugs      = array_keys( $selected_langs );
 
 		// Import each selected target language's MO data once.
@@ -307,13 +246,7 @@ class Polylang_Strings {
 			$mo_by_lang[ $slug ] = $mo;
 		}
 
-		// Build candidate map from explicit keys, backend page params, or all registered strings.
-		$candidates = array();
-		if ( $is_current_page ) {
-				$candidates = self::get_current_page_candidates( $registered, $page_params, $mo_by_lang );
-		} else {
-			$candidates = $registered;
-		}
+		$candidates = $registered;
 
 		$strings_out   = array();
 		$languages_out = array();

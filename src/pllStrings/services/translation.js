@@ -9,14 +9,13 @@ import { ENDPOINTS } from '../../services/api/endpoints';
  * Retrieve registered Polylang strings and existing translations by scope from the backend.
  *
  * @param {Object} payload
- * @param {'all'|'missing_all'|'current_page'|'missing_current_page'} payload.scope
+ * @param {'all'|'missing_all'} payload.scope
  * @param {string[]} payload.targetLanguages
- * @param {Object} [payload.pageParams={}]
  * @param {AbortSignal} [signal]
  * @returns {Promise<{ scope: string, strings: Object, languages: Object, meta: Object, total_strings: number, missing_pairs: number }>}
  */
 export async function retrievePolylangStrings(
-  { scope, targetLanguages, pageParams = {} },
+  { scope, targetLanguages },
   signal
 ) {
   return await apiRequest(ENDPOINTS.PLL_STRINGS_RETRIEVE, {
@@ -25,7 +24,6 @@ export async function retrievePolylangStrings(
     data: {
       scope,
       target_languages: targetLanguages,
-      page_params: pageParams,
     },
   });
 }

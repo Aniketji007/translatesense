@@ -24,16 +24,6 @@ const SCOPE_OPTIONS = [
     label: __('All Strings', 'translatesense'),
     description: __('Translate all registered Polylang strings.', 'translatesense'),
   },
-  {
-    value: 'current_page',
-    label: __('Strings Visible on Current Page', 'translatesense'),
-    description: __('Translate all strings displayed on the current Polylang page.', 'translatesense'),
-  },
-  {
-    value: 'missing_current_page',
-    label: __('Missing Translations on Current Page', 'translatesense'),
-    description: __('Translate only current-page strings missing translations in selected languages.', 'translatesense'),
-  },
 ];
 
 export function PllStringsApp() {
@@ -130,9 +120,6 @@ export function PllStringsApp() {
     };
   }, [openSelectionModal]);
 
-  const isCurrentPageScope =
-    scope === 'current_page' || scope === 'missing_current_page';
-
   const activeProviderTitle = useMemo(() => {
     const found = providers.find((p) => p.id === selectedProvider);
     return found ? found.title : selectedProvider.toUpperCase();
@@ -215,8 +202,8 @@ export function PllStringsApp() {
             title={__('Translate Polylang Strings', 'translatesense')}
             subtitle={__('Choose target languages and an AI provider to translate Polylang strings.', 'translatesense')}
             startLabel={__('Start Translation', 'translatesense')}
-            itemCount={isCurrentPageScope ? __('Page', 'translatesense') : __('All', 'translatesense')}
-            itemLabel={isCurrentPageScope ? __('Page Strings', 'translatesense') : __('Registered Strings', 'translatesense')}
+            itemCount={__('All', 'translatesense')}
+            itemLabel={__('Registered Strings', 'translatesense')}
             jobsLabel={__('Translations', 'translatesense')}
             totalJobs={__('Auto', 'translatesense')}
             allLanguages={allLanguages}

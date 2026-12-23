@@ -401,22 +401,7 @@ export function useStringTranslation({ allLanguages = [], defaultLanguage = '' }
       abortRef.current = controller;
       retrievingRef.current = true;
 
-      const isCurrentPageScope =
-        scope === 'current_page' || scope === 'missing_current_page';
-      const isMissingOnly =
-        scope === 'missing_all' || scope === 'missing_current_page';
-
-      let pageParams = {};
-      if (isCurrentPageScope && typeof window !== 'undefined') {
-        const sp = new URLSearchParams(window.location.search);
-        pageParams = {
-          group: sp.get('group') || '',
-          s: sp.get('s') || '',
-          orderby: sp.get('orderby') || '',
-          order: sp.get('order') || '',
-          paged: Number(sp.get('paged')) || 1,
-        };
-      }
+      const isMissingOnly = scope === 'missing_all';
 
       setTargetLanguages(langs);
       setActiveProvider(providerId);
@@ -432,7 +417,6 @@ export function useStringTranslation({ allLanguages = [], defaultLanguage = '' }
           {
             scope,
             targetLanguages: langs,
-            pageParams,
           },
           controller.signal
         );
