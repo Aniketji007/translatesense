@@ -16,7 +16,7 @@ export function ProviderCard({
   const hasErrorModal = isSupported && isSupported.available === false && isSupported.reason;
 
   const handleCardClick = (e) => {
-    if (id === 'chrome_ai' && (badgeType === 'error' || hasErrorModal)) {
+    if ((id === 'chrome_ai' || id === 'google_translate') && (badgeType === 'error' || hasErrorModal)) {
       handleErrorBtnClick(e);
       return;
     }

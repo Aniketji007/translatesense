@@ -3195,10 +3195,13 @@ class Rest_Api {
 
 		global $wpdb;
 
-		$settings = get_option(
+		$raw_settings = get_option(
 			'translatesense_settings',
 			array()
 		);
+		$raw_settings = is_array( $raw_settings ) ? $raw_settings : array();
+
+		$enabled_providers = Utils::get_enabled_providers( $raw_settings );
 
 		$defaults = array(
 			'provider'            => '',
@@ -3206,11 +3209,6 @@ class Rest_Api {
 			'openai_model'        => 'gpt-4o-mini',
 			'gemini_api_key'      => '',
 			'gemini_model'        => 'gemini-3.5-flash-lite',
-			'enabled_providers'   => array(
-				'chrome_ai',
-				'openai',
-				'gemini',
-			),
 			'batch_size'          => 25,
 			'response_timeout'    => 30,
 			'max_tokens'          => 4096,
@@ -3221,13 +3219,14 @@ class Rest_Api {
 		);
 
 		$settings = wp_parse_args(
-			$settings,
+			$raw_settings,
 			$defaults
 		);
 
 		unset( $settings['custom_prompt'], $settings['default_prompt'] );
 
-		$settings['slug_translation'] = Utils::get_slug_translation( $settings );
+		$settings['enabled_providers'] = $enabled_providers;
+		$settings['slug_translation']  = Utils::get_slug_translation( $settings );
 
 		$settings['post_status'] = ( isset( $settings['post_status'] ) && in_array( sanitize_key( (string) $settings['post_status'] ), array( 'publish', 'draft' ), true ) )
 			? sanitize_key( (string) $settings['post_status'] )
@@ -3349,7 +3348,8 @@ class Rest_Api {
 			);
 		}
 
-		$response_settings = $updated;
+		$response_settings                      = $updated;
+		$response_settings['enabled_providers'] = Utils::get_enabled_providers( $updated );
 
 		foreach ( array( 'openai_api_key', 'gemini_api_key' ) as $secret_key ) {
 			$response_settings[ $secret_key ]          = self::mask_api_key( ! empty( $updated[ $secret_key ] ) ? (string) $updated[ $secret_key ] : '' );
@@ -3540,7 +3540,7 @@ class Rest_Api {
 		}
 
 		if ( isset( $input['enabled_providers'] ) && is_array( $input['enabled_providers'] ) ) {
-			$updated['enabled_providers'] = array_values( array_unique( array_filter( array_map( 'sanitize_key', $input['enabled_providers'] ) ) ) );
+			$updated['enabled_providers'] = Utils::format_enabled_providers_map( $input['enabled_providers'] );
 		}
 
 		if ( isset( $input['batch_size'] ) ) {
@@ -3947,12 +3947,6 @@ class Rest_Api {
 			}
 		}
 
-		$in_memory_translations = isset(
-			$params['in_memory_translations']
-		)
-			? $params['in_memory_translations']
-			: array();
-
 		if ( ! $post_id || empty( $target_lang ) ) {
 			return new WP_Error(
 				'invalid_params',
@@ -3973,6 +3967,8 @@ class Rest_Api {
 				array( 'status' => 400 )
 			);
 		}
+
+		$in_memory_translations = isset( $params['in_memory_translations'] ) ? $params['in_memory_translations'] : array();
 
 		$normalized_translations = self::parse_translation_payload( $in_memory_translations, true );
 		if ( is_wp_error( $normalized_translations ) ) {

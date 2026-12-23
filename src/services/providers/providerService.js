@@ -71,20 +71,20 @@ export function isBrowserAiProvider(providerOrId) {
   if (!providerOrId) return false;
 
   if (typeof providerOrId === 'object') {
-    if (providerOrId.category === 'browser') {
+    if (providerOrId.category === 'browser' || providerOrId.category === 'external') {
       return true;
     }
     const id = providerOrId.id || '';
-    return id === 'chrome_ai';
+    return id === 'chrome_ai' || id === 'google_translate';
   }
 
   const id = String(providerOrId);
-  if (id === 'chrome_ai') {
+  if (id === 'chrome_ai' || id === 'google_translate') {
     return true;
   }
 
   const registered = getRegisteredProviders(false).find((provider) => provider.id === id);
-  return Boolean(registered && registered.category === 'browser');
+  return Boolean(registered && (registered.category === 'browser' || registered.category === 'external'));
 }
 
 /**
@@ -118,8 +118,13 @@ export async function getEvaluatedProviders(sourceLang = 'en', targetLang = 'es'
         }
       }
       p.isAvailable = !(p.isSupported && p.isSupported.available === false);
-      p.badgeType = p.isAvailable ? 'on-device' : 'error';
-      p.badgeText = p.isAvailable ? __('On-device', 'translatesense') : __('View Error', 'translatesense');
+      if (p.id === 'google_translate') {
+        p.badgeType = p.isAvailable ? 'ready' : 'error';
+        p.badgeText = p.isAvailable ? __('Free Widget', 'translatesense') : __('View Error', 'translatesense');
+      } else {
+        p.badgeType = p.isAvailable ? 'on-device' : 'error';
+        p.badgeText = p.isAvailable ? __('On-device', 'translatesense') : __('View Error', 'translatesense');
+      }
     } else if (statusMeta.connectors && statusMeta.isProviderInstall) {
       if (!statusMeta.isProviderActive) {
         p.isAvailable = false;

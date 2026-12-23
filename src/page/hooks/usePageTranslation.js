@@ -65,7 +65,7 @@ function applyTranslationResult(list, result, core, providerId, options = {}) {
         providerTranslated: prevValid ? item.providerTranslated : '',
         translated: prevValid ? item.translated : '',
         status: prevValid ? item.status : 'Failed',
-        error: result?.error || __( 'Translation failed or empty', 'translatesense' ),
+        error: result?.error || __('Translation failed or empty', 'translatesense'),
       };
     }
     return item;
@@ -213,8 +213,8 @@ export function usePageTranslation(config = {}) {
       setProgress({
         isOpen: forceRetranslate,
         percent: 0,
-        status: forceRetranslate ? __( 'Preparing strings for re-translation...', 'translatesense' ) : __( 'Extracting strings...', 'translatesense' ),
-        subText: __( 'Initializing translation...', 'translatesense' ),
+        status: forceRetranslate ? __('Preparing strings for re-translation...', 'translatesense') : __('Extracting strings...', 'translatesense'),
+        subText: __('Initializing translation...', 'translatesense'),
         isExtracting: !forceRetranslate,
       });
 
@@ -267,7 +267,7 @@ export function usePageTranslation(config = {}) {
         } catch (err) {
           setProgress({ isOpen: false, percent: 0, status: '', subText: '', isExtracting: false });
           setIsReviewModalOpen(false);
-          alert(sprintf( /* translators: %s: Error message. */ __( 'Extraction Error: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ));
+          alert(sprintf( /* translators: %s: Error message. */ __('Extraction Error: %s', 'translatesense'), err.message || __('Unknown error', 'translatesense')));
           return;
         }
       }
@@ -323,8 +323,8 @@ export function usePageTranslation(config = {}) {
       setProgress({
         isOpen: true,
         percent: 0,
-        status: __( 'Translating strings...', 'translatesense' ),
-        subText: sprintf( /* translators: %s: Total number of strings. */ __( '0 of %s strings translated', 'translatesense' ), total ),
+        status: __('Translating strings...', 'translatesense'),
+        subText: sprintf( /* translators: %s: Total number of strings. */ __('0 of %s strings translated', 'translatesense'), total),
         isExtracting: false,
       });
 
@@ -348,6 +348,8 @@ export function usePageTranslation(config = {}) {
               sourceLang: sourceLang || 'en',
               targetLang,
               postId,
+              destroyWidget: true,
+              destroyModal: true
             },
             (result) => {
               trackedStrings = applyTranslationResult(trackedStrings, result, core, prov, {
@@ -368,8 +370,8 @@ export function usePageTranslation(config = {}) {
               setProgress({
                 isOpen: true,
                 percent: percentage,
-                status: sprintf( /* translators: %s: Progress percentage. */ __( 'Translating strings... (%s%%)', 'translatesense' ), percentage ),
-                subText: sprintf( /* translators: 1: Number of translated strings, 2: Total number of strings. */ __( '%1$s of %2$s strings translated', 'translatesense' ), completedCountNow, total ),
+                status: sprintf( /* translators: %s: Progress percentage. */ __('Translating strings... (%s%%)', 'translatesense'), percentage),
+                subText: sprintf( /* translators: 1: Number of translated strings, 2: Total number of strings. */ __('%1$s of %2$s strings translated', 'translatesense'), completedCountNow, total),
                 isExtracting: false,
               });
             }
@@ -406,8 +408,8 @@ export function usePageTranslation(config = {}) {
           setProgress({
             isOpen: true,
             percent: 100,
-            status: __( '✓ Translation Completed (100%)', 'translatesense' ),
-            subText: sprintf( /* translators: %s: Total number of strings. */ __( 'All %s strings translated successfully!', 'translatesense' ), total ),
+            status: __('✓ Translation Completed (100%)', 'translatesense'),
+            subText: sprintf( /* translators: %s: Total number of strings. */ __('All %s strings translated successfully!', 'translatesense'), total),
             isExtracting: false,
           });
           lastCompletedProviderRef.current = prov;
@@ -417,8 +419,8 @@ export function usePageTranslation(config = {}) {
           setProgress({
             isOpen: true,
             percent: finalPct,
-            status: sprintf( /* translators: %1$s: Completed count, %2$s: Total number of strings. */ __( 'Translation Completed (%1$s/%2$s)', 'translatesense' ), completedCount, total ),
-            subText: sprintf( /* translators: %1$s: Completed count, %2$s: Failed count. */ __( '%1$s translated, %2$s untranslated', 'translatesense' ), completedCount, failedCount ),
+            status: sprintf( /* translators: %1$s: Completed count, %2$s: Total number of strings. */ __('Translation Completed (%1$s/%2$s)', 'translatesense'), completedCount, total),
+            subText: sprintf( /* translators: %1$s: Completed count, %2$s: Failed count. */ __('%1$s translated, %2$s untranslated', 'translatesense'), completedCount, failedCount),
             isExtracting: false,
           });
           lastCompletedProviderRef.current = null;
@@ -480,10 +482,10 @@ export function usePageTranslation(config = {}) {
       percent: 0,
       status: sprintf(
         /* translators: %s: Number of untranslated strings. */
-        _n( 'Re-translating %s untranslated string...', 'Re-translating %s untranslated strings...', totalFailed, 'translatesense' ),
+        _n('Re-translating %s untranslated string...', 'Re-translating %s untranslated strings...', totalFailed, 'translatesense'),
         totalFailed
       ),
-      subText: sprintf( /* translators: %1$s: Retried count, %2$s: Total failed count. */ __( '%1$s of %2$s retried', 'translatesense' ), 0, totalFailed ),
+      subText: sprintf( /* translators: %1$s: Retried count, %2$s: Total failed count. */ __('%1$s of %2$s retried', 'translatesense'), 0, totalFailed),
       isExtracting: false,
     });
 
@@ -539,7 +541,7 @@ export function usePageTranslation(config = {}) {
               ...p,
               isOpen: true,
               percent: percentage,
-              subText: sprintf( /* translators: %1$s: Retried count, %2$s: Total failed count, %3$s: Succeeded count. */ __( '%1$s of %2$s retried (%3$s succeeded)', 'translatesense' ), retriedCount, totalFailed, successfulRetryCount ),
+              subText: sprintf( /* translators: %1$s: Retried count, %2$s: Total failed count, %3$s: Succeeded count. */ __('%1$s of %2$s retried (%3$s succeeded)', 'translatesense'), retriedCount, totalFailed, successfulRetryCount),
             }));
           }
         );
@@ -562,8 +564,8 @@ export function usePageTranslation(config = {}) {
       setProgress({
         isOpen: true,
         percent: 100,
-        status: allSuccess ? __( '✓ All Strings Translated', 'translatesense' ) : __( 'Retry Completed', 'translatesense' ),
-        subText: sprintf( /* translators: %1$s: Successful retry count, %2$s: Total failed. */ __( '%1$s of %2$s strings translated successfully', 'translatesense' ), successfulRetryCount, totalFailed ),
+        status: allSuccess ? __('✓ All Strings Translated', 'translatesense') : __('Retry Completed', 'translatesense'),
+        subText: sprintf( /* translators: %1$s: Successful retry count, %2$s: Total failed. */ __('%1$s of %2$s strings translated successfully', 'translatesense'), successfulRetryCount, totalFailed),
         isExtracting: false,
       });
 

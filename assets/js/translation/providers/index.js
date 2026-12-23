@@ -32,6 +32,11 @@
         window.TranslateSenseAiServices.register(core);
       }
 
+      // 3. Google Translate Widget Provider
+      if (window.TranslateSenseGoogleTranslate && typeof window.TranslateSenseGoogleTranslate.register === 'function') {
+        window.TranslateSenseGoogleTranslate.register(core);
+      }
+
       return core;
     },
 

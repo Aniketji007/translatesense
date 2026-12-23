@@ -517,7 +517,7 @@
     const browserInfo = getDetailedBrowserInfo();
     const resolvedBrowserType = browserType || browserInfo.type;
 
-    if (status === 'readily' || status === 'available' || status === 'yes') {
+    if (status === 'readily' || status === 'available') {
       return { available: true, status: 'readily' };
     }
 
@@ -701,10 +701,19 @@
       });
     }
 
+    // If Translator API exists without availability method, treat as available
+    const translatorApi = getTranslateSenseTranslatorApi();
+    if (translatorApi) {
+      return returnWithCache({ available: true });
+    }
+
     const sourceLanguage = TranslateSenseLanguageHelper.formatCode(sourceLang);
     const targetLanguage = TranslateSenseLanguageHelper.formatCode(targetLang);
 
-    if (!TranslateSenseLanguageHelper.isSupported(sourceLanguage)) {
+    // Query availability status through available API implementations
+    const rawStatus = await queryTranslatorAvailability(sourceLanguage, targetLanguage);
+
+    if (!TranslateSenseLanguageHelper.isSupported(sourceLanguage) && !['readily', 'available'].includes(rawStatus)) {
       const reason = sprintf( /* translators: %1$s: Language code, %2$s: Browser name. */ __('Language %1$s is not supported by %2$s Built-in AI translation.', 'translatesense'), sourceLang, browserType);
       return returnWithCache({
         available: false,
@@ -722,7 +731,7 @@
       });
     }
 
-    if (!TranslateSenseLanguageHelper.isSupported(targetLanguage)) {
+    if (!TranslateSenseLanguageHelper.isSupported(targetLanguage) && !['readily', 'available'].includes(rawStatus)) {
       const reason = sprintf( /* translators: %1$s: Language code, %2$s: Browser name. */ __('Language %1$s is not supported by %2$s Built-in AI translation.', 'translatesense'), targetLang, browserType);
       return returnWithCache({
         available: false,
@@ -740,20 +749,11 @@
       });
     }
 
-    // Query availability status through available API implementations
-    const rawStatus = await queryTranslatorAvailability(sourceLanguage, targetLanguage);
-
     if (rawStatus) {
       const normalized = normalizeAvailabilityStatus(rawStatus, browserType, sourceLanguage, targetLanguage);
       if (normalized) {
         return returnWithCache(normalized);
       }
-    }
-
-    // If Translator API exists without availability method, treat as available
-    const translatorApi = getTranslateSenseTranslatorApi();
-    if (translatorApi) {
-      return returnWithCache({ available: true });
     }
 
     const flagUrl = browserType === 'Edge' ? 'edge://flags/#translation-api' : 'chrome://flags/#translation-api';
@@ -1085,7 +1085,9 @@
         }
 
         return results;
-      }
+      },
+
+      destroy: function () {}
     });
   }
 

@@ -97,7 +97,7 @@
         const errorData = await response.json().catch(() => ({}));
         let message = errorData.message || `HTTP ${response.status} ${response.statusText}`;
         if (response.status === 429 || message.toLowerCase().includes('quota') || message.toLowerCase().includes('rate limit')) {
-          message = sprintf( /* translators: %s: Dynamic value */ __( 'API Quota / Rate Limit reached for %s. Please check your API account plan.', 'translatesense' ), this.providerName.toUpperCase() );
+          message = sprintf( /* translators: %s: Dynamic value */ __('API Quota / Rate Limit reached for %s. Please check your API account plan.', 'translatesense'), this.providerName.toUpperCase());
         }
         throw new Error(message);
       }
@@ -132,7 +132,7 @@
           translated: isValid ? String(rawTranslated) : '',
           status: isValid ? (isCached ? 'Cached' : 'AI Completed') : 'AI Failed',
           isSuccess: isValid,
-          error: hasError ? transResult.error : (!isValid ? __( 'Translation missing or empty', 'translatesense' ) : null),
+          error: hasError ? transResult.error : (!isValid ? __('Translation missing or empty', 'translatesense') : null),
         };
 
         batchResults.push(itemResult);
@@ -251,6 +251,8 @@
         const runner = new AIServiceRunner('openai', { concurrencyLimit: 4, maxTokensPerBatch: 500 });
         return runner.run(params, onProgressCallback);
       },
+
+      destroy: function () { },
     });
 
     // 2. Register Gemini AI Provider
@@ -267,6 +269,8 @@
         const runner = new AIServiceRunner('gemini', { concurrencyLimit: 4, maxTokensPerBatch: 600 });
         return runner.run(params, onProgressCallback);
       },
+
+      destroy: function () { },
     });
   }
 
@@ -274,9 +278,4 @@
   window.TranslateSenseAiServices = {
     register: registerAiServicesProviders,
   };
-
-  // Backward compatibility: If window.TranslateSenseCore is an instantiated object with registerProvider
-  if (window.TranslateSenseCore && typeof window.TranslateSenseCore.registerProvider === 'function') {
-    registerAiServicesProviders(window.TranslateSenseCore);
-  }
 })(window);

@@ -94,6 +94,36 @@
   opacity: 0.7 !important;
 }
 
+/* Hidden String Modal */
+#ts-string-hidden-container{
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  width: 80vw;
+  height: 80vh;
+  transform: translate(-50%, -50%);
+  overflow: hidden auto;
+  opacity:0;
+  pointer-events:none;
+  display: flex;
+  flex-wrap: wrap;
+  z-index:-1;
+}
+
+#ts-string-hidden-container .ts-trans-cell .ts-trans-text>span.notranslate{
+  width: 1px;
+  height: auto !important;
+  line-height: 1.1 !important;
+  min-height: unset !important;
+  font-size: 12px !important;
+  overflow: hidden;
+}
+
+/* Hide google translate widget top panel */
+body.ts-google-translate-active iframe.skiptranslate[id=":1.container"]{
+  display: none;
+}
+
 /* ==========================================================================
    Common Provider Selection Cards (4px Radius)
    ========================================================================== */

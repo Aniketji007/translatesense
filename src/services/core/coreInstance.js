@@ -8,7 +8,7 @@ class TranslateSenseCore {
         this.translatedStrings = new Map();
         this.activeControllers = new Set();
         this.defaultProvider = '';
-        this.enabledProviders = ['chrome_ai', 'openai', 'gemini'];
+        this.enabledProviders = ['chrome_ai', 'google_translate', 'openai', 'gemini'];
 
         this.registerProviders();
         this.registerEditors();
@@ -246,6 +246,7 @@ class TranslateSenseCore {
             checkAvailability: typeof options.checkAvailability === 'function' ? options.checkAvailability : () => ({ available: true }),
             isLanguageSupported: typeof options.isLanguageSupported === 'function' ? options.isLanguageSupported : () => true,
             translate: options.translate,
+            destroy: typeof options.destroy === 'function' ? options.destroy : () => { },
             docUrl: options.docUrl || '',
         };
 
@@ -389,6 +390,26 @@ class TranslateSenseCore {
             }
         });
         this.activeControllers.clear();
+    }
+
+    /**
+     * Destroy registered provider resources when parent translation modals close.
+     *
+     */
+    destroy() {
+        const allProviders = Array.from(this.providers.values());
+        for (const provider of allProviders) {
+            if (provider && provider.id) {
+                const providerData = this.getProvider(provider.id);
+                if (providerData && typeof providerData.destroy === 'function') {
+                    try {
+                        providerData.destroy();
+                    } catch (err) {
+                        console.warn(`[TranslateSense] Error destroying provider "${provider}":`, err);
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -541,7 +562,7 @@ class TranslateSenseCore {
         }
 
         const span = document.createElement('span');
-        span.className = 'no-translate'
+        span.className = 'notranslate'
         span.textContent = content
 
         return span;

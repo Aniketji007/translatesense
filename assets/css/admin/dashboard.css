@@ -1268,6 +1268,11 @@
   border-color: #e2e8f0;
 }
 
+.ts-provider-card.google_translate .ts-provider-icon {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
 .ts-provider-logo-img {
   width: 26px;
   height: 26px;

@@ -744,10 +744,10 @@ class Ai_Connector_Bridge {
 	 * Return a unified list of available providers for the TranslateSense settings & editor UI.
 	 *
 	 * @param bool         $refresh       Force cache refresh.
-	 * @param array|string $get_providers Providers to return (default: ['openai', 'gemini', 'chrome_ai']).
+	 * @param array|string $get_providers Providers to return (default: ['openai', 'gemini', 'chrome_ai', 'google_translate']).
 	 * @return array
 	 */
-	public function get_active_providers( bool $refresh = false, $get_providers = array( 'openai', 'gemini', 'chrome_ai' ) ): array {
+	public function get_active_providers( bool $refresh = false, $get_providers = array( 'openai', 'gemini', 'chrome_ai', 'google_translate' ) ): array {
 		if ( null === $this->active_providers || $refresh ) {
 			$this->load_saved_settings();
 			$providers = array();
@@ -822,6 +822,12 @@ class Ai_Connector_Bridge {
 
 			// 3. Built-in On-Device browser AI
 			$providers['chrome_ai'] = array(
+				'isConnected' => true,
+				'connectors'  => false,
+			);
+
+			// 4. Google Translate Widget (client-side)
+			$providers['google_translate'] = array(
 				'isConnected' => true,
 				'connectors'  => false,
 			);
