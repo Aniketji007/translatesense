@@ -239,7 +239,7 @@
 
     // 1. Register OpenAI Provider
     core.registerProvider('openai', {
-      title: 'OpenAI (GPT-4o)',
+      title: 'OpenAI',
       logo: getProviderLogo('openai'),
       category: 'ai',
 

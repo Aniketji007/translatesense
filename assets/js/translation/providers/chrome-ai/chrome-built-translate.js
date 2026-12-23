@@ -344,7 +344,7 @@
       case 'languagePairNotSupported':
         steps = [
           sprintf( /* translators: %1$s: source display, %2$s: target display */ __('The local model does not currently support translating directly between <strong>%1$s</strong> and <strong>%2$s</strong>.', 'translatesense'), sourceDisplay, targetDisplay),
-          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('<strong>Solution:</strong> Switch to <strong>%1$s</strong> or <strong>%2$s</strong> in the provider list for 100+ supported languages.', 'translatesense'), 'Google Gemini AI', 'OpenAI (GPT-4o)'),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('<strong>Solution:</strong> Switch to <strong>%1$s</strong> or <strong>%2$s</strong> in the provider list for 100+ supported languages.', 'translatesense'), 'Gemini AI', 'OpenAI'),
           sprintf( /* translators: %s: Link to the reference documentation. */ __('Reference: %s', 'translatesense'), langDocLink)
         ];
         break;
@@ -372,7 +372,7 @@
       case 'sourceLangNotSupported':
         steps = [
           sprintf( /* translators: %s: Dynamic value */ __('The source language (<code>%s</code>) is not supported by Built-in AI.', 'translatesense'), escapeHtml(context.sourceLang || context.sourceLanguage)),
-          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language.', 'translatesense'), 'Google Gemini AI', 'OpenAI (GPT-4o)'),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language.', 'translatesense'), 'Gemini AI', 'OpenAI'),
           sprintf( /* translators: %s: Link to the reference documentation. */ __('Reference: %s', 'translatesense'), langDocLink)
         ];
         break;
@@ -380,7 +380,7 @@
       case 'targetLangNotSupported':
         steps = [
           sprintf( /* translators: %s: Dynamic value */ __('The target language (<code>%s</code>) is not supported by Built-in AI.', 'translatesense'), escapeHtml(context.targetLang || context.targetLanguage)),
-          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language.', 'translatesense'), 'Google Gemini AI', 'OpenAI (GPT-4o)'),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language.', 'translatesense'), 'Gemini AI', 'OpenAI'),
           sprintf( /* translators: %s: Link to the reference documentation. */ __('Reference: %s', 'translatesense'), langDocLink)
         ];
         break;
