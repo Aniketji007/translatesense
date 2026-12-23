@@ -293,7 +293,7 @@
         steps = [
           sprintf( /* translators: 1: Google Chrome brand name, 2: Microsoft Edge brand name. */ __('Built-in AI runs locally on your device and requires <strong>%1$s</strong> (v131+) or <strong>%2$s</strong> (v131+).', 'translatesense'), 'Google Chrome', 'Microsoft Edge'),
           sprintf( /* translators: 1: Google Chrome brand name, 2: Microsoft Edge brand name. */ __('To use local AI, please open your WordPress dashboard in <strong>%1$s</strong> or <strong>%2$s</strong>.', 'translatesense'), 'Google Chrome', 'Microsoft Edge'),
-          sprintf( /* translators: 1: Browser name, 2: First AI provider, 3: Second AI provider. */ __('<strong>Alternative:</strong> If you prefer to stay in %1$s, choose <strong>%2$s</strong> or <strong>%3$s</strong> to translate without any special browser requirements.', 'translatesense'), escapeHtml(browserName), 'OpenAI', 'Google Gemini AI'),
+          sprintf( /* translators: 1: Browser name, 2: First AI provider, 3: Second AI provider. */ __('<strong>Alternative:</strong> If you prefer to stay in %1$s, choose <strong>%2$s</strong> or <strong>%3$s</strong> to translate without any special browser requirements.', 'translatesense'), escapeHtml(browserName), 'OpenAI', 'Gemini AI'),
           sprintf( /* translators: %s: Link to the reference documentation. */ __('Reference: %s', 'translatesense'), refDocLink)
         ];
         break;

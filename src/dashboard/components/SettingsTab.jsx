@@ -192,7 +192,7 @@ export function SettingsTab({
     },
     {
       id: 'gemini',
-      name: 'Google Gemini AI',
+      name: 'Gemini AI',
       fallbackText: 'AI',
       keyField: 'gemini_api_key',
       modelField: 'gemini_model',
