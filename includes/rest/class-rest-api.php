@@ -24,6 +24,7 @@ use TranslateSense\Includes\Admin\Editor_Integration;
 use TranslateSense\Includes\Admin\Admin_Menu;
 use TranslateSense\Includes\AI\Ai_Connector_Bridge;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
+use TranslateSense\Includes\Integrations\Polylang\Polylang_Strings;
 use TranslateSense\Includes\Bulk\Bulk_Process;
 use TranslateSense\Includes\Translation\Statics;
 use TranslateSense\Includes\Content\Processor\Block_Processor;
@@ -912,6 +913,107 @@ class Rest_Api {
 					'in_memory_translations' => array(
 						'required' => false,
 						'default'  => array(),
+					),
+				),
+			)
+		);
+
+		/*
+		 * 12c. Retrieve registered Polylang existing strings by scope.
+		 */
+		register_rest_route(
+			self::NAMESPACE,
+			'/pll-strings/retrieve',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'pll_strings_retrieve' ),
+				'permission_callback' => array( __CLASS__, 'permission_pll_strings_access' ),
+				'args'                => array(
+					'scope'            => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_key',
+						'validate_callback' => static function ( $value ) {
+							return in_array( sanitize_key( (string) $value ), Polylang_Strings::SUPPORTED_SCOPES, true );
+						},
+					),
+					'target_languages' => array(
+						'required'          => true,
+						'type'              => 'array',
+						'validate_callback' => static function ( $value ) {
+							return is_array( $value ) && ! empty( $value );
+						},
+					),
+					'page_params'      => array(
+						'required' => false,
+						'type'     => 'object',
+						'default'  => array(),
+					),
+				),
+			)
+		);
+
+		/*
+		 * 12d. Translate registered Polylang existing strings.
+		 */
+		register_rest_route(
+			self::NAMESPACE,
+			'/pll-strings/translate',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'pll_strings_translate' ),
+				'permission_callback' => array( __CLASS__, 'permission_pll_strings_translate' ),
+				'args'                => array(
+					'keys'        => array(
+						'required'          => true,
+						'type'              => 'array',
+						'validate_callback' => static function ( $value ) {
+							return is_array( $value ) && ! empty( $value ) && count( $value ) <= 100;
+						},
+					),
+					'target_lang' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_key',
+						'validate_callback' => static function ( $value ) {
+							return '' !== sanitize_key( (string) $value );
+						},
+					),
+					'source_lang' => array(
+						'required'          => false,
+						'type'              => 'string',
+						'default'           => '',
+						'sanitize_callback' => 'sanitize_key',
+					),
+					'provider'    => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_key',
+						'validate_callback' => static function ( $value ) {
+							return '' !== sanitize_key( (string) $value );
+						},
+					),
+				),
+			)
+		);
+
+		/*
+		 * 12e. Save translated Polylang existing strings via Polylang API.
+		 */
+		register_rest_route(
+			self::NAMESPACE,
+			'/pll-strings/save',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'pll_strings_save' ),
+				'permission_callback' => array( __CLASS__, 'permission_pll_strings_access' ),
+				'args'                => array(
+					'translations' => array(
+						'required'          => true,
+						'type'              => 'object',
+						'validate_callback' => static function ( $value ) {
+							return is_array( $value ) && ! empty( $value );
+						},
 					),
 				),
 			)
@@ -5251,5 +5353,127 @@ class Rest_Api {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Permission: POST /pll-strings/retrieve and POST /pll-strings/save.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return true|WP_Error
+	 */
+	public static function permission_pll_strings_access( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by callback signature.
+		if ( ! is_user_logged_in() || ! Polylang_Bridge::is_polylang_active() || ! current_user_can( 'manage_options' ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to access Polylang strings.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		if ( empty( Polylang_Strings::get_allowed_translator_language_slugs() ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to translate Polylang strings.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Retrieve registered Polylang strings and existing translations by scope.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function pll_strings_retrieve( WP_REST_Request $request ) {
+		$params           = $request->get_json_params();
+		$scope            = sanitize_key( (string) $request->get_param( 'scope' ) );
+		$target_languages = ( is_array( $params ) && isset( $params['target_languages'] ) && is_array( $params['target_languages'] ) )
+			? $params['target_languages']
+			: (array) $request->get_param( 'target_languages' );
+		$page_params      = ( is_array( $params ) && isset( $params['page_params'] ) && is_array( $params['page_params'] ) )
+			? $params['page_params']
+			: array();
+
+		$result = Polylang_Strings::retrieve_strings( $scope, $target_languages, $page_params );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Permission: POST /pll-strings/translate.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return true|WP_Error
+	 */
+	public static function permission_pll_strings_translate( WP_REST_Request $request ) {
+		if ( ! is_user_logged_in() || ! Polylang_Bridge::is_polylang_active() || ! current_user_can( 'manage_options' ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to translate Polylang strings.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		$target_lang   = sanitize_key( (string) $request->get_param( 'target_lang' ) );
+		$allowed_slugs = Polylang_Strings::get_allowed_translator_language_slugs();
+		if ( '' === $target_lang || ! in_array( $target_lang, $allowed_slugs, true ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to translate strings into this language.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Translate registered Polylang strings by key.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function pll_strings_translate( WP_REST_Request $request ) {
+		$keys        = (array) $request->get_param( 'keys' );
+		$target_lang = sanitize_key( (string) $request->get_param( 'target_lang' ) );
+		$source_lang = sanitize_key( (string) $request->get_param( 'source_lang' ) );
+		$provider    = sanitize_key( (string) $request->get_param( 'provider' ) );
+
+		if ( '' === $source_lang ) {
+			$source_lang = sanitize_key( (string) Polylang_Bridge::get_default_language() );
+		}
+
+		$result = Polylang_Strings::translate_strings( $keys, $source_lang, $target_lang, $provider );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Save edited Polylang string translations via Polylang's PLL_MO API.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function pll_strings_save( WP_REST_Request $request ) {
+		$params       = $request->get_json_params();
+		$translations = ( is_array( $params ) && isset( $params['translations'] ) && is_array( $params['translations'] ) )
+			? $params['translations']
+			: array();
+
+		$result = Polylang_Strings::save_translations( $translations );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
 	}
 }
