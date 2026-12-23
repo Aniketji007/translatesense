@@ -3,10 +3,16 @@
  * Root UI for translating existing Polylang strings using the shared TranslationSelectionModal.
  */
 
-import { useState, useEffect, useCallback, useMemo } from '@wordpress/element';
-import { __, sprintf } from '@wordpress/i18n';
-import { TranslationSelectionModal } from '../components/TranslationSelectionModal';
+import { useState, useEffect, useCallback, useMemo, createInterpolateElement } from '@wordpress/element';
+import { __, _n, sprintf } from '@wordpress/i18n';
+import {
+  UnifiedBulkSelection,
+  LanguageSelection,
+  ProviderSelection,
+} from '../components/TranslationSelectionModal';
 import { ErrorModal } from '../components/ErrorModal';
+import { useIsCompact } from '../utils/useIsCompact';
+import { getLanguageFlag } from '../utils/language';
 import { getEvaluatedProviders } from '../services/providers/providerService';
 import { StringScopeModal } from './components/StringScopeModal';
 import { StringTranslationProgress } from './components/StringTranslationProgress';
@@ -44,7 +50,9 @@ export function PllStringsApp() {
   const [selectedProvider, setSelectedProvider] = useState('openai');
   const [providers, setProviders] = useState([]);
   const [scope, setScope] = useState('missing_all');
+  const [compactStep, setCompactStep] = useState(1);
   const [providerError, setProviderError] = useState(null);
+  const isCompact = useIsCompact(864);
 
   const state = useStringTranslation({ allLanguages, defaultLanguage });
   const { setErrorMessage, setPhase, startTranslation } = state;
@@ -74,6 +82,7 @@ export function PllStringsApp() {
   }, [state.phase, defaultLanguage]);
 
   const openSelectionModal = useCallback(() => {
+    setCompactStep(1);
     setErrorMessage('');
     setPhase('scope');
   }, [setErrorMessage, setPhase]);
@@ -190,30 +199,20 @@ export function PllStringsApp() {
             options={SCOPE_OPTIONS}
             onScopeChange={setScope}
             onNext={() => {
+              setCompactStep(1);
               setErrorMessage('');
               setPhase('select');
             }}
             onClose={state.closeModal}
           />
         ) : state.phase === 'select' ? (
-          <TranslationSelectionModal
-            isOpen={true}
-            onClose={state.closeModal}
-            title={__('Translate Polylang Strings', 'translatesense')}
-            subtitle={__('Choose target languages and an AI provider to translate Polylang strings.', 'translatesense')}
-            startLabel={__('Start Translation', 'translatesense')}
-            itemCount={__('All', 'translatesense')}
-            itemLabel={__('Registered Strings', 'translatesense')}
-            jobsLabel={__('Translations', 'translatesense')}
-            totalJobs={__('Auto', 'translatesense')}
-            allLanguages={allLanguages}
-            selectedLanguages={selectedLanguages}
-            onLanguagesChange={setSelectedLanguages}
-            providers={providers}
-            selectedProvider={selectedProvider}
-            onSelectProvider={setSelectedProvider}
-            onStartTranslation={handleStart}
-            onViewError={(p) =>
+          (() => {
+            const selectionNotice = state.errorMessage ? (
+              <div className="ts-pll-feedback is-error" role="alert">
+                {state.errorMessage}
+              </div>
+            ) : null;
+            const handleViewProviderError = (p) =>
               setProviderError({
                 title: sprintf(
                   /* translators: %s: Provider title. */
@@ -222,18 +221,111 @@ export function PllStringsApp() {
                 ),
                 reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason || '',
                 icon: p.logo,
-              })
+              });
+
+            if (isCompact) {
+              return compactStep === 1 ? (
+                <LanguageSelection
+                  isOpen={true}
+                  onClose={state.closeModal}
+                  title={__('Translate Polylang Strings', 'translatesense')}
+                  subtitle={__('Choose target languages to translate Polylang strings.', 'translatesense')}
+                  allLanguages={allLanguages}
+                  selectedLanguages={selectedLanguages}
+                  onLanguagesChange={setSelectedLanguages}
+                  onNext={() => setCompactStep(2)}
+                  notices={selectionNotice}
+                  infoBanner={
+                    <div className="ts-lang-info-banner">
+                      <span className="ts-info-icon" aria-hidden="true">ℹ️</span>
+                      <span>
+                        {scope === 'missing_all'
+                          ? __('Targeting missing Polylang string translations. Choose target language(s) to translate into:', 'translatesense')
+                          : __('Targeting all registered Polylang strings. Choose target language(s) to translate into:', 'translatesense')}
+                      </span>
+                    </div>
+                  }
+                />
+              ) : (
+                <ProviderSelection
+                  isOpen={true}
+                  onClose={state.closeModal}
+                  title={__('Translate Polylang Strings', 'translatesense')}
+                  subtitle={__('Choose a translation provider', 'translatesense')}
+                  providers={providers}
+                  selectedProvider={selectedProvider}
+                  onSelectProvider={setSelectedProvider}
+                  onBack={() => setCompactStep(1)}
+                  onStartTranslation={handleStart}
+                  onViewError={handleViewProviderError}
+                  startLabel={__('Start Translation', 'translatesense')}
+                  radioName="ts_pll_provider"
+                  notices={selectionNotice}
+                  summaryContent={
+                    <div className="ts-summary-box">
+                      <div className="ts-summary-info">
+                        <span>
+                          {createInterpolateElement(
+                            sprintf(
+                              /* translators: 1: Scope label, 2: Number of target languages. */
+                              __('Targeting <strong>%1$s</strong> across <strong>%2$s</strong>:', 'translatesense'),
+                              scope === 'missing_all'
+                                ? __('Missing Strings', 'translatesense')
+                                : __('All Registered Strings', 'translatesense'),
+                              sprintf(
+                                /* translators: %s: Number of languages. */
+                                _n('%s language', '%s languages', selectedLanguages.length, 'translatesense'),
+                                selectedLanguages.length
+                              )
+                            ),
+                            { strong: <strong /> }
+                          )}
+                        </span>
+                        <div className="ts-summary-langs-tags">
+                          {selectedLanguages.map((slug) => {
+                            const flagInfo = getLanguageFlag(slug, allLanguages);
+                            return (
+                              <span key={slug} className="ts-summary-lang-pill">
+                                {flagInfo.hasFlag && (
+                                  <img src={flagInfo.flagUrl} alt="" className="ts-pill-flag" />
+                                )}
+                                {` (${flagInfo.code})`}
+                              </span>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </div>
+                  }
+                />
+              );
             }
-            defaultLanguage={defaultLanguage}
-            allowDefaultLanguage={true}
-            notices={
-              state.errorMessage ? (
-                <div className="ts-pll-feedback is-error" role="alert">
-                  {state.errorMessage}
-                </div>
-              ) : null
-            }
-          />
+
+            return (
+              <UnifiedBulkSelection
+                isOpen={true}
+                onClose={state.closeModal}
+                title={__('Translate Polylang Strings', 'translatesense')}
+                subtitle={__('Choose target languages and an AI provider to translate Polylang strings.', 'translatesense')}
+                startLabel={__('Start Translation', 'translatesense')}
+                itemCount={__('All', 'translatesense')}
+                itemLabel={__('Registered Strings', 'translatesense')}
+                jobsLabel={__('Translations', 'translatesense')}
+                totalJobs={__('Auto', 'translatesense')}
+                allLanguages={allLanguages}
+                selectedLanguages={selectedLanguages}
+                onLanguagesChange={setSelectedLanguages}
+                providers={providers}
+                selectedProvider={selectedProvider}
+                onSelectProvider={setSelectedProvider}
+                onStartTranslation={handleStart}
+                onViewError={handleViewProviderError}
+                defaultLanguage={defaultLanguage}
+                allowDefaultLanguage={true}
+                notices={selectionNotice}
+              />
+            );
+          })()
         ) : state.phase === 'error' ? (
           <StringTranslationProgress
             isOpen={true}

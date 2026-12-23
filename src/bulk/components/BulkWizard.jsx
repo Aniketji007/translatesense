@@ -2,16 +2,21 @@
  * BulkWizard Component
  */
 
-import { useCallback, useState, useEffect } from '@wordpress/element';
-import { UnifiedBulkSelection } from './UnifiedBulkSelection';
-import { LanguageSelection } from './LanguageSelection';
-import { ProviderSelection } from './ProviderSelection';
+import { useCallback, useState, useEffect, createInterpolateElement } from '@wordpress/element';
+import {
+  UnifiedBulkSelection,
+  LanguageSelection,
+  ProviderSelection,
+} from '../../components/TranslationSelectionModal';
+import { BulkNotices } from './BulkNotices';
 import { BulkProgressModal } from './BulkProgressModal';
 import { SkipConfirmation } from './SkipConfirmation';
 import { ErrorModal } from '../../components/ErrorModal';
 import { AlertPopup } from '../../components/AlertPopup';
-import { useIsCompact } from '../hooks/useIsCompact';
-import { __, sprintf } from '@wordpress/i18n';
+import { useIsCompact } from '../../utils/useIsCompact';
+import { getBulkItemLabels } from '../utils/bulkFormatters';
+import { getLanguageFlag } from '../../utils/language';
+import { __, _n, sprintf } from '@wordpress/i18n';
 
 export function BulkWizard({
   isOpen,
@@ -194,6 +199,35 @@ export function BulkWizard({
   };
 
   const closeConfirmCopy = getCloseConfirmCopy();
+  const { singular: itemSingular, plural: itemPlural, pluralTitle: itemPluralTitle } =
+    getBulkItemLabels(itemMeta);
+  const localizedData =
+    (typeof window !== 'undefined' &&
+      (window.TranslateSenseBulkData ||
+        window.TranslateSenseEditorData ||
+        window.TranslateSenseData)) ||
+    {};
+  const postsCount = postIds.length;
+  const bulkNotices = (
+    <BulkNotices
+      activeBatches={activeBatches}
+      onShowRunning={() => {
+        const activeBatch = activeBatches && activeBatches[0] ? activeBatches[0] : null;
+        if (openBatchMonitor) {
+          openBatchMonitor(
+            activeBatch ? activeBatch.batch_id : null,
+            activeBatch,
+            activeBatches,
+            {
+              sessionType: 'existing_queue',
+              modalSource: 'language_selection_view_progress',
+            }
+          );
+        }
+      }}
+      isCustomFieldsSyncEnabled={Boolean(localizedData.isCustomFieldsSyncEnabled)}
+    />
+  );
 
   return (
     <div
@@ -255,37 +289,41 @@ export function BulkWizard({
             <LanguageSelection
               isOpen={true}
               onClose={handleModalClose}
-              postIds={postIds}
-              itemMeta={itemMeta}
+              title={__('Bulk Translation', 'translatesense')}
+              subtitle={__('Fast & Accurate Multi-Language Content Localizer', 'translatesense')}
               allLanguages={allLanguages}
               selectedLanguages={selectedLanguages}
               onLanguagesChange={setSelectedLanguages}
               onNext={() => setCompactStep(2)}
-              activeBatches={activeBatches}
-              onShowRunning={() => {
-                const activeBatch = activeBatches && activeBatches[0] ? activeBatches[0] : null;
-                if (openBatchMonitor) {
-                  openBatchMonitor(
-                    activeBatch ? activeBatch.batch_id : null,
-                    activeBatch,
-                    activeBatches,
-                    {
-                      sessionType: 'existing_queue',
-                      modalSource: 'language_selection_view_progress',
-                    }
-                  );
-                }
-              }}
+              notices={bulkNotices}
+              infoBanner={
+                <div className="ts-lang-info-banner">
+                  <span className="ts-info-icon" aria-hidden="true">ℹ️</span>
+                  <span>
+                    {createInterpolateElement(
+                      sprintf(
+                        /* translators: %s: Number of items followed by the item type. */
+                        __('Targeting <strong>%s</strong>. Choose target language(s) to translate into:', 'translatesense'),
+                        sprintf(
+                          /* translators: 1: Number of items, 2: Item type label. */
+                          _n('%1$s %2$s', '%1$s %2$s', postsCount, 'translatesense'),
+                          postsCount,
+                          postsCount === 1 ? itemSingular : itemPlural
+                        )
+                      ),
+                      { strong: <strong className="ts-highlight-tag" /> }
+                    )}
+                  </span>
+                </div>
+              }
             />
           ) : (
             /* Compact Step 2: Provider Selection Modal (<= 864px) */
             <ProviderSelection
               isOpen={true}
               onClose={handleModalClose}
-              postIds={postIds}
-              itemMeta={itemMeta}
-              allLanguages={allLanguages}
-              selectedLanguages={selectedLanguages}
+              title={__('Bulk Translation', 'translatesense')}
+              subtitle={__('Choose a translation provider', 'translatesense')}
               providers={providers}
               selectedProvider={selectedProvider}
               onSelectProvider={setSelectedProvider}
@@ -294,11 +332,50 @@ export function BulkWizard({
               onViewError={(p) =>
                 setErrorModal({
                   isOpen: true,
-                  title: sprintf( /* translators: %s: Title. */ __( '%s Notice', 'translatesense' ), p.title ),
+                  title: sprintf(/* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
                   message: '',
                   reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason,
                   icon: p.logo,
                 })
+              }
+              summaryContent={
+                <div className="ts-summary-box">
+                  <div className="ts-summary-info">
+                    <span>
+                      {createInterpolateElement(
+                        sprintf(
+                          /* translators: 1: Number of items followed by the item type, 2: Number of target languages. */
+                          __('Targeting <strong>%1$s</strong> across <strong>%2$s</strong>:', 'translatesense'),
+                          sprintf(
+                            /* translators: 1: Number of items, 2: Item type label. */
+                            _n('%1$s %2$s', '%1$s %2$s', postsCount, 'translatesense'),
+                            postsCount,
+                            postsCount === 1 ? itemSingular : itemPlural
+                          ),
+                          sprintf(
+                            /* translators: %s: Number of languages. */
+                            _n('%s language', '%s languages', selectedLanguages.length, 'translatesense'),
+                            selectedLanguages.length
+                          )
+                        ),
+                        { strong: <strong /> }
+                      )}
+                    </span>
+                    <div className="ts-summary-langs-tags">
+                      {selectedLanguages.map((slug) => {
+                        const flagInfo = getLanguageFlag(slug, allLanguages);
+                        return (
+                          <span key={slug} className="ts-summary-lang-pill">
+                            {flagInfo.hasFlag && (
+                              <img src={flagInfo.flagUrl} alt="" className="ts-pill-flag" />
+                            )}
+                            {` (${flagInfo.code})`}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
               }
               isTranslating={isTranslating}
             />
@@ -308,8 +385,16 @@ export function BulkWizard({
           <UnifiedBulkSelection
             isOpen={true}
             onClose={handleModalClose}
-            postIds={postIds}
-            itemMeta={itemMeta}
+            title={__('Bulk Translation', 'translatesense')}
+            subtitle={sprintf(
+              /* translators: %s: Item plural. */
+              __('Translate multiple %s into one or more languages using AI.', 'translatesense'),
+              itemPlural
+            )}
+            startLabel={__('Start Bulk Translation', 'translatesense')}
+            itemCount={postsCount}
+            itemLabel={itemPluralTitle}
+            jobsLabel={__('Translation Jobs', 'translatesense')}
             allLanguages={allLanguages}
             selectedLanguages={selectedLanguages}
             onLanguagesChange={setSelectedLanguages}
@@ -320,27 +405,14 @@ export function BulkWizard({
             onViewError={(p) =>
               setErrorModal({
                 isOpen: true,
-                title: sprintf( /* translators: %s: Title. */ __( '%s Notice', 'translatesense' ), p.title ),
+                title: sprintf(/* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
                 message: '',
                 reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason,
                 icon: p.logo,
               })
             }
-            activeBatches={activeBatches}
-            onShowRunning={() => {
-              const activeBatch = activeBatches && activeBatches[0] ? activeBatches[0] : null;
-              if (openBatchMonitor) {
-                openBatchMonitor(
-                  activeBatch ? activeBatch.batch_id : null,
-                  activeBatch,
-                  activeBatches,
-                  {
-                    sessionType: 'existing_queue',
-                    modalSource: 'language_selection_view_progress',
-                  }
-                );
-              }
-            }}
+            defaultLanguage={localizedData.defaultLanguage || ''}
+            notices={bulkNotices}
             isTranslating={isTranslating}
           />
         )

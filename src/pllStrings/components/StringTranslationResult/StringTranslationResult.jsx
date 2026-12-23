@@ -11,8 +11,8 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Modal, ModalHeader, ModalFooter } from '../../../components/Modal';
 import { Button } from '../../../components/Button';
 import { SearchInput } from '../../../components/SearchInput';
-import { TranslationStats } from '../../../page/components/TranslationStats';
-import { TranslationProgress } from '../../../page/components/TranslationProgress';
+import { TranslationStats } from '../../../components/TranslationStats';
+import { TranslationProgress } from '../../../components/TranslationProgress';
 import { getLanguageFlag } from '../../../utils/language';
 
 function formatElapsedTime(ms) {

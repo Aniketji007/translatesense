@@ -1,5 +1,5 @@
 /**
- * TranslationSelectionModal Component
+ * UnifiedBulkSelection Component
  * Shared reusable modal combining Target Language Selection and AI Provider Selection.
  * Used by both Bulk Post/Page/Term/Media Translation and Polylang Existing String Translation.
  */
@@ -138,7 +138,7 @@ function ArrowRightIcon({ size = 14, color = 'currentColor' }) {
   );
 }
 
-export function TranslationSelectionModal({
+export function UnifiedBulkSelection({
   isOpen = true,
   onClose,
   title = __('Bulk Translation', 'translatesense'),
