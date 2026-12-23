@@ -365,7 +365,10 @@ class Polylang_Strings {
 			$to_send,
 			$source_lang,
 			$target_lang,
-			array( 'provider' => $provider )
+			array(
+				'provider'         => $provider,
+				'translation_type' => 'strings',
+			)
 		);
 
 		if ( is_wp_error( $batch_results ) ) {
