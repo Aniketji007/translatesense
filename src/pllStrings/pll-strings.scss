@@ -1,0 +1,368 @@
+@import '../styles/variables.scss';
+@import '../styles/components.scss';
+@import '../../assets/css/bulk-translate.css';
+@import '../../assets/css/admin/editor.css';
+@import '../components/TranslationSelectionModal/style.scss';
+
+.ts-pll-strings-action {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+
+  .dashicons {
+    font-size: 16px;
+    width: 16px;
+    height: 16px;
+    line-height: 1;
+    margin-right: 4px;
+    vertical-align: middle;
+  }
+}
+
+.ts-pll-progress-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.ts-pll-progress-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: #334155;
+}
+
+.ts-pll-progress-pct {
+  color: #0f172a;
+}
+
+.ts-pll-progress-bar-bg {
+  width: 100%;
+  height: 10px;
+  background: #e2e8f0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ts-pll-progress-bar-fill {
+  height: 100%;
+  background: #3858e9;
+  transition: width 0.25s ease;
+
+  &.has-errors {
+    background: #d97706;
+  }
+}
+
+.ts-pll-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.ts-pll-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.ts-pll-stat-label {
+  font-size: 12px;
+  color: #64748b;
+}
+
+.ts-pll-stat-value {
+  font-size: 18px;
+  font-weight: 600;
+  color: #0f172a;
+
+  &.is-success {
+    color: #16a34a;
+  }
+
+  &.is-error {
+    color: #dc2626;
+  }
+}
+
+/* Accordion String Editor Overrides (on top of editor.css) */
+.ts-pll-editor-wrap {
+  display: flex;
+  width: 100%;
+  gap: 12px;
+
+  .ts-review-toolbar {
+    margin-bottom: 0;
+  }
+}
+
+.ts-pll-lang-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ts-pll-lang-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #f8fafc;
+  font-size: 12px;
+  color: #334155;
+
+  em.is-error {
+    font-style: normal;
+    font-weight: 600;
+    color: #dc2626;
+  }
+}
+
+.ts-pll-cards-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 460px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.ts-pll-skeleton-wrap {
+  overflow: hidden;
+}
+
+.ts-pll-skeleton-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 16px 20px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.ts-pll-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 18px;
+  border-bottom: 1px solid #f1f5f9;
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.ts-pll-empty-card {
+  text-align: center;
+  padding: 36px 20px;
+  color: #64748b;
+}
+
+.ts-pll-accordion-card {
+  border: 1px solid var(--ts-border, #e2e8f0);
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+  overflow: hidden;
+  flex-shrink: 0;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+
+  &.is-expanded {
+    border-color: #cbd5e1;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+  }
+}
+
+.ts-pll-accordion-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  cursor: pointer;
+  background: #ffffff;
+  transition: background-color 0.15s ease;
+
+  &:hover {
+    background: #f8fafc;
+  }
+
+  .ts-pll-accordion-card.is-expanded & {
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+  }
+}
+
+.ts-pll-accordion-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.ts-pll-accordion-chevron {
+  color: #64748b;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, color 0.15s ease;
+
+  &.is-expanded {
+    transform: rotate(90deg);
+    color: var(--wp-admin-theme-color, var(--ts-primary, #3858e9));
+  }
+}
+
+.ts-pll-source-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ts-pll-inline-group {
+  margin-top: 0 !important;
+  flex-shrink: 0;
+}
+
+.ts-pll-accordion-meta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+.ts-pll-accordion-card-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 14px 40px;
+  background: #fbfcfe;
+}
+
+.ts-pll-accordion-lang-row {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  align-items: start;
+  gap: 12px;
+}
+
+.ts-pll-accordion-lang-col {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 38px;
+  flex-wrap: wrap;
+}
+
+.ts-pll-lang-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.ts-pll-accordion-input-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.ts-pll-native-input {
+  resize: vertical;
+}
+
+.ts-pll-box-saved {
+  border-color: #16a34a !important;
+}
+
+.ts-pll-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+
+  &.is-saved,
+  &.is-success {
+    background: #dcfce7;
+    color: #166534;
+  }
+
+  &.is-existing {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+  }
+
+  &.is-error {
+    background: #fee2e2;
+    color: #991b1b;
+  }
+}
+
+.ts-pll-field-error {
+  font-size: 12px;
+  color: #b91c1c;
+}
+
+.ts-pll-feedback {
+  padding: 10px 12px;
+  border-radius: 4px;
+  font-size: 13px;
+
+  &.is-error {
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #991b1b;
+  }
+
+  &.is-success {
+    background: #f0fdf4;
+    border: 1px solid #bbf7d0;
+    color: #166534;
+  }
+
+  &.is-info {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #1e40af;
+  }
+}
+
+.ts-pll-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+@media (max-width: 720px) {
+  .ts-pll-accordion-lang-row {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+
+  .ts-pll-accordion-card-body {
+    padding-left: 16px;
+  }
+
+  .ts-pll-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

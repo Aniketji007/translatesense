@@ -22,4 +22,7 @@ export const ENDPOINTS = {
   BULK_TRANSLATE_MEDIA: 'bulk-translate-media',
   MARK_TRANSLATED: 'mark-translated',
   DISMISS_INITIAL_PROMPT: 'dismiss-initial-prompt',
+  PLL_STRINGS_RETRIEVE: 'pll-strings/retrieve',
+  PLL_STRINGS_TRANSLATE: 'pll-strings/translate',
+  PLL_STRINGS_SAVE: 'pll-strings/save',
 };

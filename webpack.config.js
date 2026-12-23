@@ -8,6 +8,7 @@ module.exports = {
     dashboard: path.resolve(__dirname, 'src/dashboard/index.jsx'),
     bulk: path.resolve(__dirname, 'src/bulk/index.jsx'),
     page: path.resolve(__dirname, 'src/page/index.jsx'),
+    'pll-strings': path.resolve(__dirname, 'src/pllStrings/index.jsx'),
   },
   output: {
     ...defaultConfig.output,
