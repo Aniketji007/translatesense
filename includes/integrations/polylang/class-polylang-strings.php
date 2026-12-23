@@ -250,11 +250,10 @@ class Polylang_Strings {
 	 *
 	 * @param string   $scope            One of: all, missing_all, current_page, missing_current_page.
 	 * @param string[] $target_languages Selected target language slugs.
-	 * @param string[] $string_keys      Optional explicit Polylang string keys for current-page scopes.
 	 * @param array    $page_params      Optional current-page query params (group, s, orderby, order, paged).
 	 * @return array|WP_Error
 	 */
-	public static function retrieve_strings( string $scope, array $target_languages, array $string_keys = array(), array $page_params = array() ) {
+	public static function retrieve_strings( string $scope, array $target_languages, array $page_params = array() ) {
 		if ( ! class_exists( '\PLL_Admin_Strings' ) || ! class_exists( '\PLL_MO' ) ) {
 			return new WP_Error(
 				'polylang_unavailable',
@@ -311,16 +310,7 @@ class Polylang_Strings {
 		// Build candidate map from explicit keys, backend page params, or all registered strings.
 		$candidates = array();
 		if ( $is_current_page ) {
-			if ( ! empty( $string_keys ) ) {
-				foreach ( $string_keys as $raw_key ) {
-					$key = sanitize_key( (string) $raw_key );
-					if ( '' !== $key && isset( $registered[ $key ] ) && ! isset( $candidates[ $key ] ) ) {
-						$candidates[ $key ] = $registered[ $key ];
-					}
-				}
-			} else {
 				$candidates = self::get_current_page_candidates( $registered, $page_params, $mo_by_lang );
-			}
 		} else {
 			$candidates = $registered;
 		}
@@ -560,7 +550,7 @@ class Polylang_Strings {
 
 				$results[ $slug ][ $key ] = array(
 					'success' => true,
-					'value'   => (string) $translation,
+					'value'   => (string) wp_kses_post( $translation ),
 				);
 				++$lang_saved;
 			}
