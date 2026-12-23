@@ -22,6 +22,7 @@ use TranslateSense\Includes\Content\Parser\Content_Parser;
 use TranslateSense\Includes\Cron\Cron;
 use TranslateSense\Includes\Admin\Feedback\Feedback_Form;
 use TranslateSense\Includes\Integrations\WC\WC_Integration;
+use TranslateSense\Includes\Integrations\Polylang\Polylang_Strings;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -75,6 +76,7 @@ class Plugin {
 		Content_Parser::init();
 		Cron::init();
 		WC_Integration::init();
+		Polylang_Strings::init();
 
 		if ( is_admin() ) {
 			Activator::maybe_upgrade_db();
