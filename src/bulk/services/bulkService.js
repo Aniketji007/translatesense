@@ -11,7 +11,7 @@ import { ENDPOINTS } from '../../services/api/endpoints';
  * @param {number[]} payload.post_ids
  * @param {string[]} payload.target_languages
  * @param {string} payload.provider
- * @returns {Promise<{ batch_id: string, jobs: Array, total_jobs: number }>}
+ * @returns {Promise<{ batch_id: string, jobs: Array }>}
  */
 export async function startBulkTranslation(payload, options = {}) {
   return await apiRequest(ENDPOINTS.BULK_START, {

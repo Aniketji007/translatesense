@@ -317,11 +317,6 @@ class Rest_Api {
 							return is_array( $value ) ? array_map( 'sanitize_key', $value ) : array();
 						},
 					),
-					'batch_size'          => array(
-						'required'          => false,
-						'type'              => 'integer',
-						'sanitize_callback' => 'absint',
-					),
 					'response_timeout'    => array(
 						'required'          => false,
 						'type'              => 'integer',
@@ -3195,13 +3190,9 @@ class Rest_Api {
 
 		global $wpdb;
 
-		$raw_settings = get_option(
-			'translatesense_settings',
-			array()
-		);
-		$raw_settings = is_array( $raw_settings ) ? $raw_settings : array();
+		$raw_settings = Utils::settings()->get_settings();
 
-		$enabled_providers = Utils::get_enabled_providers( $raw_settings );
+		$enabled_providers = Utils::get_enabled_providers();
 
 		$defaults = array(
 			'provider'            => '',
@@ -3209,9 +3200,8 @@ class Rest_Api {
 			'openai_model'        => 'gpt-4o-mini',
 			'gemini_api_key'      => '',
 			'gemini_model'        => 'gemini-3.5-flash-lite',
-			'batch_size'          => 25,
-			'response_timeout'    => 30,
-			'max_tokens'          => 4096,
+			'response_timeout'    => 60,
+			'max_tokens'          => 500,
 			'temperature'         => 0.2,
 			'translation_context' => '',
 			'slug_translation'    => 'slug_translate',
@@ -3311,10 +3301,8 @@ class Rest_Api {
 			);
 		}
 
-		$current = get_option(
-			'translatesense_settings',
-			array()
-		);
+		$settings_manager = Utils::settings();
+		$current          = $settings_manager->get_settings();
 
 		$updated = self::sanitize_settings( $params, $current );
 
@@ -3325,10 +3313,7 @@ class Rest_Api {
 			return $updated;
 		}
 
-		update_option(
-			'translatesense_settings',
-			$updated
-		);
+		$settings_manager->update_settings( $updated, null, true );
 
 		$bridge = Ai_Connector_Bridge::get_instance();
 
@@ -3543,16 +3528,12 @@ class Rest_Api {
 			$updated['enabled_providers'] = Utils::format_enabled_providers_map( $input['enabled_providers'] );
 		}
 
-		if ( isset( $input['batch_size'] ) ) {
-			$updated['batch_size'] = max( 1, min( 500, absint( $input['batch_size'] ) ) );
-		}
-
 		if ( isset( $input['response_timeout'] ) ) {
 			$updated['response_timeout'] = max( 1, min( 300, absint( $input['response_timeout'] ) ) );
 		}
 
 		if ( isset( $input['max_tokens'] ) ) {
-			$updated['max_tokens'] = max( 1, min( 100000, absint( $input['max_tokens'] ) ) );
+			$updated['max_tokens'] = max( 1, min( 10000, absint( $input['max_tokens'] ) ) );
 		}
 
 		if ( isset( $input['temperature'] ) ) {
@@ -4012,6 +3993,9 @@ class Rest_Api {
 			}
 		}
 
+		// sync_warnings is kept in Base_Builder::translate_post() for the background.
+		unset( $result['sync_warnings'] );
+
 		return rest_ensure_response( $result );
 	}
 
@@ -4395,6 +4379,25 @@ class Rest_Api {
 					Block_Processor::mark_process_pending( $target_post_id );
 				}
 			}
+		}
+
+		if ( isset( $job->batch_id ) && isset( $clean_data['status'], $clean_data['progress_status'] ) && 'cancelled' === $clean_data['status'] && 'Cancelled by user' === $clean_data['progress_status'] ) {
+			$update_status = Bulk_Process::update_batch_status(
+				$job->batch_id,
+				$clean_data['status'],
+				$clean_data['progress_status']
+			);
+
+			if ( is_wp_error( $update_status ) ) {
+				return $update_status;
+			}
+
+			return rest_ensure_response(
+				array(
+					'success' => (bool) $update_status,
+					'job_id'  => $job_id,
+				)
+			);
 		}
 
 		$updated = Bulk_Process::update_job(

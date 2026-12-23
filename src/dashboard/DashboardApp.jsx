@@ -57,6 +57,7 @@ export function DashboardApp() {
   const [isCreatingSandbox, setIsCreatingSandbox] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isRefreshingCache, setIsRefreshingCache] = useState(false);
+  const [apiKeyErrors, setApiKeyErrors] = useState({});
 
   const localizedData =
     (typeof window !== 'undefined' && window.TranslateSenseData) || {};
@@ -66,8 +67,18 @@ export function DashboardApp() {
     !localizedData.hideReviewNotice
   );
 
+  const clearApiKeyError = useCallback((providerId) => {
+    setApiKeyErrors((prev) => {
+      if (!prev[providerId]) return prev;
+      const next = { ...prev };
+      delete next[providerId];
+      return next;
+    });
+  }, []);
+
   const handleSaveSettings = useCallback(async (newSettings) => {
     setIsSavingSettings(true);
+    setApiKeyErrors({});
     try {
       const payload = newSettings && newSettings.enabled_providers ? newSettings : settings;
       const res = await dashboardService.saveSettings(payload);
@@ -82,7 +93,14 @@ export function DashboardApp() {
         showNotice((res && res.message) || __( 'Failed to save settings', 'translatesense' ), 'error');
       }
     } catch (err) {
-      showNotice(sprintf( /* translators: %s: Error message. */ __( 'Error saving settings: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
+      const errCode = err && err.data && err.data.code;
+      const errMsg = (err && err.message) || __( 'Unknown error', 'translatesense' );
+      const keyErrorMatch = typeof errMsg === 'string' && errMsg.match(/^(openai|gemini):\s*(.+)$/i);
+      if (errCode === 'api_key_validation_failed' && keyErrorMatch) {
+        const providerId = keyErrorMatch[1].toLowerCase();
+        setApiKeyErrors({ [providerId]: keyErrorMatch[2].trim() });
+      }
+      showNotice(sprintf( /* translators: %s: Error message. */ __( 'Error saving settings: %s', 'translatesense' ), errMsg ), 'error');
     } finally {
       setIsSavingSettings(false);
     }
@@ -344,6 +362,8 @@ export function DashboardApp() {
               activeProviders={activeProviders}
               connectorsUrl={connectorsUrl}
               providerModels={providerModels}
+              apiKeyErrors={apiKeyErrors}
+              onClearApiKeyError={clearApiKeyError}
             />
           )}
 

@@ -23,6 +23,8 @@ export function BulkProgressModal({
   statusText = '',
   progressPercent = 0,
   totalJobsCount = 0,
+  retryingRequests = 0,
+  totalRetryRequests = 0,
   formattedTimer = '',
   humanReadableTimer = '',
   statsSummary = null,
@@ -260,6 +262,8 @@ export function BulkProgressModal({
                 percent={progressPercent}
                 completedPosts={statsSummary?.completed ?? 0}
                 totalPosts={totalJobsCount}
+                retryingRequests={retryingRequests}
+                totalRetryRequests={totalRetryRequests}
                 timerText={formattedTimer}
                 isChromeAi={isChromeAi}
                 activeBatches={activeBatches}

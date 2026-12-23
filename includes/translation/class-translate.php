@@ -760,51 +760,70 @@ class Translate {
 			return $results;
 		}
 
+		// Loop-invariant checks hoisted out of the loop.
+		$can_decode_unicode = class_exists( Dom_Filter::class );
+		$should_cache       = self::should_cache_provider( $provider );
+		$on_chunk_success   = ( isset( $custom_opts['on_chunk_success'] ) && is_callable( $custom_opts['on_chunk_success'] ) )
+			? $custom_opts['on_chunk_success']
+			: null;
+
+		// Persist each completed chunk immediately so delayed retries resume from the failed chunk.
+		$persist_chunk = static function ( array $chunk_translations ) use ( &$results, $strings_array, $hashes, $target_lang, $can_decode_unicode, $should_cache, $on_chunk_success ): void {
+			if ( null !== $on_chunk_success ) {
+				$on_chunk_success();
+			}
+
+			foreach ( $chunk_translations as $idx => $raw_trans ) {
+				if ( ! isset( $hashes[ $idx ] ) || ! array_key_exists( $idx, $strings_array ) ) {
+					continue;
+				}
+
+				$hash   = $hashes[ $idx ];
+				$source = (string) $strings_array[ $idx ];
+				$trans  = '' !== trim( (string) $raw_trans ) ? (string) $raw_trans : $source;
+
+				// Decode Unicode escapes.
+				if ( $can_decode_unicode && false !== strpos( $trans, '\u' ) ) {
+					$trans = Dom_Filter::decode_unicode_escapes( $trans );
+				}
+
+				// Restore protected hyphens before validating the final output.
+				$trans = str_replace( '[TS_HYPEN_PROTECTED]', '-', $trans );
+				$trans = self::sanitize_string( $source, $trans );
+
+				// Cache only the validated translation, never raw provider output.
+				if ( $should_cache && '' !== trim( $trans ) && md5( $trans ) !== $hash ) {
+					Hashing_Db::save_translation_result( $hash, $target_lang, $trans );
+				}
+
+				$results[ $idx ] = array(
+					'translated' => $trans,
+					'cached'     => false,
+					'hash'       => $hash,
+				);
+			}
+		};
+
 		// Execute provider batch translation.
 		$translated_batch = self::execute_provider_batch_translation(
 			$to_translate,
 			$source_lang,
 			$target_lang,
 			$provider,
-			get_option( 'translatesense_settings', array() )
+			Utils::settings()->get_settings(),
+			$persist_chunk
 		);
 
 		if ( is_wp_error( $translated_batch ) ) {
 			return $translated_batch;
 		}
 
-		// Loop-invariant checks hoisted out of the loop.
-		$can_decode_unicode = class_exists( Dom_Filter::class );
-		$should_cache       = self::should_cache_provider( $provider );
-
-		// PASS 4: process translated results.
+		// PASS 4: ensure any string omitted by the provider falls back cleanly.
 		foreach ( $to_translate as $idx => $unused ) {
-			$hash  = $hashes[ $idx ];
-			$trans = isset( $translated_batch[ $idx ] ) && '' !== trim( (string) $translated_batch[ $idx ] )
-			? (string) $translated_batch[ $idx ]
-			: (string) $strings_array[ $idx ];
-
-			// Decode Unicode escapes.
-			if ( $can_decode_unicode && false !== strpos( $trans, '\u' ) ) {
-				$trans = Dom_Filter::decode_unicode_escapes( $trans );
+			if ( ! isset( $results[ $idx ] ) ) {
+				$fallback = isset( $translated_batch[ $idx ] ) ? (string) $translated_batch[ $idx ] : (string) $strings_array[ $idx ];
+				$persist_chunk( array( $idx => $fallback ) );
 			}
-
-			// Restore protected hyphens before validating the final output.
-			$trans = str_replace( '[TS_HYPEN_PROTECTED]', '-', $trans );
-
-			$source = (string) $strings_array[ $idx ];
-			$trans  = self::sanitize_string( $source, $trans );
-
-			// Cache only the validated translation, never raw provider output.
-			if ( $should_cache && '' !== trim( $trans ) && md5( $trans ) !== $hash ) {
-				Hashing_Db::save_translation_result( $hash, $target_lang, $trans );
-			}
-
-			$results[ $idx ] = array(
-				'translated' => $trans,
-				'cached'     => false,
-				'hash'       => $hash,
-			);
 		}
 
 		// Maintain original input order.
@@ -855,16 +874,92 @@ class Translate {
 	}
 
 	/**
+	 * Estimate input token count for text (ASCII and UTF-8 multibyte scripts).
+	 *
+	 * @param string $text Input text.
+	 * @return int Estimated input tokens.
+	 */
+	public static function estimate_input_tokens( string $text ): int {
+		$byte_len = strlen( $text );
+		if ( 0 === $byte_len ) {
+			return 0;
+		}
+
+		$char_len    = Utils::strlen_utf8( $text );
+		$extra_bytes = max( 0, $byte_len - $char_len );
+
+		return max( 1, (int) ceil( ( $char_len / 3.5 ) + ( $extra_bytes / 2.0 ) ) );
+	}
+
+	/**
+	 * Partition translatable strings into sequential chunks based on the configured input token budget.
+	 *
+	 * Never splits an individual string; oversized strings are placed alone in their own chunk.
+	 * Preserves original keys, order, placeholders, and metadata.
+	 *
+	 * @param array $texts           Associative or indexed map of source strings.
+	 * @param int   $max_tokens      Configured maximum input token budget per request chunk.
+	 * @param int   $overhead_tokens Optional prompt instruction overhead tokens.
+	 * @return array<int, array<int|string, string>>
+	 */
+	public static function build_token_chunks( array $texts, int $max_tokens, int $overhead_tokens = 0 ): array {
+		if ( empty( $texts ) ) {
+			return array();
+		}
+
+		$max_tokens = max( 1, min( 10000, $max_tokens ) );
+		// Reserve full prompt overhead when budget allows; cap at 25% for small settings so chunks stay multi-string.
+		$reserve = $overhead_tokens > 0 ? min( $overhead_tokens, (int) floor( $max_tokens * 0.25 ) ) : 0;
+		$budget  = max( 1, $max_tokens - $reserve );
+
+		$chunks         = array();
+		$current_chunk  = array();
+		$current_tokens = 0;
+
+		foreach ( $texts as $idx => $text ) {
+			$str = (string) $text;
+			// Include minor per-item JSON framing overhead (quotes, comma, escaping).
+			$est_tokens = self::estimate_input_tokens( $str ) + 3;
+
+			if ( $est_tokens > $budget ) {
+				if ( ! empty( $current_chunk ) ) {
+					$chunks[]       = $current_chunk;
+					$current_chunk  = array();
+					$current_tokens = 0;
+				}
+				$chunks[] = array( $idx => $str );
+				continue;
+			}
+
+			if ( ! empty( $current_chunk ) && ( $current_tokens + $est_tokens ) > $budget ) {
+				$chunks[]       = $current_chunk;
+				$current_chunk  = array();
+				$current_tokens = 0;
+			}
+
+			$current_chunk[ $idx ] = $str;
+			$current_tokens       += $est_tokens;
+		}
+
+		if ( ! empty( $current_chunk ) ) {
+			$chunks[] = $current_chunk;
+		}
+
+		return $chunks;
+	}
+
+	/**
 	 * Provider batch translation dispatcher preserving array indices.
 	 *
-	 * @param array  $texts Array of string indexed by key/integer [ 0 => '...', 1 => '...' ].
-	 * @param string $source_lang Source language code.
-	 * @param string $target_lang Target language code.
-	 * @param string $provider AI provider ID.
-	 * @param array  $settings Settings array.
+	 * @param array         $texts             Array of string indexed by key/integer [ 0 => '...', 1 => '...' ].
+	 * @param string        $source_lang       Source language code.
+	 * @param string        $target_lang       Target language code.
+	 * @param string        $provider          AI provider ID.
+	 * @param array         $settings          Settings array.
+	 * @param callable|null $on_chunk_complete Optional callback invoked immediately after each chunk succeeds.
 	 * @return array|WP_Error Array of translated strings with identical keys [ 0 => '...', 1 => '...' ]
 	 */
-	public static function execute_provider_batch_translation( array $texts, string $source_lang, string $target_lang, string $provider, array $settings ) {
+	public static function execute_provider_batch_translation( array $texts, string $source_lang, string $target_lang, string $provider, array $settings, ?callable $on_chunk_complete = null ) {
 		if ( empty( $texts ) ) {
 			return array();
 		}
@@ -879,9 +974,10 @@ class Translate {
 			$model = $settings['gemini_model'] ?? 'gemini-3.5-flash-lite';
 		}
 
-			$batch_size  = ! empty( $settings['batch_size'] ) ? max( 1, (int) $settings['batch_size'] ) : 25;
-			$chunks      = array_chunk( $texts, $batch_size, true );
-			$all_results = array();
+		$max_tokens      = ! empty( $settings['max_tokens'] ) ? max( 1, min( 10000, (int) $settings['max_tokens'] ) ) : 500;
+		$prompt_overhead = self::estimate_input_tokens( self::build_batch_translation_prompt( $source_lang, $target_lang, array(), $settings ) );
+		$chunks          = self::build_token_chunks( $texts, $max_tokens, $prompt_overhead );
+		$all_results     = array();
 
 		foreach ( $chunks as $chunk ) {
 			$prompt = self::build_batch_translation_prompt( $source_lang, $target_lang, array_values( $chunk ), $settings );
@@ -895,6 +991,10 @@ class Translate {
 
 			if ( is_wp_error( $res ) ) {
 				return $res;
+			}
+
+			if ( null !== $on_chunk_complete && is_array( $res ) ) {
+				$on_chunk_complete( $res );
 			}
 
 			foreach ( $res as $idx => $val ) {
@@ -913,8 +1013,7 @@ class Translate {
 	 */
 	public static function get_prompt( array $settings = array() ): string {
 		if ( ! array_key_exists( 'translation_context', $settings ) ) {
-			$saved    = get_option( 'translatesense_settings', array() );
-			$settings = is_array( $saved ) ? $saved : array();
+			$settings = Utils::settings()->get_settings( array( 'translation_context' ) );
 		}
 
 		$context = isset( $settings['translation_context'] )

@@ -800,25 +800,106 @@ trait Bulk_Process_Dispatcher_Trait {
 	/**
 	 * Persist retry metadata for a single job ID.
 	 *
-	 * @param int    $job_id          Queue job ID.
-	 * @param int    $attempts        Number of completed attempts.
-	 * @param int    $next_retry_at   UTC Unix timestamp when the job becomes eligible again.
-	 * @param string $last_error_code Sanitized error category/code.
+	 * @param int      $job_id              Queue job ID.
+	 * @param int      $attempts            Number of completed attempts.
+	 * @param int      $next_retry_at       UTC Unix timestamp when the job becomes eligible again.
+	 * @param string   $last_error_code     Sanitized error category/code.
+	 * @param int|null $rate_limit_failures Optional consecutive rate-limit failure counter.
 	 * @return void
 	 */
-	private static function set_job_retry_meta( int $job_id, int $attempts, int $next_retry_at, string $last_error_code ): void {
+	private static function set_job_retry_meta( int $job_id, int $attempts, int $next_retry_at, string $last_error_code, ?int $rate_limit_failures = null ): void {
 		if ( $job_id <= 0 ) {
 			return;
 		}
 
-		$map            = self::get_retry_meta_map();
-		$map[ $job_id ] = array(
+		$map      = self::get_retry_meta_map();
+		$existing = isset( $map[ $job_id ] ) && is_array( $map[ $job_id ] ) ? $map[ $job_id ] : array();
+		$entry    = array(
 			'attempts'        => max( 0, $attempts ),
 			'next_retry_at'   => max( 0, $next_retry_at ),
 			'last_error_code' => sanitize_key( $last_error_code ),
 		);
 
+		if ( null !== $rate_limit_failures ) {
+			$entry['rate_limit_failures'] = max( 0, $rate_limit_failures );
+		} elseif ( isset( $existing['rate_limit_failures'] ) ) {
+			$entry['rate_limit_failures'] = max( 0, (int) $existing['rate_limit_failures'] );
+		}
+
+		$map[ $job_id ] = $entry;
+
 		update_option( self::RETRY_META_OPTION, $map, false );
+	}
+
+	/**
+	 * Reset the consecutive rate-limit failure counter for a job after a successful AI request.
+	 *
+	 * @param int $job_id Queue job ID.
+	 * @return void
+	 */
+	private static function reset_rate_limit_counter( int $job_id ): void {
+		if ( $job_id <= 0 ) {
+			return;
+		}
+
+		$map = self::get_retry_meta_map();
+		if ( ! isset( $map[ $job_id ] ) || ! is_array( $map[ $job_id ] ) ) {
+			return;
+		}
+
+		if ( empty( $map[ $job_id ]['rate_limit_failures'] ) ) {
+			return;
+		}
+
+		$map[ $job_id ]['rate_limit_failures'] = 0;
+		update_option( self::RETRY_META_OPTION, $map, false );
+	}
+
+	/**
+	 * Detect whether a job error represents a provider quota/rate-limit error
+	 * from either direct API requests (`wp_remote_post()`) or the WordPress AI Client connector.
+	 *
+	 * @param \Throwable    $e        Caught exception.
+	 * @param WP_Error|null $wp_error Optional originating WP_Error.
+	 * @return bool
+	 */
+	private static function is_rate_limit_error( \Throwable $e, ?WP_Error $wp_error = null ): bool {
+		$error_data   = $wp_error ? $wp_error->get_error_data() : null;
+		$status       = ( is_array( $error_data ) && isset( $error_data['status'] ) ) ? (int) $error_data['status'] : 0;
+		$original_msg = ( is_array( $error_data ) && ! empty( $error_data['original'] ) ) ? strtolower( (string) $error_data['original'] ) : '';
+		$msg_lower    = strtolower( $e->getMessage() );
+		$haystack     = $msg_lower . ' ' . $original_msg;
+
+		// Never misclassify explicit auth or disabled billing errors as retryable rate limits.
+		if (
+			in_array( $status, array( 400, 401, 403, 404, 422 ), true )
+			|| false !== strpos( $original_msg, 'billing_not_active' )
+			|| false !== strpos( $original_msg, 'api key not valid' )
+			|| false !== strpos( $original_msg, 'incorrect api key' )
+		) {
+			return false;
+		}
+
+		if ( 429 === $status ) {
+			return true;
+		}
+
+		$patterns = array(
+			'api quota / rate limit reached',
+			'rate limit',
+			'too many requests',
+			'resource exhausted',
+			'resource_exhausted',
+			'exceeded your current quota',
+		);
+
+		foreach ( $patterns as $pattern ) {
+			if ( false !== strpos( $haystack, $pattern ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -906,6 +987,14 @@ trait Bulk_Process_Dispatcher_Trait {
 			);
 		}
 
+		// Handle provider quota/rate-limit errors with a fixed 60-second automatic retry cooldown.
+		if ( self::is_rate_limit_error( $e, $wp_error ) ) {
+			return array(
+				'retryable' => true,
+				'category'  => 'rate_limit',
+			);
+		}
+
 		// Explicit provider-reported billing/quota exhaustion is non-retryable.
 		$quota_haystack = '' !== $original_msg ? $original_msg : $msg_lower;
 		if (
@@ -961,6 +1050,10 @@ trait Bulk_Process_Dispatcher_Trait {
 	 * @return int Delay in seconds.
 	 */
 	private static function calculate_retry_backoff( string $category, int $attempt, ?WP_Error $wp_error = null ): int {
+		if ( 'rate_limit' === $category ) {
+			return 60;
+		}
+
 		$error_data = $wp_error ? $wp_error->get_error_data() : null;
 		if ( is_array( $error_data ) && ! empty( $error_data['retry_after'] ) ) {
 			return max( 5, min( 300, (int) $error_data['retry_after'] ) );
@@ -983,6 +1076,7 @@ trait Bulk_Process_Dispatcher_Trait {
 		$defaults = array(
 			'worker_requests_total'    => 0,
 			'worker_requests_by_batch' => array(),
+			'retry_job_ids_by_batch'   => array(),
 			'lock_contentions'         => 0,
 			'loopback_kicks'           => 0,
 			'loopback_failures'        => 0,
@@ -1000,6 +1094,38 @@ trait Bulk_Process_Dispatcher_Trait {
 
 		$stored = get_option( self::DIAGNOSTICS_OPTION, array() );
 		return is_array( $stored ) ? array_merge( $defaults, $stored ) : $defaults;
+	}
+
+	/**
+	 * Record a unique retried job ID against its batch so retry totals are never double-counted.
+	 *
+	 * @param string $batch_id Batch ID.
+	 * @param int    $job_id   Queue job ID.
+	 * @return void
+	 */
+	private static function record_batch_retry_job( string $batch_id, int $job_id ): void {
+		if ( '' === $batch_id || $job_id <= 0 ) {
+			return;
+		}
+
+		$diag = self::get_diagnostics();
+		if ( ! isset( $diag['retry_job_ids_by_batch'] ) || ! is_array( $diag['retry_job_ids_by_batch'] ) ) {
+			$diag['retry_job_ids_by_batch'] = array();
+		}
+		if ( ! isset( $diag['retry_job_ids_by_batch'][ $batch_id ] ) || ! is_array( $diag['retry_job_ids_by_batch'][ $batch_id ] ) ) {
+			$diag['retry_job_ids_by_batch'][ $batch_id ] = array();
+		}
+
+		if ( isset( $diag['retry_job_ids_by_batch'][ $batch_id ][ $job_id ] ) ) {
+			return;
+		}
+
+		$diag['retry_job_ids_by_batch'][ $batch_id ][ $job_id ] = true;
+		if ( count( $diag['retry_job_ids_by_batch'] ) > 20 ) {
+			$diag['retry_job_ids_by_batch'] = array_slice( $diag['retry_job_ids_by_batch'], -20, null, true );
+		}
+
+		update_option( self::DIAGNOSTICS_OPTION, $diag, false );
 	}
 
 	/**
@@ -1226,6 +1352,8 @@ trait Bulk_Process_Dispatcher_Trait {
 		$is_retranslation        = $existing_target_post_id > 0 && $existing_target_post_id !== $post_id;
 		$retry_meta              = self::get_job_retry_meta( $job_id );
 		$attempt                 = (int) ( $retry_meta['attempts'] ?? 0 ) + 1;
+		$is_retry_attempt        = ( (int) ( $retry_meta['attempts'] ?? 0 ) > 0 || (int) ( $retry_meta['rate_limit_failures'] ?? 0 ) > 0 );
+		$retry_attempt_num       = max( (int) ( $retry_meta['attempts'] ?? 0 ), (int) ( $retry_meta['rate_limit_failures'] ?? 0 ) );
 
 		// Double-check: if queue post is more than 1 day old, fail it immediately and do not translate.
 		$created_ts = ! empty( $job['created_at'] ) ? strtotime( $job['created_at'] . ' UTC' ) : 0;
@@ -1247,12 +1375,20 @@ trait Bulk_Process_Dispatcher_Trait {
 			return null;
 		}
 
+		$claim_status = $is_retry_attempt
+			? sprintf(
+				/* translators: %d: Retry attempt number. */
+				__( 'Retry attempt #%d in progress...', 'translatesense' ),
+				$retry_attempt_num
+			)
+			: ( $is_retranslation ? 'Preparing existing translation update...' : 'Extracting strings...' );
+
 		// Atomically claim and mark as running.
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$claimed = $wpdb->query(
 			$wpdb->prepare(
 				"UPDATE {$table} SET status = 'running', progress_status = %s, updated_at = %s WHERE id = %d AND status = 'pending'", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-				$is_retranslation ? 'Preparing existing translation update...' : 'Extracting strings...',
+				$claim_status,
 				gmdate( 'Y-m-d H:i:s' ),
 				$job_id
 			)
@@ -1384,28 +1520,42 @@ trait Bulk_Process_Dispatcher_Trait {
 				$job_id,
 				array(
 					'total_strings'   => $total_str,
-					'progress_status' => $is_retranslation
+					'progress_status' => $is_retry_attempt
 						? sprintf(
-							/* translators: %d: Number of strings. */
-							__( 'Updating existing translation (%d strings)...', 'translatesense' ),
+							/* translators: 1: retry attempt number, 2: number of strings found */
+							__( 'Retry attempt #%1$d in progress (%2$d strings)...', 'translatesense' ),
+							$retry_attempt_num,
 							$total_str
 						)
-						: sprintf(
-							/* translators: %d: Number of strings found. */
-							__( 'Translating strings (%d found)...', 'translatesense' ),
-							$total_str
-						),
+						: ( $is_retranslation
+							? sprintf(
+								/* translators: %d: Number of strings. */
+								__( 'Updating existing translation (%d strings)...', 'translatesense' ),
+								$total_str
+							)
+							: sprintf(
+								/* translators: %d: Number of strings found. */
+								__( 'Translating strings (%d found)...', 'translatesense' ),
+								$total_str
+							) ),
 					'sent_data'       => wp_json_encode( $strings_to_send, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
 					'updated_at'      => gmdate( 'Y-m-d H:i:s' ),
 				)
 			);
 
 			// 2. Send indexed string array to AI
+			$batch_options = array(
+				'provider'         => $provider,
+				'on_chunk_success' => static function () use ( $job_id ): void {
+					self::reset_rate_limit_counter( $job_id );
+				},
+			);
+
 			$ai_response = Translate::translate_batch(
 				$strings_to_send,
 				$source_lang,
 				$target_lang,
-				array( 'provider' => $provider )
+				$batch_options
 			);
 
 			if ( is_wp_error( $ai_response ) ) {
@@ -1562,28 +1712,49 @@ trait Bulk_Process_Dispatcher_Trait {
 			} else {
 				$classification = self::classify_job_failure( $e, $last_wp_error );
 				$error_category = $classification['category'];
+				$is_rate_limit  = ( 'rate_limit' === $error_category );
 				$max_attempts   = self::get_max_retry_attempts();
 
-				if ( 'rate_limit' === $error_category ) {
+				if ( $is_rate_limit ) {
 					self::increment_diagnostic_counter( 'rate_limit_responses' );
 				}
 
-				if ( $classification['retryable'] && $attempt < $max_attempts ) {
-					$backoff = self::calculate_retry_backoff( $error_category, $attempt, $last_wp_error );
-					self::set_job_retry_meta( $job_id, $attempt, time() + $backoff, $error_category );
+				$current_retry_meta   = self::get_job_retry_meta( $job_id );
+				$consecutive_rl       = $is_rate_limit ? ( (int) ( $current_retry_meta['rate_limit_failures'] ?? 0 ) + 1 ) : null;
+				$effective_attempt    = $is_rate_limit ? $consecutive_rl : $attempt;
+				$should_schedule_next = $classification['retryable'] && ( $is_rate_limit ? ( $consecutive_rl <= $max_attempts ) : ( $attempt < $max_attempts ) );
+
+				if ( $should_schedule_next ) {
+					$backoff = self::calculate_retry_backoff( $error_category, $effective_attempt, $last_wp_error );
+					self::set_job_retry_meta(
+						$job_id,
+						$is_rate_limit ? max( 0, $attempt - 1 ) : $attempt,
+						time() + $backoff,
+						$error_category,
+						$consecutive_rl
+					);
+					self::record_batch_retry_job( $batch_id, $job_id );
 
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 					$wpdb->update(
 						$table,
 						array(
 							'status'          => 'pending',
-							'progress_status' => sprintf(
-								/* translators: 1: next attempt number, 2: max attempts, 3: delay in seconds */
-								__( 'Retrying (%1$d/%2$d) after %3$ds...', 'translatesense' ),
-								$attempt + 1,
-								$max_attempts,
-								$backoff
-							),
+							'progress_status' => $is_rate_limit
+								? sprintf(
+									/* translators: 1: consecutive retry count, 2: max retry attempts, 3: delay in seconds */
+									__( 'Request failed. Retrying (#%1$d/%2$d) after %3$ds...', 'translatesense' ),
+									$consecutive_rl,
+									$max_attempts,
+									$backoff
+								)
+								: sprintf(
+									/* translators: 1: next attempt number, 2: max attempts, 3: delay in seconds */
+									__( 'Request failed. Retrying (%1$d/%2$d) after %3$ds...', 'translatesense' ),
+									$attempt + 1,
+									$max_attempts,
+									$backoff
+								),
 							'error_message'   => $e->getMessage(),
 							'updated_at'      => gmdate( 'Y-m-d H:i:s' ),
 						),

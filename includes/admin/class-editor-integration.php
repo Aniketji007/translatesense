@@ -329,8 +329,8 @@ class Editor_Integration {
 		// Handle abandoned pending translation during editor initialization.
 		self::clean_pending_translation_meta( $post_id );
 
-		$settings         = get_option( 'translatesense_settings', array() );
-		$enable_providers = Utils::get_enabled_providers( is_array( $settings ) ? $settings : array() );
+		$settings         = Utils::settings()->get_settings();
+		$enable_providers = Utils::get_enabled_providers();
 		$active_providers = array();
 
 		if ( class_exists( Ai_Connector_Bridge::class ) ) {
