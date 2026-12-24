@@ -323,7 +323,6 @@ class Ai_Connector_Bridge {
 
 		if ( ! $is_connected ) {
 			$base['status'] = 'missing_api_key';
-			$base['reason'] = __( 'Anthropic API key is missing or not configured. Please add your Claude credentials in WordPress AI Connectors.', 'translatesense' );
 			return $base;
 		}
 

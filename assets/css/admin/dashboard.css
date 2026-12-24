@@ -1488,9 +1488,15 @@
   transition: var(--ts-transition);
 }
 
-.ts-provider-star-btn:hover {
+.ts-provider-star-btn:hover:not(:disabled) {
   color: var(--ts-primary);
   background: rgba(56, 88, 233, 0.08);
+}
+
+.ts-provider-star-btn:disabled {
+  color: var(--ts-gray-400);
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .ts-provider-star-btn:focus-visible {
