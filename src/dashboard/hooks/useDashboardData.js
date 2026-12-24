@@ -28,6 +28,7 @@ export function useDashboardData() {
     gemini_model: 'gemini-2.0-flash',
     enabled_providers: ['chrome_ai', 'google_translate', 'openai', 'gemini'],
     translation_context: '',
+    enable_string_translation: true,
     admin_string_translation: true,
     frontend_string_translation: true,
   });

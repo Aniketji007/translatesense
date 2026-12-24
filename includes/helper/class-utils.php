@@ -65,6 +65,19 @@ class Utils {
 	const DEFAULT_SLUG_TRANSLATION = 'slug_translate';
 
 	/**
+	 * Check whether the master String Translation (Themes & Plugins) feature is enabled.
+	 * Defaults to true when not yet persisted.
+	 *
+	 * @return bool
+	 */
+	public static function is_string_translation_enabled(): bool {
+		$settings = self::settings()->get_settings( array( 'enable_string_translation' ) );
+		return array_key_exists( 'enable_string_translation', $settings )
+			? ! empty( $settings['enable_string_translation'] )
+			: true;
+	}
+
+	/**
 	 * Return setting instance.
 	 */
 	public static function settings(): Settings {

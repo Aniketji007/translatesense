@@ -698,48 +698,62 @@ export function SettingsTab({
             <h3>{__('String Translation (Themes & Plugins)', 'translatesense')}</h3>
             <p>{__('Control where discovered and registered theme and plugin strings are automatically translated.', 'translatesense')}</p>
           </div>
+          <label
+            className="ts-modern-switch"
+            title={__('Enable/Disable String Translation (Themes & Plugins)', 'translatesense')}
+          >
+            <input
+              type="checkbox"
+              checked={settings.enable_string_translation !== false}
+              aria-label={__('Enable String Translation (Themes & Plugins)', 'translatesense')}
+              onChange={(e) => setSettings({ ...settings, enable_string_translation: e.target.checked })}
+            />
+            <span className="ts-modern-slider" />
+          </label>
         </div>
-        <div className="ts-params-grid">
-          {/* Admin String Translation */}
-          <div className="ts-param-card">
-            <div className="ts-param-header">
-              <span className="ts-param-title">{__('Admin String Translation (Themes & Plugins)', 'translatesense')}</span>
-              <label
-                className="ts-modern-switch"
-                title={__('Enable/Disable Admin String Translation (Themes & Plugins)', 'translatesense')}
-              >
-                <input
-                  type="checkbox"
-                  checked={settings.admin_string_translation !== false}
-                  aria-label={__('Enable Admin String Translation (Themes & Plugins)', 'translatesense')}
-                  onChange={(e) => setSettings({ ...settings, admin_string_translation: e.target.checked })}
-                />
-                <span className="ts-modern-slider" />
-              </label>
+        {settings.enable_string_translation !== false && (
+          <div className="ts-params-grid">
+            {/* Admin String Translation */}
+            <div className="ts-param-card">
+              <div className="ts-param-header">
+                <span className="ts-param-title">{__('Admin String Translation (Themes & Plugins)', 'translatesense')}</span>
+                <label
+                  className="ts-modern-switch"
+                  title={__('Enable/Disable Admin String Translation (Themes & Plugins)', 'translatesense')}
+                >
+                  <input
+                    type="checkbox"
+                    checked={settings.admin_string_translation !== false}
+                    aria-label={__('Enable Admin String Translation (Themes & Plugins)', 'translatesense')}
+                    onChange={(e) => setSettings({ ...settings, admin_string_translation: e.target.checked })}
+                  />
+                  <span className="ts-modern-slider" />
+                </label>
+              </div>
+              <p className="ts-param-desc">{__('Apply Polylang translations for registered theme and plugin strings inside the WordPress admin dashboard.', 'translatesense')}</p>
             </div>
-            <p className="ts-param-desc">{__('Apply Polylang translations for registered theme and plugin strings inside the WordPress admin dashboard.', 'translatesense')}</p>
-          </div>
 
-          {/* Frontend String Translation */}
-          <div className="ts-param-card">
-            <div className="ts-param-header">
-              <span className="ts-param-title">{__('Frontend String Translation (Themes & Plugins)', 'translatesense')}</span>
-              <label
-                className="ts-modern-switch"
-                title={__('Enable/Disable Frontend String Translation (Themes & Plugins)', 'translatesense')}
-              >
-                <input
-                  type="checkbox"
-                  checked={settings.frontend_string_translation !== false}
-                  aria-label={__('Enable Frontend String Translation (Themes & Plugins)', 'translatesense')}
-                  onChange={(e) => setSettings({ ...settings, frontend_string_translation: e.target.checked })}
-                />
-                <span className="ts-modern-slider" />
-              </label>
+            {/* Frontend String Translation */}
+            <div className="ts-param-card">
+              <div className="ts-param-header">
+                <span className="ts-param-title">{__('Frontend String Translation (Themes & Plugins)', 'translatesense')}</span>
+                <label
+                  className="ts-modern-switch"
+                  title={__('Enable/Disable Frontend String Translation (Themes & Plugins)', 'translatesense')}
+                >
+                  <input
+                    type="checkbox"
+                    checked={settings.frontend_string_translation !== false}
+                    aria-label={__('Enable Frontend String Translation (Themes & Plugins)', 'translatesense')}
+                    onChange={(e) => setSettings({ ...settings, frontend_string_translation: e.target.checked })}
+                  />
+                  <span className="ts-modern-slider" />
+                </label>
+              </div>
+              <p className="ts-param-desc">{__('Apply Polylang translations for registered theme and plugin strings on your site frontend.', 'translatesense')}</p>
             </div>
-            <p className="ts-param-desc">{__('Apply Polylang translations for registered theme and plugin strings on your site frontend.', 'translatesense')}</p>
           </div>
-        </div>
+        )}
       </div>
 
       {/* 5. Multilingual Setup (Polylang) Overview Card */}

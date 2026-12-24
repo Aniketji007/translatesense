@@ -351,6 +351,11 @@ class Rest_Api {
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
+					'enable_string_translation'   => array(
+						'required'          => false,
+						'type'              => 'boolean',
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
 					'admin_string_translation'    => array(
 						'required'          => false,
 						'type'              => 'boolean',
@@ -929,6 +934,7 @@ class Rest_Api {
 			)
 		);
 
+		if ( Utils::is_string_translation_enabled() ) {
 		/*
 		 * 12c. Retrieve registered Polylang existing strings by scope.
 		 */
@@ -1082,6 +1088,7 @@ class Rest_Api {
 				),
 			)
 		);
+		}
 
 		/*
 		 * 13. Clear Gutenberg block process pending flag.
@@ -3372,6 +3379,7 @@ class Rest_Api {
 			'translation_context'      => '',
 			'slug_translation'         => 'slug_translate',
 			'post_status'                 => 'draft',
+			'enable_string_translation'   => true,
 			'admin_string_translation'    => true,
 			'frontend_string_translation' => true,
 		);
@@ -3390,6 +3398,7 @@ class Rest_Api {
 			? sanitize_key( (string) $settings['post_status'] )
 			: 'draft';
 
+		$settings['enable_string_translation']   = array_key_exists( 'enable_string_translation', $raw_settings ) ? ! empty( $raw_settings['enable_string_translation'] ) : true;
 		$settings['admin_string_translation']    = array_key_exists( 'admin_string_translation', $raw_settings ) ? ! empty( $raw_settings['admin_string_translation'] ) : true;
 		$settings['frontend_string_translation'] = array_key_exists( 'frontend_string_translation', $raw_settings ) ? ! empty( $raw_settings['frontend_string_translation'] ) : true;
 
@@ -3725,6 +3734,10 @@ class Rest_Api {
 			$allowed_post_status    = array( 'publish', 'draft' );
 			$val                    = sanitize_key( (string) $input['post_status'] );
 			$updated['post_status'] = in_array( $val, $allowed_post_status, true ) ? $val : 'draft';
+		}
+
+		if ( isset( $input['enable_string_translation'] ) ) {
+			$updated['enable_string_translation'] = (bool) rest_sanitize_boolean( $input['enable_string_translation'] );
 		}
 
 		if ( isset( $input['admin_string_translation'] ) ) {
