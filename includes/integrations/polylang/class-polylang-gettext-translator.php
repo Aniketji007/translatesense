@@ -99,6 +99,14 @@ class Polylang_Gettext_Translator {
 			return;
 		}
 
+		$settings = Utils::settings()->get_settings(
+			array( 'frontend_string_translation' )
+		);
+
+		if ( array_key_exists( 'frontend_string_translation', $settings ) && empty( $settings['frontend_string_translation'] ) ) {
+			return;
+		}
+
 		$slug = is_string( $slug ) ? sanitize_key( $slug ) : '';
 		if ( '' === $slug ) {
 			return;
@@ -121,7 +129,7 @@ class Polylang_Gettext_Translator {
 			array( 'admin_string_translation' )
 		);
 
-		if ( empty( $settings['admin_string_translation'] ) ) {
+		if ( array_key_exists( 'admin_string_translation', $settings ) && empty( $settings['admin_string_translation'] ) ) {
 			return;
 		}
 

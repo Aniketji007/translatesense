@@ -28,6 +28,8 @@ export function useDashboardData() {
     gemini_model: 'gemini-2.0-flash',
     enabled_providers: ['chrome_ai', 'google_translate', 'openai', 'gemini'],
     translation_context: '',
+    admin_string_translation: true,
+    frontend_string_translation: true,
   });
   const [languages, setLanguages] = useState(localizedData.languages || {});
   const [stats, setStats] = useState({});

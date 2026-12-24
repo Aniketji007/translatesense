@@ -351,7 +351,12 @@ class Rest_Api {
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
-					'admin_string_translation' => array(
+					'admin_string_translation'    => array(
+						'required'          => false,
+						'type'              => 'boolean',
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+					'frontend_string_translation' => array(
 						'required'          => false,
 						'type'              => 'boolean',
 						'sanitize_callback' => 'rest_sanitize_boolean',
@@ -3366,8 +3371,9 @@ class Rest_Api {
 			'temperature'              => 0.2,
 			'translation_context'      => '',
 			'slug_translation'         => 'slug_translate',
-			'post_status'              => 'draft',
-			'admin_string_translation' => false,
+			'post_status'                 => 'draft',
+			'admin_string_translation'    => true,
+			'frontend_string_translation' => true,
 		);
 
 		$settings = wp_parse_args(
@@ -3384,7 +3390,8 @@ class Rest_Api {
 			? sanitize_key( (string) $settings['post_status'] )
 			: 'draft';
 
-		$settings['admin_string_translation'] = ! empty( $settings['admin_string_translation'] );
+		$settings['admin_string_translation']    = array_key_exists( 'admin_string_translation', $raw_settings ) ? ! empty( $raw_settings['admin_string_translation'] ) : true;
+		$settings['frontend_string_translation'] = array_key_exists( 'frontend_string_translation', $raw_settings ) ? ! empty( $raw_settings['frontend_string_translation'] ) : true;
 
 		$languages = Polylang_Bridge::get_languages();
 
@@ -3722,6 +3729,10 @@ class Rest_Api {
 
 		if ( isset( $input['admin_string_translation'] ) ) {
 			$updated['admin_string_translation'] = (bool) rest_sanitize_boolean( $input['admin_string_translation'] );
+		}
+
+		if ( isset( $input['frontend_string_translation'] ) ) {
+			$updated['frontend_string_translation'] = (bool) rest_sanitize_boolean( $input['frontend_string_translation'] );
 		}
 
 		return $updated;

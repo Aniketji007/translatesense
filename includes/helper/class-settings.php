@@ -86,8 +86,9 @@ class Settings {
 			'temperature'              => 0.2,
 			'translation_context'      => '',
 			'slug_translation'         => 'slug_translate',
-			'post_status'              => 'draft',
-			'admin_string_translation' => false,
+			'post_status'                 => 'draft',
+			'admin_string_translation'    => true,
+			'frontend_string_translation' => true,
 		);
 	}
 
