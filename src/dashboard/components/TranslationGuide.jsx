@@ -282,7 +282,7 @@ export function TranslationGuide() {
 
       <div
         id={`ts-guide-panel-${guide.id}`}
-        role="region"
+        role="tabpanel"
         aria-labelledby={`ts-method-card-${guide.id}`}
         className="ts-guide-panel"
         tabIndex={0}
