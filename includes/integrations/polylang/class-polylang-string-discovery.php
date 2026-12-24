@@ -827,11 +827,11 @@ class Polylang_String_Discovery {
 				continue;
 			}
 
-			$source_id   = isset( $item['source_id'] ) && is_string( $item['source_id'] ) ? $item['source_id'] : '';
-			$source_slug = isset( $item['source_slug'] ) && is_string( $item['source_slug'] ) ? $item['source_slug'] : '';
-			$text        = isset( $item['string'] ) && is_string( $item['string'] ) ? $item['string'] : '';
-			$text_domain = isset( $item['text_domain'] ) && is_string( $item['text_domain'] ) ? $item['text_domain'] : '';
-			$token       = isset( $item['token'] ) && is_string( $item['token'] ) ? $item['token'] : '';
+			$source_id   = isset( $item['source_id'] ) && is_string( $item['source_id'] ) ? sanitize_text_field( $item['source_id'] ) : '';
+			$source_slug = isset( $item['source_slug'] ) && is_string( $item['source_slug'] ) ? sanitize_key( $item['source_slug'] ) : '';
+			$text        = isset( $item['string'] ) && is_string( $item['string'] ) ? wp_kses_post( $item['string'] ) : '';
+			$text_domain = isset( $item['text_domain'] ) && is_string( $item['text_domain'] ) ? sanitize_text_field( $item['text_domain'] ) : '';
+			$token       = isset( $item['token'] ) && is_string( $item['token'] ) ? sanitize_text_field( $item['token'] ) : '';
 			$is_js       = ! empty( $item['is_js'] );
 
 			if ( '' === $source_id || '' === $token || '' === trim( $text ) ) {
