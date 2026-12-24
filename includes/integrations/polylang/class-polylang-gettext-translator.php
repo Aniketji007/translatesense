@@ -133,8 +133,7 @@ class Polylang_Gettext_Translator {
 			return;
 		}
 
-		$mode     = 'default';
-		$language = self::resolve_admin_language( $mode );
+		$language = self::resolve_admin_language();
 		$slug     = Polylang_Translation_Adapter::get_language_slug( $language );
 
 		if ( '' === $slug ) {
@@ -148,10 +147,9 @@ class Polylang_Gettext_Translator {
 	 * Resolve the Polylang language object for admin string translation according to mode:
 	 * - 'default': pll_default_language()
 	 *
-	 * @param string $mode One of: default, content.
 	 * @return object|null PLL_Language instance or null when unavailable.
 	 */
-	public static function resolve_admin_language( string $mode ) {
+	public static function resolve_admin_language() {
 		$language = null;
 
 		if ( null === $language ) {

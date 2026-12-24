@@ -133,8 +133,7 @@ class Polylang_Bridge {
 			return pll_current_language();
 		}
 
-		// phpcs:ignore // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$language = isset( $_GET['language'] ) ? sanitize_text_field( wp_unslash( $_GET['language'] ) ) : '';
+		$language = isset( $_GET['language'] ) ? sanitize_text_field( wp_unslash( $_GET['language'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 
 		if ( ! empty( $language ) ) {
 			return $language;

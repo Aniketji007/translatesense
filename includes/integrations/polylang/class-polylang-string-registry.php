@@ -80,6 +80,8 @@ class Polylang_String_Registry {
 	private static $group_id_to_value = array();
 
 	/**
+	 * Bidirectional group pointers.
+	 *
 	 * @var array<string, int>
 	 */
 	private static $group_value_to_id = array();
@@ -99,6 +101,8 @@ class Polylang_String_Registry {
 	private static $domain_id_to_value = array();
 
 	/**
+	 * Bidirectional domain pointers.
+	 *
 	 * @var array<string, int>
 	 */
 	private static $domain_value_to_id = array();
@@ -118,6 +122,8 @@ class Polylang_String_Registry {
 	private static $source_id_to_value = array();
 
 	/**
+	 * Bidirectional domain-scoped source pointers.
+	 *
 	 * @var array<int, array<string, int>>
 	 */
 	private static $source_value_to_id = array();
@@ -149,16 +155,23 @@ class Polylang_String_Registry {
 	private static $source_counts = null;
 
 	/**
+	 * Source last scanned (lazy populated).
+	 *
 	 * @var array<string, int>|null
 	 */
 	private static $source_last_scanned = null;
 
 	/**
+	 * Cache for string hashes mapped to their domain key.
+	 * Built lazily on first access and never persisted.
+	 *
 	 * @var array<string, string>|null
 	 */
 	private static $hash_to_domain = null;
 
 	/**
+	 * Cache for JS strings per domain key (lazy-populated and cleared on add).
+	 *
 	 * @var array<string, array<string, array>>
 	 */
 	private static $js_strings_cache = array();
