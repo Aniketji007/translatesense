@@ -107,19 +107,6 @@ export function PllStringsApp() {
     const wrapper = document.createElement('div');
     wrapper.className = 'alignleft actions ts-pll-strings-action';
 
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.id = btnId;
-    btn.className = 'button button-primary ts-filter-action-btn';
-
-    const icon = document.createElement('span');
-    icon.className = 'dashicons dashicons-translation';
-
-    btn.appendChild(icon);
-    btn.appendChild(document.createTextNode(` ${__('Translate Strings', 'translatesense')}`));
-    btn.addEventListener('click', openSelectionModal);
-    wrapper.appendChild(btn);
-
     let discoverBtn = null;
     if (canDiscoverStrings) {
       discoverBtn = document.createElement('button');
@@ -136,15 +123,30 @@ export function PllStringsApp() {
       wrapper.appendChild(discoverBtn);
     }
 
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.id = btnId;
+    btn.className = 'button button-primary ts-filter-action-btn';
+
+    const icon = document.createElement('span');
+    icon.className = 'dashicons dashicons-translation';
+
+    btn.appendChild(icon);
+    btn.appendChild(document.createTextNode(` ${__('Translate Strings', 'translatesense')}`));
+    btn.addEventListener('click', openSelectionModal);
+    wrapper.appendChild(btn);
+
     const topNav = form.querySelector('.tablenav.top');
-    const anchor = topNav && topNav.querySelector('.alignleft.actions:last-of-type');
-    if (anchor) {
-      anchor.insertAdjacentElement('afterend', wrapper);
+    const anchors = topNav && topNav.querySelectorAll('.alignleft.actions');
+    if (anchors && anchors.length > 0) {
+      anchors[anchors.length - 1].insertAdjacentElement('afterend', wrapper);
     } else if (topNav) {
       topNav.insertBefore(wrapper, topNav.firstChild);
     } else {
       form.insertBefore(wrapper, form.firstChild);
     }
+
+
 
     return () => {
       btn.removeEventListener('click', openSelectionModal);
