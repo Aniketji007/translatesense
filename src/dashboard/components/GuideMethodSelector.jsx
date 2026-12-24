@@ -6,10 +6,9 @@ import { DashboardIcons } from './DashboardIcons';
 import { __ } from '@wordpress/i18n';
 
 export const METHODS_CONFIG = [
-  { id: 'gutenberg', label: 'Gutenberg' },
-  { id: 'classic', label: __( 'Classic', 'translatesense' ) },
-  { id: 'elementor', label: 'Elementor' },
+  { id: 'live', label: __( 'Live Editor Translation', 'translatesense' ) },
   { id: 'bulk', label: __( 'Bulk Translation', 'translatesense' ) },
+  { id: 'strings', label: __( 'Plugin & Theme Strings', 'translatesense' ) },
 ];
 
 export function GuideMethodSelector({ activeTab, onChange }) {

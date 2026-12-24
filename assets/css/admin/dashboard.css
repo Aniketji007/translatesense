@@ -3359,7 +3359,7 @@
 /* Four Options in Single Row */
 .ts-guide-options-row {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 12px;
   margin-bottom: 24px;
 }
@@ -3529,6 +3529,32 @@
   font-size: 12.5px;
   line-height: 1.55;
   color: #50575e;
+}
+
+.ts-timeline-list {
+  margin: 8px 0 0 18px;
+  padding: 0;
+  list-style: disc;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #50575e;
+}
+
+.ts-timeline-list li {
+  margin: 0 0 4px 0;
+}
+
+.ts-timeline-list li:last-child {
+  margin-bottom: 0;
+}
+
+.ts-timeline-list strong {
+  color: #1d2327;
+}
+
+.ts-guide-highlight {
+  font-weight: 600;
+  color: #1d2327;
 }
 
 /* Screenshot Placeholders */
