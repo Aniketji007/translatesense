@@ -924,7 +924,7 @@ export function SettingsTab({
             {/* Admin String Translation */}
             <div className="ts-param-card">
               <div className="ts-param-header">
-                <span className="ts-param-title">{__('Admin String Translation (Themes & Plugins)', 'translatesense')}</span>
+                <span className="ts-param-title">{__('Admin String Translation', 'translatesense')}</span>
                 <label
                   className="ts-modern-switch"
                   title={__('Enable/Disable Admin String Translation (Themes & Plugins)', 'translatesense')}
@@ -944,7 +944,7 @@ export function SettingsTab({
             {/* Frontend String Translation */}
             <div className="ts-param-card">
               <div className="ts-param-header">
-                <span className="ts-param-title">{__('Frontend String Translation (Themes & Plugins)', 'translatesense')}</span>
+                <span className="ts-param-title">{__('Frontend String Translation', 'translatesense')}</span>
                 <label
                   className="ts-modern-switch"
                   title={__('Enable/Disable Frontend String Translation (Themes & Plugins)', 'translatesense')}
