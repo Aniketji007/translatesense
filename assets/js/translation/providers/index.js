@@ -27,14 +27,14 @@
         window.TranslateSenseChromeAi.register(core);
       }
 
-      // 2. AI Services Providers (OpenAI & Gemini)
-      if (window.TranslateSenseAiServices && typeof window.TranslateSenseAiServices.register === 'function') {
-        window.TranslateSenseAiServices.register(core);
-      }
-
-      // 3. Google Translate Widget Provider
+      // 2. Google Translate Widget Provider
       if (window.TranslateSenseGoogleTranslate && typeof window.TranslateSenseGoogleTranslate.register === 'function') {
         window.TranslateSenseGoogleTranslate.register(core);
+      }
+
+      // 3. AI Services Providers (OpenAI & Gemini)
+      if (window.TranslateSenseAiServices && typeof window.TranslateSenseAiServices.register === 'function') {
+        window.TranslateSenseAiServices.register(core);
       }
 
       return core;

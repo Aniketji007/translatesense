@@ -48,7 +48,7 @@ export function ProviderSelection({
       onClose={onClose}
       className="ts-bulk-wizard-modal"
       dataStep={2}
-      maxWidth="530px"
+      maxWidth="500px"
       header={
         <ModalHeader
           title={title}

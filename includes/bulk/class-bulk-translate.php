@@ -152,15 +152,6 @@ class Bulk_Translate {
 		wp_set_script_translations( 'translatesense-chrome-ai', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
 
 		wp_enqueue_script(
-			'translatesense-ai',
-			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/ai-services/ai-translate' . $assets_ext . '.js',
-			array( 'wp-i18n' ),
-			TRANSLATESENSE_VERSION,
-			true
-		);
-		wp_set_script_translations( 'translatesense-ai', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
-
-		wp_enqueue_script(
 			'translatesense-string-modal',
 			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/string-modal' . $assets_ext . '.js',
 			array(),
@@ -199,9 +190,18 @@ class Bulk_Translate {
 		}
 
 		wp_enqueue_script(
+			'translatesense-ai',
+			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/ai-services/ai-translate' . $assets_ext . '.js',
+			array( 'wp-i18n' ),
+			TRANSLATESENSE_VERSION,
+			true
+		);
+		wp_set_script_translations( 'translatesense-ai', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
+
+		wp_enqueue_script(
 			'translatesense-providers',
 			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/index' . $assets_ext . '.js',
-			array( 'translatesense-chrome-ai', 'translatesense-ai', 'translatesense-google-translate' ),
+			array( 'translatesense-chrome-ai', 'translatesense-google-translate', 'translatesense-ai' ),
 			TRANSLATESENSE_VERSION,
 			true
 		);
