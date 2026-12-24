@@ -226,6 +226,8 @@ export function PageApp() {
                 title={translation.errorModal.title}
                 message={translation.errorModal.message}
                 reasonHTML={translation.errorModal.reasonHTML}
+                actionUrl={translation.errorModal.actionUrl || ''}
+                actionLabel={translation.errorModal.actionLabel || ''}
                 icon={translation.errorModal.icon}
                 onClose={() =>
                   translation.setErrorModal({
@@ -234,6 +236,8 @@ export function PageApp() {
                     message: '',
                     errorObj: null,
                     reasonHTML: '',
+                    actionUrl: '',
+                    actionLabel: '',
                   })
                 }
               />
@@ -278,9 +282,11 @@ export function PageApp() {
                 onViewError={(p) =>
                   translation.setErrorModal({
                     isOpen: true,
-                    title: sprintf( /* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
-                    message: '',
-                    reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason,
+                    title: p.isSupported?.title || sprintf( /* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
+                    message: p.isSupported?.reasonHTML ? '' : (p.isSupported?.message || ''),
+                    reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason || '',
+                    actionUrl: p.isSupported?.actionUrl || '',
+                    actionLabel: p.isSupported?.actionLabel || '',
                     icon: p.logo,
                   })
                 }

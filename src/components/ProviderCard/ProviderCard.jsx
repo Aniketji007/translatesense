@@ -13,10 +13,10 @@ export function ProviderCard({
 }) {
   const { id, title, logo, desc, isAvailable, badgeType, badgeText, actionUrl, isSupported } = provider;
   const isDisabled = !isAvailable;
-  const hasErrorModal = isSupported && isSupported.available === false && isSupported.reason;
+  const hasErrorModal = Boolean(isSupported && isSupported.available === false && (isSupported.reason || isSupported.message));
 
   const handleCardClick = (e) => {
-    if ((id === 'chrome_ai' || id === 'google_translate') && (badgeType === 'error' || hasErrorModal)) {
+    if ((id === 'chrome_ai' || id === 'google_translate' || id === 'claude') && (badgeType === 'error' || hasErrorModal)) {
       handleErrorBtnClick(e);
       return;
     }
@@ -71,10 +71,10 @@ export function ProviderCard({
               <button
                 type="button"
                 className="ts-provider-badge error-badge ts-provider-error-btn"
-                title={desc}
+                title={desc || badgeText}
                 onClick={handleErrorBtnClick}
               >
-                { __( '⚠️ View Error', 'translatesense' ) }
+                {id === 'claude' && badgeText ? `⚠️ ${badgeText}` : __('⚠️ View Error', 'translatesense')}
               </button>
             ) : actionUrl ? (
               <a

@@ -871,8 +871,8 @@ class Translate {
 	 * @return bool
 	 */
 	public static function should_cache_provider( $provider ) {
-		$no_cache_providers = array( 'gemini', 'openai' );
-		return in_array( $provider, $no_cache_providers, true );
+		$cache_providers = array( 'gemini', 'openai', 'deepseek', 'claude' );
+		return in_array( $provider, $cache_providers, true );
 	}
 
 	/**
@@ -974,6 +974,10 @@ class Translate {
 			$model = $settings['openai_model'] ?? 'gpt-4o-mini';
 		} elseif ( 'gemini' === $provider ) {
 			$model = $settings['gemini_model'] ?? 'gemini-3.5-flash-lite';
+		} elseif ( 'deepseek' === $provider ) {
+			$model = $settings['deepseek_model'] ?? 'deepseek-chat';
+		} elseif ( 'claude' === $provider ) {
+			$model = $settings['claude_model'] ?? '';
 		}
 
 		$max_tokens      = ! empty( $settings['max_tokens'] ) ? max( 1, min( 10000, (int) $settings['max_tokens'] ) ) : 500;

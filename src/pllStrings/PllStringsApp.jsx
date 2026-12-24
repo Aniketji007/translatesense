@@ -188,7 +188,10 @@ export function PllStringsApp() {
           <ErrorModal
             isOpen={true}
             title={providerError.title}
+            message={providerError.message || ''}
             reasonHTML={providerError.reasonHTML}
+            actionUrl={providerError.actionUrl || ''}
+            actionLabel={providerError.actionLabel || ''}
             icon={providerError.icon}
             onClose={() => setProviderError(null)}
           />
@@ -214,12 +217,15 @@ export function PllStringsApp() {
             ) : null;
             const handleViewProviderError = (p) =>
               setProviderError({
-                title: sprintf(
+                title: p.isSupported?.title || sprintf(
                   /* translators: %s: Provider title. */
                   __('%s Notice', 'translatesense'),
                   p.title
                 ),
+                message: p.isSupported?.reasonHTML ? '' : (p.isSupported?.message || ''),
                 reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason || '',
+                actionUrl: p.isSupported?.actionUrl || '',
+                actionLabel: p.isSupported?.actionLabel || '',
                 icon: p.logo,
               });
 

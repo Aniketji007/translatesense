@@ -342,8 +342,8 @@ body.ts-google-translate-active iframe.skiptranslate[id=":1.container"]{
 }
 
 .ts-provider-custom-radio {
-  width: 18px;
-  height: 18px;
+  width: 1rem;
+  height: 1rem;
   border-radius: 50%;
   border: 1.5px solid #cbd5e1;
   display: flex;

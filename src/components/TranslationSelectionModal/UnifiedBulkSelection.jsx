@@ -8,6 +8,7 @@ import { useState, useMemo } from '@wordpress/element';
 import { Modal, ModalHeader } from '../Modal';
 import { getLanguageFlag } from '../../utils/language';
 import { __, sprintf } from '@wordpress/i18n';
+import { ProviderCard } from '../ProviderCard';
 
 function GlobeIcon({ size = 18, color = 'currentColor' }) {
   return (
@@ -161,6 +162,7 @@ export function UnifiedBulkSelection({
   allowDefaultLanguage = false,
   notices = null,
   className = '',
+  radioName = 'ts_bulk_provider',
 }) {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -220,7 +222,7 @@ export function UnifiedBulkSelection({
       p.badgeType === 'error' ||
       (p.isSupported && p.isSupported.available === false);
 
-    if (hasError && (p.id === 'chrome_ai' || p.id === 'google_translate')) {
+    if (hasError && (p.id === 'chrome_ai' || p.id === 'google_translate' || p.id === 'claude')) {
       e.stopPropagation();
       if (onViewError) onViewError(p);
       return;
@@ -249,7 +251,7 @@ export function UnifiedBulkSelection({
             if (onViewError) onViewError(p);
           }}
         >
-          {__('⚠️ View Error', 'translatesense')}
+          {p.id === 'claude' && p.badgeText ? `⚠️ ${p.badgeText}` : __('⚠️ View Error', 'translatesense')}
         </button>
       );
     }
@@ -506,38 +508,16 @@ export function UnifiedBulkSelection({
 
             {/* Provider Cards List */}
             <div className="ts-bulk-provider-list">
-              {providers.map((p) => {
-                const isSelected = selectedProvider === p.id;
-                const isDisabled = !p.isAvailable;
-
-                return (
-                  <div
-                    key={p.id}
-                    className={`ts-bulk-provider-card ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
-                    onClick={(e) => handleProviderClick(p, e)}
-                  >
-                    <div
-                      className={`ts-bulk-radio ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
-                    >
-                      {isSelected && <span className="ts-bulk-radio-dot" />}
-                    </div>
-
-                    {p.logo && (
-                      <img
-                        src={p.logo}
-                        alt={p.title}
-                        className="ts-bulk-provider-logo"
-                      />
-                    )}
-
-                    <span className="ts-bulk-provider-title">{p.title}</span>
-
-                    <div className="ts-bulk-provider-badge-wrap">
-                      {renderProviderBadge(p)}
-                    </div>
-                  </div>
-                );
-              })}
+              {providers.map((p) => (
+                <ProviderCard
+                  key={p.id}
+                  provider={p}
+                  isSelected={selectedProvider === p.id}
+                  onSelect={onSelectProvider}
+                  onViewError={onViewError}
+                  name={radioName}
+                />
+              ))}
             </div>
           </div>
         </div>

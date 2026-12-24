@@ -272,6 +272,42 @@
 
       destroy: function () { },
     });
+
+    // 3. Register DeepSeek Provider
+    core.registerProvider('deepseek', {
+      title: 'DeepSeek',
+      logo: getProviderLogo('deepseek'),
+      category: 'ai',
+
+      checkAvailability: function () {
+        return { available: true };
+      },
+
+      translate: function (params, onProgressCallback) {
+        const runner = new AIServiceRunner('deepseek', { concurrencyLimit: 4, maxTokensPerBatch: 500 });
+        return runner.run(params, onProgressCallback);
+      },
+
+      destroy: function () { },
+    });
+
+    // 4. Register Anthropic Claude Provider (WordPress AI Connector)
+    core.registerProvider('claude', {
+      title: 'Anthropic Claude',
+      logo: getProviderLogo('claude'),
+      category: 'ai',
+
+      checkAvailability: function () {
+        return { available: true };
+      },
+
+      translate: function (params, onProgressCallback) {
+        const runner = new AIServiceRunner('claude', { concurrencyLimit: 4, maxTokensPerBatch: 500 });
+        return runner.run(params, onProgressCallback);
+      },
+
+      destroy: function () { },
+    });
   }
 
   // Export module for provider registration

@@ -298,12 +298,27 @@ class Rest_Api {
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
+					'deepseek_api_key'    => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
 					'openai_model'        => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
 					'gemini_model'        => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'deepseek_model'      => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'claude_model'        => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
@@ -2352,12 +2367,12 @@ class Rest_Api {
 			}
 		}
 
-		// Provider validation: STRICTLY restricted to OpenAI and Gemini.
+		// Provider validation: STRICTLY restricted to server-side background providers.
 		foreach ( $rows as $row ) {
-			$provider = strtolower( (string) $row['provider'] );
-			if ( ! in_array( $provider, array( 'openai', 'gemini' ), true ) ) {
+			$provider = Utils::normalize_provider( (string) $row['provider'] );
+			if ( ! in_array( $provider, Utils::SERVER_PROVIDERS, true ) ) {
 				return self::permission_error(
-					__( 'Skip functionality is strictly restricted to OpenAI and Google Gemini background translations.', 'translatesense' ),
+					__( 'Skip functionality is strictly restricted to server-side background AI translations.', 'translatesense' ),
 					'rest_unsupported_provider',
 					403
 				);
@@ -3297,6 +3312,9 @@ class Rest_Api {
 			'openai_model'        => 'gpt-4o-mini',
 			'gemini_api_key'      => '',
 			'gemini_model'        => 'gemini-3.5-flash-lite',
+			'deepseek_api_key'    => '',
+			'deepseek_model'      => 'deepseek-chat',
+			'claude_model'        => '',
 			'response_timeout'    => 60,
 			'max_tokens'          => 500,
 			'temperature'         => 0.2,
@@ -3351,7 +3369,7 @@ class Rest_Api {
 
 		$response_settings = $settings;
 
-		foreach ( array( 'openai_api_key', 'gemini_api_key' ) as $secret_key ) {
+		foreach ( array( 'openai_api_key', 'gemini_api_key', 'deepseek_api_key' ) as $secret_key ) {
 			$response_settings[ $secret_key ] = self::mask_api_key( ! empty( $settings[ $secret_key ] ) ? (string) $settings[ $secret_key ] : '' );
 		}
 
@@ -3433,7 +3451,7 @@ class Rest_Api {
 		$response_settings                      = $updated;
 		$response_settings['enabled_providers'] = Utils::get_enabled_providers( $updated );
 
-		foreach ( array( 'openai_api_key', 'gemini_api_key' ) as $secret_key ) {
+		foreach ( array( 'openai_api_key', 'gemini_api_key', 'deepseek_api_key' ) as $secret_key ) {
 			$response_settings[ $secret_key ]          = self::mask_api_key( ! empty( $updated[ $secret_key ] ) ? (string) $updated[ $secret_key ] : '' );
 			$response_settings[ 'has_' . $secret_key ] = ! empty( $updated[ $secret_key ] );
 		}
@@ -3554,7 +3572,7 @@ class Rest_Api {
 
 		$bridge = Ai_Connector_Bridge::get_instance();
 
-		foreach ( array( 'openai_api_key', 'gemini_api_key' ) as $key ) {
+		foreach ( array( 'openai_api_key', 'gemini_api_key', 'deepseek_api_key' ) as $key ) {
 			if ( ! isset( $input[ $key ] ) ) {
 				continue;
 			}
@@ -3615,7 +3633,7 @@ class Rest_Api {
 			}
 		}
 
-		foreach ( array( 'openai_model', 'gemini_model' ) as $key ) {
+		foreach ( array( 'openai_model', 'gemini_model', 'deepseek_model', 'claude_model' ) as $key ) {
 			if ( isset( $input[ $key ] ) ) {
 				$updated[ $key ] = sanitize_text_field( $input[ $key ] );
 			}

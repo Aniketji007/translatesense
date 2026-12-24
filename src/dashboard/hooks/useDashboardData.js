@@ -26,7 +26,10 @@ export function useDashboardData() {
     openai_model: 'gpt-4o-mini',
     gemini_api_key: '',
     gemini_model: 'gemini-2.0-flash',
-    enabled_providers: ['chrome_ai', 'google_translate', 'openai', 'gemini'],
+    deepseek_api_key: '',
+    deepseek_model: 'deepseek-chat',
+    claude_model: '',
+    enabled_providers: ['chrome_ai', 'google_translate', 'openai', 'gemini', 'deepseek', 'claude'],
     translation_context: '',
   });
   const [languages, setLanguages] = useState(localizedData.languages || {});

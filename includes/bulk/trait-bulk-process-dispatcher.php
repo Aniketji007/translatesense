@@ -968,6 +968,8 @@ trait Bulk_Process_Dispatcher_Trait {
 
 		$non_retryable_codes = array(
 			'missing_api_key',
+			'claude_missing_api_key',
+			'claude_unavailable',
 			'provider_not_connected',
 			'provider_inactive',
 			'invalid_provider',
@@ -977,6 +979,7 @@ trait Bulk_Process_Dispatcher_Trait {
 			'empty_prompt',
 			'openai_json_parse_error',
 			'gemini_json_parse_error',
+			'deepseek_json_parse_error',
 			'wp_ai_json_parse_error',
 		);
 
@@ -1019,6 +1022,7 @@ trait Bulk_Process_Dispatcher_Trait {
 			'http_request_failed',
 			'openai_empty_content',
 			'gemini_empty_content',
+			'deepseek_empty_content',
 			'wp_ai_empty_response',
 		);
 

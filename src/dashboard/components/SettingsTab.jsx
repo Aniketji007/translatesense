@@ -25,6 +25,9 @@ const getInlineKeyValidation = (providerId, rawValue, serverError, isTouched) =>
   if (providerId === 'openai' && (!trimmed.startsWith('sk-') || trimmed.length < 15)) {
     return __('Invalid OpenAI API key format. Keys should start with "sk-".', 'translatesense');
   }
+  if (providerId === 'deepseek' && (!trimmed.startsWith('sk-') || trimmed.length < 15)) {
+    return __('Invalid DeepSeek API key format. Keys should start with "sk-".', 'translatesense');
+  }
   if (providerId === 'gemini' && trimmed.length < 20) {
     return __('Invalid Gemini API key format. Please enter a complete key.', 'translatesense');
   }
@@ -44,7 +47,7 @@ export function SettingsTab({
 }) {
   const [keyVisibility, setKeyVisibility] = useState({});
   const [touchedKeys, setTouchedKeys] = useState({});
-  const enabledProviders = settings.enabled_providers || ['chrome_ai', 'google_translate', 'openai', 'gemini'];
+  const enabledProviders = settings.enabled_providers || ['chrome_ai', 'google_translate', 'openai', 'gemini', 'deepseek', 'claude'];
   const currentDefaultProvider = settings.provider || '';
 
   const getProviderStatus = (id) => {
@@ -55,6 +58,13 @@ export function SettingsTab({
         connectors: Boolean(meta.connectors),
         isProviderInstall: meta.isProviderInstall !== undefined ? Boolean(meta.isProviderInstall) : true,
         isProviderActive: meta.isProviderActive !== undefined ? Boolean(meta.isProviderActive) : true,
+        status: meta.status || '',
+        reason: meta.reason || '',
+        hasWpAi: meta.hasWpAi !== undefined ? Boolean(meta.hasWpAi) : undefined,
+        hasApiKey: meta.hasApiKey !== undefined ? Boolean(meta.hasApiKey) : undefined,
+        wpVersion: meta.wpVersion || '',
+        minWpVersion: meta.minWpVersion || '7.0',
+        credentialsUrl: meta.credentialsUrl || 'https://platform.claude.com/settings/keys',
       };
     }
     const isKeyConfigured =
@@ -62,17 +72,26 @@ export function SettingsTab({
         ? Boolean(typeof settings.openai_api_key === 'string' ? settings.openai_api_key.trim() : settings.openai_api_key)
         : id === 'gemini'
           ? Boolean(typeof settings.gemini_api_key === 'string' ? settings.gemini_api_key.trim() : settings.gemini_api_key)
-          : true;
+          : id === 'deepseek'
+            ? Boolean(typeof settings.deepseek_api_key === 'string' ? settings.deepseek_api_key.trim() : settings.deepseek_api_key)
+            : id !== 'claude';
     return {
       isConnected: isKeyConfigured,
-      connectors: false,
+      connectors: id === 'claude',
       isProviderInstall: false,
       isProviderActive: false,
+      status: id === 'claude' ? 'wp_version_unsupported' : '',
+      reason: '',
+      minWpVersion: '7.0',
+      wpVersion: '',
+      credentialsUrl: id === 'claude' ? 'https://platform.claude.com/settings/keys' : '',
     };
   };
 
   const openAiStatus = getProviderStatus('openai');
   const geminiStatus = getProviderStatus('gemini');
+  const deepSeekStatus = getProviderStatus('deepseek');
+  const claudeStatus = getProviderStatus('claude');
 
   const defaultOpenAiModels = [
     { id: 'gpt-4o-mini', name: sprintf('%s ( %s )', 'gpt-4o-mini', __('Fast & Cost-Effective', 'translatesense')) },
@@ -83,6 +102,10 @@ export function SettingsTab({
     { id: 'gemini-2.0-flash', name: sprintf('%s ( %s )', 'gemini-2.0-flash', __('High Speed & Quality', 'translatesense')) },
     { id: 'gemini-1.5-flash', name: sprintf('%s ( %s )', 'gemini-1.5-flash', __('Fast & Efficient', 'translatesense')) },
     { id: 'gemini-1.5-pro', name: sprintf('%s ( %s )', 'gemini-1.5-pro', __('Deep Context', 'translatesense')) },
+  ];
+  const defaultDeepSeekModels = [
+    { id: 'deepseek-chat', name: sprintf('%s ( %s )', 'deepseek-chat', __('Fast & Cost-Effective', 'translatesense')) },
+    { id: 'deepseek-reasoner', name: sprintf('%s ( %s )', 'deepseek-reasoner', __('Advanced Reasoning', 'translatesense')) },
   ];
 
   const openAiModels =
@@ -96,6 +119,18 @@ export function SettingsTab({
       : providerModels && Array.isArray(providerModels.google) && providerModels.google.length > 0
         ? providerModels.google
         : defaultGeminiModels;
+
+  const deepSeekModels =
+    providerModels && Array.isArray(providerModels.deepseek) && providerModels.deepseek.length > 0
+      ? providerModels.deepseek
+      : defaultDeepSeekModels;
+
+  const claudeModels =
+    providerModels && Array.isArray(providerModels.claude) && providerModels.claude.length > 0
+      ? providerModels.claude
+      : providerModels && Array.isArray(providerModels.anthropic) && providerModels.anthropic.length > 0
+        ? providerModels.anthropic
+        : [];
 
   const toggleProvider = (providerId) => {
     let updated;
@@ -202,7 +237,56 @@ export function SettingsTab({
       getKeyUrl: 'https://aistudio.google.com/app/apikey',
       status: geminiStatus,
       ...getProviderBadge('gemini', geminiStatus, settings.gemini_api_key),
-    }
+    },
+    {
+      id: 'deepseek',
+      name: 'DeepSeek',
+      fallbackText: 'DS',
+      keyField: 'deepseek_api_key',
+      modelField: 'deepseek_model',
+      defaultModel: (deepSeekModels[0] && deepSeekModels[0].id) || 'deepseek-chat',
+      models: deepSeekModels,
+      placeholder: __('Enter DeepSeek API Key', 'translatesense'),
+      getKeyUrl: 'https://platform.deepseek.com/api_keys',
+      status: deepSeekStatus,
+      ...getProviderBadge('deepseek', deepSeekStatus, settings.deepseek_api_key),
+    },
+    {
+      id: 'claude',
+      name: 'Anthropic Claude',
+      fallbackText: 'C',
+      isClaudeConnector: true,
+      modelField: 'claude_model',
+      defaultModel: '',
+      models: claudeModels,
+      getKeyUrl: claudeStatus.credentialsUrl || 'https://platform.claude.com/settings/keys',
+      status: claudeStatus,
+      ...(claudeStatus.status === 'ready'
+        ? {
+          tagClass: 'wp-connector',
+          tagText: __('Ready (WP Connector)', 'translatesense'),
+          connectorBtnText: __('Manage in WP Connectors ↗', 'translatesense'),
+        }
+        : claudeStatus.status === 'missing_api_key'
+          ? {
+            tagClass: 'key-needed',
+            tagText: __('API Key Missing', 'translatesense'),
+            connectorBtnText: __('Configure API Key in WP Connectors ↗', 'translatesense'),
+          }
+          : claudeStatus.status === 'provider_inactive'
+            ? {
+              tagClass: 'setup-connector',
+              tagText: __('Provider Not Active', 'translatesense'),
+              connectorBtnText: claudeStatus.isProviderInstall
+                ? __('Activate in WP Connectors ↗', 'translatesense')
+                : __('Install in WP Connectors ↗', 'translatesense'),
+            }
+            : {
+              tagClass: 'unavailable',
+              tagText: __('WP Update Required', 'translatesense'),
+              connectorBtnText: '',
+            }),
+    },
   ];
 
   const handleApiKeyChange = (providerId, keyField, value) => {
@@ -343,7 +427,124 @@ export function SettingsTab({
 
                 {/* Column 2: Provider Configuration */}
                 <div className="ts-provider-col-config" aria-disabled={!isEnabled ? 'true' : undefined}>
-                  {hasApiConfig ? (
+                  {provider.isClaudeConnector ? (
+                    (() => {
+                      const cStatus = provider.status || {};
+                      const diagStatus = cStatus.status || 'wp_version_unsupported';
+                      const isReady = diagStatus === 'ready';
+                      const isMissingKey = diagStatus === 'missing_api_key';
+                      const isInactive = diagStatus === 'provider_inactive';
+                      const isUnsupportedWp = !isReady && !isMissingKey && !isInactive;
+                      const diagClass = isReady
+                        ? 'is-ready'
+                        : isMissingKey
+                          ? 'is-warning'
+                          : isInactive
+                            ? 'is-warning'
+                            : 'is-error';
+
+                      return (
+                        <div className="ts-claude-config-wrap">
+                          <div className={`ts-claude-diagnostic ${diagClass}`}>
+                            <div className="ts-claude-diagnostic-body">
+                              <strong className="ts-claude-diagnostic-title">
+                                {isReady
+                                  ? __('WordPress AI Connector Ready', 'translatesense')
+                                  : isMissingKey
+                                    ? __('API Key Missing', 'translatesense')
+                                    : isInactive
+                                      ? __('Claude Provider Not Active', 'translatesense')
+                                      : __('WordPress Version Not Supported', 'translatesense')}
+                              </strong>
+                              <p className="ts-claude-diagnostic-desc">
+                                {isReady
+                                  ? __('Anthropic Claude is connected via the WordPress AI Connector and ready for translation. No separate API key is needed in TranslateSense.', 'translatesense')
+                                  : cStatus.reason ||
+                                    (isUnsupportedWp
+                                      ? sprintf(
+                                        /* translators: 1: Minimum required WordPress version, 2: Current WordPress version. */
+                                        __('Anthropic Claude requires WordPress %1$s or newer. Your site is running WordPress %2$s. Please update WordPress to use Claude.', 'translatesense'),
+                                        cStatus.minWpVersion || '7.0',
+                                        cStatus.wpVersion || __('Unknown', 'translatesense')
+                                      )
+                                      : __('Anthropic Claude requires configuration in the WordPress AI Connector.', 'translatesense'))}
+                              </p>
+                              {isUnsupportedWp && (
+                                <div className="ts-claude-version-meta">
+                                  <span>
+                                    {sprintf(
+                                      /* translators: %s: Minimum required WordPress version. */
+                                      __('Minimum Required: WordPress %s', 'translatesense'),
+                                      cStatus.minWpVersion || '7.0'
+                                    )}
+                                  </span>
+                                  <span>
+                                    {sprintf(
+                                      /* translators: %s: Currently installed WordPress version. */
+                                      __('Installed: WordPress %s', 'translatesense'),
+                                      cStatus.wpVersion || __('Unknown', 'translatesense')
+                                    )}
+                                  </span>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {!isUnsupportedWp && (
+                            <div className={isReady ? 'ts-provider-fields' : 'ts-claude-actions'}>
+                              <div className="ts-provider-field">
+                                <label>
+                                  <span>{__('WordPress AI Connector', 'translatesense')}</span>
+                                  <a
+                                    href={provider.getKeyUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="ts-input-link"
+                                    tabIndex={isEnabled ? undefined : -1}
+                                  >
+                                    {__('Get Key ↗', 'translatesense')}
+                                  </a>
+                                </label>
+                                <a
+                                  href={isEnabled ? connectorsUrl : undefined}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="ts-btn-connector"
+                                  aria-disabled={!isEnabled ? 'true' : undefined}
+                                  tabIndex={isEnabled ? undefined : -1}
+                                  onClick={!isEnabled ? (e) => e.preventDefault() : undefined}
+                                >
+                                  {provider.connectorBtnText}
+                                </a>
+                              </div>
+
+                              {isReady && (
+                                <div className="ts-provider-field">
+                                  <label htmlFor={modelSelectId}>
+                                    <span>{__('Translation Model', 'translatesense')}</span>
+                                  </label>
+                                  <select
+                                    id={modelSelectId}
+                                    className="ts-form-select"
+                                    value={settings[provider.modelField] || ''}
+                                    disabled={!isEnabled}
+                                    onChange={(e) => setSettings({ ...settings, [provider.modelField]: e.target.value })}
+                                  >
+                                    <option value="">{__('WordPress Default (Recommended)', 'translatesense')}</option>
+                                    {provider.models.map((m) => (
+                                      <option key={m.id} value={m.id}>
+                                        {m.name ? (m.name === m.id ? m.id : m.name) : m.id}
+                                      </option>
+                                    ))}
+                                  </select>
+                                </div>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()
+                  ) : hasApiConfig ? (
                     <div className="ts-provider-fields">
                       {isConnectorManaged ? (
                         <div className="ts-provider-field">
@@ -592,7 +793,7 @@ export function SettingsTab({
         <div className="ts-settings-card-header">
           <div className="ts-settings-card-title-group">
             <h3>{__('Translation Context', 'translatesense')}</h3>
-            <p>{sprintf( /* translators: 1: First provider name, 2: Second provider name. */ __('Provide brand details, preferred tone, audience, or terminology instructions to make %1$s and %2$s translations context-aware. Leave empty to use default behavior.', 'translatesense'), 'OpenAI', 'Gemini')}</p>
+            <p>{sprintf( /* translators: 1: First provider name, 2: Second provider name, 3: Third provider name, 4: Fourth provider name. */ __('Provide brand details, preferred tone, audience, or terminology instructions to make %1$s, %2$s, %3$s, and %4$s translations context-aware. Leave empty to use default behavior.', 'translatesense'), 'OpenAI', 'Gemini', 'DeepSeek', 'Anthropic Claude')}</p>
           </div>
         </div>
         <div className="ts-context-studio">

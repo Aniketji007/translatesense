@@ -332,9 +332,11 @@ export function BulkWizard({
                 onViewError={(p) =>
                   setErrorModal({
                     isOpen: true,
-                    title: sprintf(/* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
-                    message: '',
-                    reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason,
+                    title: p.isSupported?.title || sprintf(/* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
+                    message: p.isSupported?.reasonHTML ? '' : (p.isSupported?.message || ''),
+                    reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason || '',
+                    actionUrl: p.isSupported?.actionUrl || '',
+                    actionLabel: p.isSupported?.actionLabel || '',
                     icon: p.logo,
                   })
                 }
@@ -405,9 +407,11 @@ export function BulkWizard({
               onViewError={(p) =>
                 setErrorModal({
                   isOpen: true,
-                  title: sprintf(/* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
-                  message: '',
-                  reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason,
+                  title: p.isSupported?.title || sprintf(/* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
+                  message: p.isSupported?.reasonHTML ? '' : (p.isSupported?.message || ''),
+                  reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason || '',
+                  actionUrl: p.isSupported?.actionUrl || '',
+                  actionLabel: p.isSupported?.actionLabel || '',
                   icon: p.logo,
                 })
               }

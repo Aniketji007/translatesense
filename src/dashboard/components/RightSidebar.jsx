@@ -45,6 +45,14 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
         badge.name = 'OpenAI';
         badge.class = 'green';
         break;
+      case 'deepseek':
+        badge.name = 'DeepSeek';
+        badge.class = 'blue';
+        break;
+      case 'claude':
+        badge.name = 'Claude';
+        badge.class = 'red';
+        break;
     }
 
     return badge;

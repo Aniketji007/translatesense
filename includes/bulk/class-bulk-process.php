@@ -342,7 +342,7 @@ class Bulk_Process {
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 					$pending_job_id = $wpdb->get_var(
 						$wpdb->prepare(
-							"SELECT id FROM {$table} WHERE post_id = %d AND item_type = %s AND target_language = %s AND status IN ('pending', 'running') AND created_at >= %s AND provider IN ('openai', 'gemini') ORDER BY id DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+							"SELECT id FROM {$table} WHERE post_id = %d AND item_type = %s AND target_language = %s AND status IN ('pending', 'running') AND created_at >= %s AND provider IN ('openai', 'gemini', 'deepseek', 'claude') ORDER BY id DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 							$item_id,
 							$item_type,
 							$target_lang,
@@ -1033,7 +1033,7 @@ class Bulk_Process {
 		$table = self::get_table_name();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$count = (int) $wpdb->get_var(
-			"SELECT COUNT(id) FROM {$table} WHERE status IN ('pending', 'running', 'cancelling') AND item_type = 'post' AND provider IN ('openai', 'gemini')" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"SELECT COUNT(id) FROM {$table} WHERE status IN ('pending', 'running', 'cancelling') AND item_type = 'post' AND provider IN ('openai', 'gemini', 'deepseek', 'claude')" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		return $count > 0;
@@ -1050,7 +1050,7 @@ class Bulk_Process {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$batch_ids = $wpdb->get_col(
-			"SELECT DISTINCT batch_id FROM {$table} WHERE status IN ('pending', 'running', 'cancelling') AND item_type = 'post' AND provider IN ('openai', 'gemini') ORDER BY id DESC" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"SELECT DISTINCT batch_id FROM {$table} WHERE status IN ('pending', 'running', 'cancelling') AND item_type = 'post' AND provider IN ('openai', 'gemini', 'deepseek', 'claude') ORDER BY id DESC" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		if ( empty( $batch_ids ) ) {
@@ -1620,13 +1620,13 @@ class Bulk_Process {
 			);
 		}
 
-		// Validate provider: MUST be OpenAI or Gemini server-side background provider.
+		// Validate provider: MUST be a server-side background provider.
 		foreach ( $jobs as $j ) {
 			$prov = strtolower( (string) $j['provider'] );
-			if ( ! in_array( $prov, array( 'openai', 'gemini' ), true ) ) {
+			if ( ! in_array( $prov, array( 'openai', 'gemini', 'deepseek', 'claude' ), true ) ) {
 				return new WP_Error(
 					'unsupported_provider',
-					__( 'Skip functionality is only available for OpenAI and Google Gemini background translations.', 'translatesense' ),
+					__( 'Skip functionality is only available for server-side background AI translations.', 'translatesense' ),
 					array( 'status' => 400 )
 				);
 			}
@@ -1655,7 +1655,7 @@ class Bulk_Process {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$skipped_count = (int) $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE batch_id = %s AND post_id = %d AND status = 'pending' AND provider IN ('openai', 'gemini')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE batch_id = %s AND post_id = %d AND status = 'pending' AND provider IN ('openai', 'gemini', 'deepseek', 'claude')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				__( 'Skipped by user', 'translatesense' ),
 				$now,
 				$batch_id,
@@ -1667,7 +1667,7 @@ class Bulk_Process {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$cancelling_count = (int) $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$table} SET status = 'cancelling', progress_status = %s, updated_at = %s WHERE batch_id = %s AND post_id = %d AND status = 'running' AND provider IN ('openai', 'gemini')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"UPDATE {$table} SET status = 'cancelling', progress_status = %s, updated_at = %s WHERE batch_id = %s AND post_id = %d AND status = 'running' AND provider IN ('openai', 'gemini', 'deepseek', 'claude')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				__( 'Cancellation requested...', 'translatesense' ),
 				$now,
 				$batch_id,

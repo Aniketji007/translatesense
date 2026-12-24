@@ -1879,8 +1879,8 @@ button.ts-error-detail-btn:hover {
 }
 
 .ts-bulk-radio {
-  width: 18px;
-  height: 18px;
+  width: 1rem;
+  height: 1rem;
   border-radius: 50%;
   border: 1.5px solid #cbd5e1;
   display: flex;

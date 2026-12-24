@@ -463,7 +463,7 @@ export function usePageTranslation(config = {}) {
     if (isRetrying) return;
 
     const prov = selectedProvider;
-    if (prov !== 'openai' && prov !== 'gemini') return;
+    if (!['openai', 'gemini', 'deepseek', 'claude'].includes(prov)) return;
 
     // Collect ONLY untranslated or failed strings
     const failedStrings = strings.filter(
@@ -597,7 +597,7 @@ export function usePageTranslation(config = {}) {
   }, [isRetrying, selectedProvider, strings, sourceLang, targetLang, postId]);
 
   // Derive visibility of the Re-Translate All button
-  const isEligibleProvider = selectedProvider === 'openai' || selectedProvider === 'gemini';
+  const isEligibleProvider = ['openai', 'gemini', 'deepseek', 'claude'].includes(selectedProvider);
   const untranslatedCount = Array.isArray(strings)
     ? strings.filter((s) => s.translated === null || s.translated === undefined || String(s.translated).trim() === '').length
     : 0;

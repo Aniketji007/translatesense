@@ -340,6 +340,7 @@ class Bulk_Translate {
 				'connectorsUrl'             => admin_url( 'options-connectors.php' ),
 				'hasOpenAiKey'              => ! empty( $settings['openai_api_key'] ),
 				'hasGeminiKey'              => ! empty( $settings['gemini_api_key'] ),
+				'hasDeepSeekKey'            => ! empty( $settings['deepseek_api_key'] ),
 				'slugTranslation'           => Utils::get_slug_translation( is_array( $settings ) ? $settings : array() ),
 				'postStatus'                => ( isset( $settings['post_status'] ) && in_array( sanitize_key( (string) $settings['post_status'] ), array( 'publish', 'draft' ), true ) ) ? sanitize_key( (string) $settings['post_status'] ) : 'draft',
 			) + Admin_Menu::get_review_notice_data()
