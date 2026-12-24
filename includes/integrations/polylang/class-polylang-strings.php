@@ -102,6 +102,10 @@ class Polylang_Strings {
 			return;
 		}
 
+		// Snapshot live Polylang string hashes so REST discovery endpoints detect strings
+		// registered by other plugins/themes during admin requests.
+		Polylang_String_Discovery::snapshot_registered_hashes();
+
 		$settings         = Utils::settings()->get_settings();
 		$enable_providers = Utils::get_enabled_providers();
 		$active_providers = array();
@@ -158,6 +162,7 @@ class Polylang_Strings {
 				'nonce'                     => wp_create_nonce( 'wp_rest' ),
 				'polylangActive'            => true,
 				'isCustomFieldsSyncEnabled' => false,
+				'canDiscoverStrings'        => current_user_can( 'manage_options' ) && ( ! is_multisite() || is_super_admin() ),
 				'defaultLanguage'           => Polylang_Bridge::get_default_language(),
 				'languages'                 => Polylang_Bridge::get_languages(),
 				'allowedLanguages'          => self::get_allowed_translator_language_slugs(),
@@ -184,16 +189,80 @@ class Polylang_Strings {
 	);
 
 	/**
+	 * Return Polylang's registered strings merged with TranslateSense's normalized
+	 * discovered strings (needed during REST requests where admin_init and
+	 * pll_register_string() do not run).
+	 *
+	 * @param array{domain?:string, group_id?:int, source_id?:int} $filters Optional filters.
+	 * @return array<string, array{name:string, string:string, context:string, multiline:bool}>
+	 */
+	public static function get_registered_strings( array $filters = array() ): array {
+		$has_filters = ! empty( $filters );
+		$registered  = ( ! $has_filters && class_exists( '\PLL_Admin_Strings' ) )
+			? \PLL_Admin_Strings::get_strings()
+			: array();
+		if ( ! is_array( $registered ) ) {
+			$registered = array();
+		}
+
+		$discovered = Polylang_String_Registry::get_resolved_strings( $filters );
+		foreach ( $discovered as $hash_key => $entry ) {
+			if ( ! isset( $registered[ $hash_key ] ) ) {
+				$registered[ $hash_key ] = $entry;
+			}
+		}
+
+		return $registered;
+	}
+
+	/**
+	 * Lookup only the requested string keys in O(K) without merging the full collection.
+	 * Falls back to PLL_Admin_Strings only for keys not stored in Polylang_String_Registry.
+	 *
+	 * @param string[] $keys Requested md5 string keys.
+	 * @return array<string, array{name:string, string:string, context:string, multiline:bool}>
+	 */
+	private static function get_strings_by_keys( array $keys ): array {
+		$clean_keys = array();
+		foreach ( $keys as $raw_key ) {
+			$key = sanitize_key( (string) $raw_key );
+			if ( '' !== $key ) {
+				$clean_keys[ $key ] = true;
+			}
+		}
+
+		if ( empty( $clean_keys ) ) {
+			return array();
+		}
+
+		$found = Polylang_String_Registry::get_strings_by_hashes( array_keys( $clean_keys ) );
+
+		if ( count( $found ) < count( $clean_keys ) && class_exists( '\PLL_Admin_Strings' ) ) {
+			$pll_strings = \PLL_Admin_Strings::get_strings();
+			if ( is_array( $pll_strings ) ) {
+				foreach ( $clean_keys as $key => $unused ) {
+					if ( ! isset( $found[ $key ] ) && isset( $pll_strings[ $key ] ) && is_array( $pll_strings[ $key ] ) ) {
+						$found[ $key ] = $pll_strings[ $key ];
+					}
+				}
+			}
+		}
+
+		return $found;
+	}
+
+	/**
 	 * Retrieve registered Polylang strings and existing translations for the requested scope.
 	 *
 	 * Loads PLL_MO only for selected target languages and evaluates missing translations
 	 * independently for each (string_key, target_language) pair.
 	 *
-	 * @param string   $scope            One of: all, missing_all.
-	 * @param string[] $target_languages Selected target language slugs.
+	 * @param string                                               $scope            One of: all, missing_all.
+	 * @param string[]                                             $target_languages Selected target language slugs.
+	 * @param array{domain?:string, group_id?:int, source_id?:int} $filters          Optional filters.
 	 * @return array|WP_Error
 	 */
-	public static function retrieve_strings( string $scope, array $target_languages ) {
+	public static function retrieve_strings( string $scope, array $target_languages, array $filters = array() ) {
 		if ( ! class_exists( '\PLL_Admin_Strings' ) || ! class_exists( '\PLL_MO' ) ) {
 			return new WP_Error(
 				'polylang_unavailable',
@@ -234,7 +303,7 @@ class Polylang_Strings {
 			);
 		}
 
-		$registered      = \PLL_Admin_Strings::get_strings();
+		$registered      = self::get_registered_strings( $filters );
 		$is_missing_only = ( 'missing_all' === $scope );
 		$lang_slugs      = array_keys( $selected_langs );
 
@@ -328,7 +397,7 @@ class Polylang_Strings {
 			return $provider_check;
 		}
 
-		$registered = \PLL_Admin_Strings::get_strings();
+		$registered = self::get_strings_by_keys( $keys );
 		$results    = array();
 		$to_send    = array();
 		$key_map    = array();
@@ -410,7 +479,16 @@ class Polylang_Strings {
 			);
 		}
 
-		$registered      = \PLL_Admin_Strings::get_strings();
+		$requested_keys = array();
+		foreach ( $translations as $lang_entries ) {
+			if ( is_array( $lang_entries ) ) {
+				foreach ( array_keys( $lang_entries ) as $raw_key ) {
+					$requested_keys[] = (string) $raw_key;
+				}
+			}
+		}
+
+		$registered      = self::get_strings_by_keys( $requested_keys );
 		$allowed_objects = self::get_allowed_translator_languages();
 		$allowed_by_slug = array();
 		foreach ( $allowed_objects as $lang_obj ) {

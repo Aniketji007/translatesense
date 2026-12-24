@@ -23,6 +23,8 @@ use TranslateSense\Includes\Cron\Cron;
 use TranslateSense\Includes\Admin\Feedback\Feedback_Form;
 use TranslateSense\Includes\Integrations\WC\WC_Integration;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Strings;
+use TranslateSense\Includes\Integrations\Polylang\Polylang_String_Discovery;
+use TranslateSense\Includes\Integrations\Polylang\Polylang_Gettext_Translator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -77,6 +79,8 @@ class Plugin {
 		Cron::init();
 		WC_Integration::init();
 		Polylang_Strings::init();
+		Polylang_String_Discovery::init();
+		Polylang_Gettext_Translator::init();
 
 		if ( is_admin() ) {
 			Activator::maybe_upgrade_db();
