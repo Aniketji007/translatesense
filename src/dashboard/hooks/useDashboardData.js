@@ -31,6 +31,9 @@ export function useDashboardData() {
     claude_model: '',
     enabled_providers: ['chrome_ai', 'google_translate', 'openai', 'gemini', 'deepseek', 'claude'],
     translation_context: '',
+    enable_string_translation: true,
+    admin_string_translation: true,
+    frontend_string_translation: true,
   });
   const [languages, setLanguages] = useState(localizedData.languages || {});
   const [stats, setStats] = useState({});

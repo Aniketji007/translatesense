@@ -25,4 +25,7 @@ export const ENDPOINTS = {
   PLL_STRINGS_RETRIEVE: 'pll-strings/retrieve',
   PLL_STRINGS_TRANSLATE: 'pll-strings/translate',
   PLL_STRINGS_SAVE: 'pll-strings/save',
+  PLL_STRINGS_DISCOVER_SOURCES: 'pll-strings/discover/sources',
+  PLL_STRINGS_DISCOVER_SCAN: 'pll-strings/discover/scan',
+  PLL_STRINGS_DISCOVER_REGISTER: 'pll-strings/discover/register',
 };

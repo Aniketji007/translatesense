@@ -772,6 +772,10 @@
       }
     }
 
+    if (translatorApi) {
+      return returnWithCache({ available: true });
+    }
+
     const flagUrl = browserType === 'Edge' ? 'edge://flags/#translation-api' : 'chrome://flags/#translation-api';
     const reason =
       sprintf( /* translators: %s: browser type */ __('%s Built-in AI translation API is not available in this browser. ', 'translatesense'), browserType) +

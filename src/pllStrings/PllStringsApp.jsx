@@ -15,6 +15,7 @@ import { getEvaluatedProviders } from '../services/providers/providerService';
 import { StringScopeModal } from './components/StringScopeModal';
 import { StringTranslationProgress } from './components/StringTranslationProgress';
 import { StringTranslationResult } from './components/StringTranslationResult';
+import { StringDiscoveryModal } from './components/StringDiscovery';
 import { useStringTranslation } from './hooks/useStringTranslation';
 
 const SCOPE_OPTIONS = [
@@ -44,12 +45,14 @@ export function PllStringsApp() {
     return raw.filter((l) => allowedSlugs.includes(l.slug));
   }, [localizedData.languages, allowedSlugs]);
 
+  const canDiscoverStrings = Boolean(localizedData.canDiscoverStrings);
   const [selectedLanguages, setSelectedLanguages] = useState([]);
   const [selectedProvider, setSelectedProvider] = useState('openai');
   const [providers, setProviders] = useState([]);
   const [scope, setScope] = useState('missing_all');
   const [compactStep, setCompactStep] = useState(1);
   const [providerError, setProviderError] = useState(null);
+  const [isDiscoverOpen, setIsDiscoverOpen] = useState(false);
   const isCompact = useIsCompact(864);
 
   const state = useStringTranslation({ allLanguages, defaultLanguage });
@@ -80,12 +83,18 @@ export function PllStringsApp() {
   }, [state.phase, defaultLanguage]);
 
   const openSelectionModal = useCallback(() => {
+    setIsDiscoverOpen(false);
     setCompactStep(1);
     setErrorMessage('');
     setPhase('scope');
   }, [setErrorMessage, setPhase]);
 
-  // Inject "Translate Strings" button into Polylang's #string-translation tablenav.
+  const openDiscoveryModal = useCallback(() => {
+    if (!canDiscoverStrings) return;
+    setIsDiscoverOpen(true);
+  }, [canDiscoverStrings]);
+
+  // Inject "Translate Strings" (and "Discover Strings" for admins) into Polylang's tablenav.
   useEffect(() => {
     const form = document.getElementById('string-translation');
     if (!form) return undefined;
@@ -95,6 +104,22 @@ export function PllStringsApp() {
 
     const wrapper = document.createElement('div');
     wrapper.className = 'alignleft actions ts-pll-strings-action';
+
+    let discoverBtn = null;
+    if (canDiscoverStrings) {
+      discoverBtn = document.createElement('button');
+      discoverBtn.type = 'button';
+      discoverBtn.id = 'ts-pll-strings-discover-btn';
+      discoverBtn.className = 'button button-secondary ts-filter-action-btn';
+
+      const discoverIcon = document.createElement('span');
+      discoverIcon.className = 'dashicons dashicons-search';
+
+      discoverBtn.appendChild(discoverIcon);
+      discoverBtn.appendChild(document.createTextNode(` ${__('Discover Strings', 'translatesense')}`));
+      discoverBtn.addEventListener('click', openDiscoveryModal);
+      wrapper.appendChild(discoverBtn);
+    }
 
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -110,22 +135,27 @@ export function PllStringsApp() {
     wrapper.appendChild(btn);
 
     const topNav = form.querySelector('.tablenav.top');
-    const anchor = topNav && topNav.querySelector('.alignleft.actions:last-of-type');
-    if (anchor) {
-      anchor.insertAdjacentElement('afterend', wrapper);
+    const anchors = topNav && topNav.querySelectorAll('.alignleft.actions');
+    if (anchors && anchors.length > 0) {
+      anchors[anchors.length - 1].insertAdjacentElement('afterend', wrapper);
     } else if (topNav) {
       topNav.insertBefore(wrapper, topNav.firstChild);
     } else {
       form.insertBefore(wrapper, form.firstChild);
     }
 
+
+
     return () => {
       btn.removeEventListener('click', openSelectionModal);
+      if (discoverBtn) {
+        discoverBtn.removeEventListener('click', openDiscoveryModal);
+      }
       if (wrapper.parentNode) {
         wrapper.parentNode.removeChild(wrapper);
       }
     };
-  }, [openSelectionModal]);
+  }, [openSelectionModal, openDiscoveryModal, canDiscoverStrings]);
 
   const activeProviderTitle = useMemo(() => {
     const found = providers.find((p) => p.id === selectedProvider);
@@ -160,6 +190,9 @@ export function PllStringsApp() {
       if (e.target !== e.currentTarget) {
         return;
       }
+      if (isDiscoverOpen) {
+        return;
+      }
       if (providerError) {
         setProviderError(null);
         return;
@@ -168,10 +201,10 @@ export function PllStringsApp() {
         state.closeModal();
       }
     },
-    [providerError, state]
+    [isDiscoverOpen, providerError, state]
   );
 
-  if (state.phase === 'idle') {
+  if (state.phase === 'idle' && !isDiscoverOpen) {
     return null;
   }
 
@@ -182,7 +215,12 @@ export function PllStringsApp() {
       role="presentation"
     >
       <div className="ts-modal-content-slot is-visible">
-        {providerError ? (
+        {isDiscoverOpen ? (
+          <StringDiscoveryModal
+            isOpen={true}
+            onClose={() => setIsDiscoverOpen(false)}
+          />
+        ) : providerError ? (
           <ErrorModal
             isOpen={true}
             title={providerError.title}

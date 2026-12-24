@@ -73,23 +73,26 @@ class Settings {
 	 */
 	private function get_defaults(): array {
 		return array(
-			self::VERSION_KEY     => $this->settings_version,
-			'provider'            => 'openai',
-			'enabled_providers'   => Utils::get_default_enabled_providers_map(),
-			'openai_api_key'      => '',
-			'openai_model'        => 'gpt-4o-mini',
-			'gemini_api_key'      => '',
-			'gemini_model'        => 'gemini-3.5-flash-lite',
-			'deepseek_api_key'    => '',
-			'deepseek_model'      => 'deepseek-chat',
-			'claude_model'        => '',
-			'auto_translate_save' => false,
-			'response_timeout'    => 60,
-			'max_tokens'          => 500,
-			'temperature'         => 0.2,
-			'translation_context' => '',
-			'slug_translation'    => 'slug_translate',
-			'post_status'         => 'draft',
+			self::VERSION_KEY             => $this->settings_version,
+			'provider'                    => 'openai',
+			'enabled_providers'           => Utils::get_default_enabled_providers_map(),
+			'openai_api_key'              => '',
+			'openai_model'                => 'gpt-4o-mini',
+			'gemini_api_key'              => '',
+			'gemini_model'                => 'gemini-3.5-flash-lite',
+			'deepseek_api_key'            => '',
+			'deepseek_model'              => 'deepseek-chat',
+			'claude_model'                => '',
+			'auto_translate_save'         => false,
+			'response_timeout'            => 60,
+			'max_tokens'                  => 500,
+			'temperature'                 => 0.2,
+			'translation_context'         => '',
+			'slug_translation'            => 'slug_translate',
+			'post_status'                 => 'draft',
+			'enable_string_translation'   => true,
+			'admin_string_translation'    => true,
+			'frontend_string_translation' => true,
 		);
 	}
 
@@ -102,7 +105,7 @@ class Settings {
 	 * @return array
 	 */
 	public function get_settings( $keys = array() ): array {
-		if ( null === $this->settings ) {
+		if ( null === $this->settings && function_exists( 'get_option' ) ) {
 			$saved = get_option( self::OPTION_NAME, false );
 
 			if ( ! is_array( $saved ) ) {
