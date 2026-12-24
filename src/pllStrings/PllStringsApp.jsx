@@ -1,15 +1,13 @@
 /**
  * PllStringsApp Component
- * Root UI for translating existing Polylang strings using the shared TranslationSelectionModal.
+ * Root UI for translating existing Polylang strings using the shared UnifiedBulkSelection.
  */
 
 import { useState, useEffect, useCallback, useMemo, createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import {
-  UnifiedBulkSelection,
-  LanguageSelection,
-  ProviderSelection,
-} from '../components/TranslationSelectionModal';
+import { UnifiedBulkSelection } from '../components/UnifiedBulkSelection';
+import { LanguageSelection } from '../components/LanguageSelector';
+import { ProviderSelection } from '../components/ProviderCard';
 import { ErrorModal } from '../components/ErrorModal';
 import { useIsCompact } from '../utils/useIsCompact';
 import { getLanguageFlag } from '../utils/language';

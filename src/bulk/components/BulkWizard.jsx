@@ -3,11 +3,9 @@
  */
 
 import { useCallback, useState, useEffect, createInterpolateElement } from '@wordpress/element';
-import {
-  UnifiedBulkSelection,
-  LanguageSelection,
-  ProviderSelection,
-} from '../../components/TranslationSelectionModal';
+import { UnifiedBulkSelection } from '../../components/UnifiedBulkSelection';
+import { LanguageSelection } from '../../components/LanguageSelector';
+import { ProviderSelection } from '../../components/ProviderCard';
 import { BulkNotices } from './BulkNotices';
 import { BulkProgressModal } from './BulkProgressModal';
 import { SkipConfirmation } from './SkipConfirmation';

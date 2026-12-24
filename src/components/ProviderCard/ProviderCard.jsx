@@ -58,6 +58,9 @@ export function ProviderCard({
       className={`ts-provider-row${className}`}
       data-provider={id}
       data-disabled={isDisabled ? 'true' : undefined}
+      role="radio"
+      aria-checked={Boolean(isSelected && !isDisabled)}
+      aria-disabled={isDisabled && !hasError ? true : undefined}
       onClick={handleCardClick}
     >
       <div className="ts-provider-card-top">
@@ -91,19 +94,6 @@ export function ProviderCard({
               <span className={`ts-provider-badge ${badgeType}`}>{badgeText}</span>
             )}
           </div>
-        </div>
-        <div className="ts-provider-radio-wrap">
-          <input
-            type="radio"
-            id={`ts-provider-${id}`}
-            name={name}
-            value={id}
-            checked={isSelected}
-            disabled={isDisabled}
-            onChange={() => onSelect && onSelect(id)}
-            className="ts-provider-radio-input"
-          />
-          <span className="ts-provider-custom-radio" />
         </div>
       </div>
     </div>

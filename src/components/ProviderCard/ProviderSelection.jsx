@@ -5,7 +5,7 @@
 
 import { Modal, ModalHeader, ModalFooter } from '../Modal';
 import { Button } from '../Button';
-import { ProviderCard } from '../ProviderCard';
+import { ProviderCard } from './ProviderCard';
 import { __ } from '@wordpress/i18n';
 
 export function ProviderSelection({
