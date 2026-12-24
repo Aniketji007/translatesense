@@ -871,8 +871,8 @@ class Translate {
 	 * @return bool
 	 */
 	public static function should_cache_provider( $provider ) {
-		$no_cache_providers = array( 'gemini', 'openai' );
-		return in_array( $provider, $no_cache_providers, true );
+		$cache_providers = array( 'gemini', 'openai', 'deepseek', 'claude' );
+		return in_array( $provider, $cache_providers, true );
 	}
 
 	/**
@@ -901,18 +901,16 @@ class Translate {
 	 *
 	 * @param array $texts           Associative or indexed map of source strings.
 	 * @param int   $max_tokens      Configured maximum input token budget per request chunk.
-	 * @param int   $overhead_tokens Optional prompt instruction overhead tokens.
 	 * @return array<int, array<int|string, string>>
 	 */
-	public static function build_token_chunks( array $texts, int $max_tokens, int $overhead_tokens = 0 ): array {
+	public static function build_token_chunks( array $texts, int $max_tokens ): array {
 		if ( empty( $texts ) ) {
 			return array();
 		}
 
 		$max_tokens = max( 1, min( 10000, $max_tokens ) );
 		// Reserve full prompt overhead when budget allows; cap at 25% for small settings so chunks stay multi-string.
-		$reserve = $overhead_tokens > 0 ? min( $overhead_tokens, (int) floor( $max_tokens * 0.25 ) ) : 0;
-		$budget  = max( 1, $max_tokens - $reserve );
+		$budget = max( 1, $max_tokens );
 
 		$chunks         = array();
 		$current_chunk  = array();
@@ -974,12 +972,15 @@ class Translate {
 			$model = $settings['openai_model'] ?? 'gpt-4o-mini';
 		} elseif ( 'gemini' === $provider ) {
 			$model = $settings['gemini_model'] ?? 'gemini-3.5-flash-lite';
+		} elseif ( 'deepseek' === $provider ) {
+			$model = $settings['deepseek_model'] ?? 'deepseek-chat';
+		} elseif ( 'claude' === $provider ) {
+			$model = $settings['claude_model'] ?? '';
 		}
 
-		$max_tokens      = ! empty( $settings['max_tokens'] ) ? max( 1, min( 10000, (int) $settings['max_tokens'] ) ) : 500;
-		$prompt_overhead = self::estimate_input_tokens( self::build_batch_translation_prompt( $source_lang, $target_lang, array(), $settings ) );
-		$chunks          = self::build_token_chunks( $texts, $max_tokens, $prompt_overhead );
-		$all_results     = array();
+		$max_tokens  = ! empty( $settings['max_tokens'] ) ? max( 1, min( 10000, (int) $settings['max_tokens'] ) ) : 500;
+		$chunks      = self::build_token_chunks( $texts, $max_tokens );
+		$all_results = array();
 
 		foreach ( $chunks as $chunk ) {
 			$prompt = self::build_batch_translation_prompt( $source_lang, $target_lang, array_values( $chunk ), $settings );

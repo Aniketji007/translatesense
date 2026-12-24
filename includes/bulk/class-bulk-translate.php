@@ -152,15 +152,6 @@ class Bulk_Translate {
 		wp_set_script_translations( 'translatesense-chrome-ai', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
 
 		wp_enqueue_script(
-			'translatesense-ai',
-			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/ai-services/ai-translate' . $assets_ext . '.js',
-			array( 'wp-i18n' ),
-			TRANSLATESENSE_VERSION,
-			true
-		);
-		wp_set_script_translations( 'translatesense-ai', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
-
-		wp_enqueue_script(
 			'translatesense-string-modal',
 			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/string-modal' . $assets_ext . '.js',
 			array(),
@@ -199,9 +190,18 @@ class Bulk_Translate {
 		}
 
 		wp_enqueue_script(
+			'translatesense-ai',
+			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/ai-services/ai-translate' . $assets_ext . '.js',
+			array( 'wp-i18n' ),
+			TRANSLATESENSE_VERSION,
+			true
+		);
+		wp_set_script_translations( 'translatesense-ai', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
+
+		wp_enqueue_script(
 			'translatesense-providers',
 			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/index' . $assets_ext . '.js',
-			array( 'translatesense-chrome-ai', 'translatesense-ai', 'translatesense-google-translate' ),
+			array( 'translatesense-chrome-ai', 'translatesense-google-translate', 'translatesense-ai' ),
 			TRANSLATESENSE_VERSION,
 			true
 		);
@@ -340,6 +340,7 @@ class Bulk_Translate {
 				'connectorsUrl'             => admin_url( 'options-connectors.php' ),
 				'hasOpenAiKey'              => ! empty( $settings['openai_api_key'] ),
 				'hasGeminiKey'              => ! empty( $settings['gemini_api_key'] ),
+				'hasDeepSeekKey'            => ! empty( $settings['deepseek_api_key'] ),
 				'slugTranslation'           => Utils::get_slug_translation( is_array( $settings ) ? $settings : array() ),
 				'postStatus'                => ( isset( $settings['post_status'] ) && in_array( sanitize_key( (string) $settings['post_status'] ), array( 'publish', 'draft' ), true ) ) ? sanitize_key( (string) $settings['post_status'] ) : 'draft',
 			) + Admin_Menu::get_review_notice_data()

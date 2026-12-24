@@ -13,10 +13,10 @@ export function ProviderCard({
 }) {
   const { id, title, logo, desc, isAvailable, badgeType, badgeText, actionUrl, isSupported } = provider;
   const isDisabled = !isAvailable;
-  const hasErrorModal = isSupported && isSupported.available === false && isSupported.reason;
+  const hasErrorModal = Boolean(isSupported && isSupported.available === false && (isSupported.reason || isSupported.message));
 
   const handleCardClick = (e) => {
-    if ((id === 'chrome_ai' || id === 'google_translate') && (badgeType === 'error' || hasErrorModal)) {
+    if ((id === 'chrome_ai' || id === 'google_translate' || id === 'claude') && (badgeType === 'error' || hasErrorModal)) {
       handleErrorBtnClick(e);
       return;
     }
@@ -58,8 +58,30 @@ export function ProviderCard({
       className={`ts-provider-row${className}`}
       data-provider={id}
       data-disabled={isDisabled ? 'true' : undefined}
+      role="radio"
+      aria-checked={Boolean(isSelected && !isDisabled)}
+      aria-disabled={isDisabled && !hasError ? true : undefined}
       onClick={handleCardClick}
     >
+      {isSelected && !isDisabled && (
+        <span className="ts-provider-check-badge" aria-hidden="true">
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 12 10"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M1.5 5.2L4.4 8.1L10.5 1.9"
+              stroke="#ffffff"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+      )}
       <div className="ts-provider-card-top">
         <div className="ts-provider-icon-box">
           {logo && <img src={logo} alt={title} className="ts-provider-logo-img" />}
@@ -71,10 +93,10 @@ export function ProviderCard({
               <button
                 type="button"
                 className="ts-provider-badge error-badge ts-provider-error-btn"
-                title={desc}
+                title={desc || badgeText}
                 onClick={handleErrorBtnClick}
               >
-                { __( '⚠️ View Error', 'translatesense' ) }
+                {id === 'claude' && badgeText ? `⚠️ ${badgeText}` : __('⚠️ View Error', 'translatesense')}
               </button>
             ) : actionUrl ? (
               <a
@@ -91,19 +113,6 @@ export function ProviderCard({
               <span className={`ts-provider-badge ${badgeType}`}>{badgeText}</span>
             )}
           </div>
-        </div>
-        <div className="ts-provider-radio-wrap">
-          <input
-            type="radio"
-            id={`ts-provider-${id}`}
-            name={name}
-            value={id}
-            checked={isSelected}
-            disabled={isDisabled}
-            onChange={() => onSelect && onSelect(id)}
-            className="ts-provider-radio-input"
-          />
-          <span className="ts-provider-custom-radio" />
         </div>
       </div>
     </div>

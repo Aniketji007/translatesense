@@ -33,6 +33,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Ai_Connector_Bridge {
 
 	/**
+	 * Minimum WordPress version required for native AI Client / Connector support.
+	 *
+	 * @var string
+	 */
+	const MIN_WP_AI_VERSION = '7.0';
+
+	/**
 	 * Stores whether the WP 7.0 Core AI Client is active and available.
 	 *
 	 * @var bool
@@ -81,14 +88,37 @@ class Ai_Connector_Bridge {
 	}
 
 	/**
+	 * Get the currently installed WordPress version string.
+	 *
+	 * @return string
+	 */
+	public function get_wp_version(): string {
+		global $wp_version;
+		if ( isset( $wp_version ) && is_string( $wp_version ) && '' !== trim( $wp_version ) ) {
+			return trim( $wp_version );
+		}
+		if ( function_exists( 'get_bloginfo' ) ) {
+			return trim( (string) get_bloginfo( 'version' ) );
+		}
+		return '0.0';
+	}
+
+	/**
+	 * Check whether the installed WordPress version supports Core AI Client / Connectors.
+	 *
+	 * @return bool
+	 */
+	public function is_wp_version_supported(): bool {
+		return version_compare( $this->get_wp_version(), self::MIN_WP_AI_VERSION, '>=' );
+	}
+
+	/**
 	 * Detect if WordPress 7.0+ native AI APIs / Connectors are available.
 	 *
 	 * @return void
 	 */
 	private function detect_wp_ai_capabilities(): void {
-		global $wp_version;
-		$is_wp7 = ( isset( $wp_version ) && version_compare( $wp_version, '7.0', '>=' ) )
-			|| ( function_exists( 'get_bloginfo' ) && version_compare( get_bloginfo( 'version' ), '7.0', '>=' ) );
+		$is_wp7 = $this->is_wp_version_supported();
 
 		$this->has_wp_ai = ( $is_wp7 || function_exists( 'wp_is_connector_registered' ) )
 			&& ( function_exists( 'wp_ai_client_prompt' ) || function_exists( 'wp_is_connector_registered' ) || class_exists( 'WordPress\AiClient\AiClient' ) );
@@ -100,13 +130,206 @@ class Ai_Connector_Bridge {
 	 * @return void
 	 */
 	private function load_saved_settings(): void {
-		$main_settings = Utils::settings()->get_settings( array( 'openai_api_key', 'gemini_api_key' ) );
+		$main_settings = Utils::settings()->get_settings( array( 'openai_api_key', 'gemini_api_key', 'deepseek_api_key' ) );
 		$legacy_opt    = get_option( 'translatesense_api_keys', array() );
 
 		$this->legacy_keys = array(
-			'openai' => isset( $main_settings['openai_api_key'] ) ? (string) $main_settings['openai_api_key'] : ( ! empty( $legacy_opt['openai'] ) ? (string) $legacy_opt['openai'] : '' ),
-			'gemini' => isset( $main_settings['gemini_api_key'] ) ? (string) $main_settings['gemini_api_key'] : ( ! empty( $legacy_opt['gemini'] ) ? (string) $legacy_opt['gemini'] : '' ),
+			'openai'   => isset( $main_settings['openai_api_key'] ) ? (string) $main_settings['openai_api_key'] : ( ! empty( $legacy_opt['openai'] ) ? (string) $legacy_opt['openai'] : '' ),
+			'gemini'   => isset( $main_settings['gemini_api_key'] ) ? (string) $main_settings['gemini_api_key'] : ( ! empty( $legacy_opt['gemini'] ) ? (string) $legacy_opt['gemini'] : '' ),
+			'deepseek' => isset( $main_settings['deepseek_api_key'] ) ? (string) $main_settings['deepseek_api_key'] : ( ! empty( $legacy_opt['deepseek'] ) ? (string) $legacy_opt['deepseek'] : '' ),
 		);
+	}
+
+	/**
+	 * Map a TranslateSense provider slug to its WordPress AI Client / Connector ID.
+	 *
+	 * @param string $provider TranslateSense provider slug.
+	 * @return string
+	 */
+	private function map_to_core_provider( string $provider ): string {
+		$provider = sanitize_key( $provider );
+		if ( 'gemini' === $provider ) {
+			return 'google';
+		}
+		if ( 'claude' === $provider ) {
+			return 'anthropic';
+		}
+		return $provider;
+	}
+
+	/**
+	 * Check whether credentials exist for a WordPress AI Connector without exposing secret values.
+	 *
+	 * @param array $connector_data Connector definition from wp_get_connector().
+	 * @return bool
+	 */
+	private function has_connector_api_key( array $connector_data ): bool {
+		$auth = isset( $connector_data['authentication'] ) && is_array( $connector_data['authentication'] )
+			? $connector_data['authentication']
+			: array();
+
+		$env_var_name = isset( $auth['env_var_name'] ) ? (string) $auth['env_var_name'] : '';
+		if ( '' !== $env_var_name ) {
+			$env_val = getenv( $env_var_name );
+			if ( false !== $env_val && '' !== $env_val ) {
+				return true;
+			}
+		}
+
+		$constant_name = isset( $auth['constant_name'] ) ? (string) $auth['constant_name'] : '';
+		if ( '' !== $constant_name && defined( $constant_name ) ) {
+			$const_val = constant( $constant_name );
+			if ( is_string( $const_val ) && '' !== $const_val ) {
+				return true;
+			}
+		}
+
+		$setting_name = isset( $auth['setting_name'] ) ? (string) $auth['setting_name'] : '';
+		if ( '' !== $setting_name ) {
+			$db_val = get_option( $setting_name, '' );
+			if ( is_string( $db_val ) && '' !== trim( $db_val ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Inspect Anthropic Claude availability and diagnostic status via WordPress AI Connector.
+	 *
+	 * @param bool $refresh Whether to bypass transient status cache.
+	 * @return array
+	 */
+	public function get_claude_availability( bool $refresh = false ): array {
+		$wp_version      = $this->get_wp_version();
+		$min_wp_version  = self::MIN_WP_AI_VERSION;
+		$credentials_url = 'https://platform.claude.com/settings/keys';
+
+		$base = array(
+			'isConnected'       => false,
+			'connectors'        => true,
+			'isProviderInstall' => false,
+			'isProviderActive'  => false,
+			'hasWpAi'           => false,
+			'hasApiKey'         => false,
+			'wpVersion'         => $wp_version,
+			'minWpVersion'      => $min_wp_version,
+			'credentialsUrl'    => $credentials_url,
+			'status'            => 'wp_version_unsupported',
+			'reason'            => '',
+		);
+
+		$has_wp_connector_api = function_exists( 'wp_is_connector_registered' )
+			&& function_exists( 'wp_get_connector' )
+			&& function_exists( 'wp_ai_client_prompt' )
+			&& class_exists( 'WordPress\AiClient\AiClient' );
+
+		// A. WordPress Version / Core AI Client not supported.
+		if ( ! $this->is_wp_version_supported() || ! $has_wp_connector_api ) {
+			$base['status'] = 'wp_version_unsupported';
+			$base['reason'] = sprintf(
+				/* translators: 1: Minimum required WordPress version, 2: Current WordPress version. */
+				__( 'Anthropic Claude requires WordPress %1$s or newer with WordPress AI Connector support. Your site is running WordPress %2$s. Please update WordPress to use Claude.', 'translatesense' ),
+				$min_wp_version,
+				$wp_version
+			);
+			return $base;
+		}
+
+		$base['hasWpAi'] = true;
+
+		// C. Check whether Anthropic connector is registered, installed, and active.
+		$is_registered = (bool) wp_is_connector_registered( 'anthropic' );
+		if ( ! $is_registered ) {
+			$base['status'] = 'provider_inactive';
+			$base['reason'] = __( 'The Anthropic provider is not registered in the WordPress AI Connector. Please install and activate the Anthropic AI provider connector plugin.', 'translatesense' );
+			return $base;
+		}
+
+		$provider_connector = wp_get_connector( 'anthropic' );
+		if ( ! is_array( $provider_connector ) ) {
+			$base['status'] = 'provider_inactive';
+			$base['reason'] = __( 'Unable to read Anthropic connector details from WordPress AI Connector. Please verify the connector plugin installation.', 'translatesense' );
+			return $base;
+		}
+
+		if ( ! empty( $provider_connector['authentication']['credentials_url'] ) ) {
+			$base['credentialsUrl'] = esc_url_raw( (string) $provider_connector['authentication']['credentials_url'] );
+		}
+
+		$plugin_file  = isset( $provider_connector['plugin']['file'] ) ? (string) $provider_connector['plugin']['file'] : '';
+		$is_activated = isset( $provider_connector['plugin']['is_active'] ) && is_callable( $provider_connector['plugin']['is_active'] )
+			? (bool) call_user_func( $provider_connector['plugin']['is_active'] )
+			: false;
+
+		$registry = method_exists( AiClient::class, 'defaultRegistry' ) ? AiClient::defaultRegistry() : null;
+		if ( ! $is_activated && $registry && method_exists( $registry, 'hasProvider' ) ) {
+			try {
+				$is_activated = (bool) $registry->hasProvider( 'anthropic' );
+			} catch ( \Throwable $e ) {
+				$is_activated = false;
+			}
+		}
+
+		if ( ! $is_activated && '' !== $plugin_file && ! function_exists( 'validate_plugin' ) && defined( 'ABSPATH' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		}
+
+		$is_installed = $is_activated || ( '' !== $plugin_file && function_exists( 'validate_plugin' ) && 0 === validate_plugin( $plugin_file ) );
+		$has_key_meta = $this->has_connector_api_key( $provider_connector );
+
+		$base['isProviderInstall'] = $is_installed;
+		$base['isProviderActive']  = $is_activated;
+		$base['hasApiKey']         = $has_key_meta;
+
+		if ( ! $is_installed ) {
+			$base['status'] = 'provider_inactive';
+			$base['reason'] = __( 'The Anthropic provider connector plugin is not installed. Install and activate it from WordPress AI Connectors to enable Claude.', 'translatesense' );
+			return $base;
+		}
+
+		if ( ! $is_activated ) {
+			$base['status'] = 'provider_inactive';
+			$base['reason'] = __( 'The Anthropic provider connector plugin is installed but not active. Activate it in WordPress AI Connectors to enable Claude.', 'translatesense' );
+			return $base;
+		}
+
+		// B. Provider is active — verify credentials via WordPress AI Client registry.
+		$transient_key = 'translatesense_provider_activated_anthropic';
+		if ( $refresh ) {
+			delete_transient( $transient_key );
+		}
+
+		$is_connected = false;
+		if ( $registry && method_exists( $registry, 'isProviderConfigured' ) ) {
+			try {
+				$cached = $refresh ? false : get_transient( $transient_key );
+				if ( $cached ) {
+					$is_connected = (bool) $cached;
+				} else {
+					$is_connected = (bool) $registry->isProviderConfigured( 'anthropic' );
+					if ( $is_connected ) {
+						set_transient( $transient_key, true, 300 );
+					}
+				}
+			} catch ( \Throwable $e ) {
+				$is_connected = false;
+			}
+		}
+
+		$base['isConnected'] = $is_connected;
+		$base['hasApiKey']   = $is_connected || $has_key_meta;
+
+		if ( ! $is_connected ) {
+			$base['status'] = 'missing_api_key';
+			return $base;
+		}
+
+		// D. Ready.
+		$base['status'] = 'ready';
+		$base['reason'] = '';
+		return $base;
 	}
 
 	/**
@@ -146,6 +369,45 @@ class Ai_Connector_Bridge {
 
 		$active_providers = $this->get_active_providers( false, array( $provider ) );
 		$provider_info    = $active_providers[ $provider ] ?? null;
+
+		// Claude must exclusively use the WordPress AI Connector (no native API fallback).
+		if ( 'claude' === $provider ) {
+			$claude_status = $provider_info['status'] ?? 'wp_version_unsupported';
+			if ( 'missing_api_key' === $claude_status ) {
+				return new WP_Error(
+					'claude_missing_api_key',
+					__( 'Claude API key is missing. Please configure your Anthropic credentials through the WordPress AI Connector.', 'translatesense' ),
+					array(
+						'status'      => 401,
+						'provider'    => 'claude',
+						'error_state' => 'missing_api_key',
+					)
+				);
+			}
+			if ( 'ready' !== $claude_status ) {
+				return new WP_Error(
+					'claude_unavailable',
+					__( 'Anthropic Claude is currently unavailable. Please check TranslateSense dashboard settings for details.', 'translatesense' ),
+					array(
+						'status'      => 503,
+						'provider'    => 'claude',
+						'error_state' => 'unavailable',
+					)
+				);
+			}
+
+			$core_result = $this->translate_via_wp_core( $strings, $prompt, $model, $settings, 'claude' );
+			if ( ! is_wp_error( $core_result ) ) {
+				return $core_result;
+			}
+
+			if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
+				// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
+				error_log( sprintf( '[TranslateSense AI Bridge] WP Core Connector translation error (claude): %s', $core_result->get_error_message() ) );
+			}
+
+			return $this->standardize_error( $core_result, 'claude' );
+		}
 
 		// Condition A: If WP 7.0+ and connectors are installed for this provider, always send request through WP Core Connectors.
 		if ( ! empty( $provider_info['connectors'] ) && ! empty( $provider_info['isProviderInstall'] ) ) {
@@ -292,10 +554,10 @@ class Ai_Connector_Bridge {
 		}
 
 		/*
-		 * TranslateSense uses "gemini" internally while the WordPress
-		 * AI Client registry uses "google".
+		 * TranslateSense uses "gemini" and "claude" internally while the WordPress
+		 * AI Client registry uses "google" and "anthropic".
 		 */
-		$core_provider = ( 'gemini' === $provider ) ? 'google' : $provider;
+		$core_provider = $this->map_to_core_provider( $provider );
 
 		/*
 		 * WordPress AI Client is required for Connector-based requests.
@@ -489,12 +751,127 @@ class Ai_Connector_Bridge {
 	}
 
 	/**
-	 * Execute translation via legacy direct HTTP API calls (OpenAI, Gemini).
+	 * Execute a chat-completions request against an OpenAI-compatible API endpoint.
+	 *
+	 * @param string $provider    Provider slug ('openai', 'deepseek').
+	 * @param string $label       Human-readable provider label for error messages.
+	 * @param string $url         Chat completions endpoint URL.
+	 * @param string $api_key     API key.
+	 * @param string $model       Model identifier.
+	 * @param string $prompt      Prompt content.
+	 * @param array  $keys        Input string keys.
+	 * @param int    $timeout     Request timeout in seconds.
+	 * @param float  $temperature Sampling temperature.
+	 * @return array|WP_Error
+	 */
+	private function execute_openai_compatible_request(
+		string $provider,
+		string $label,
+		string $url,
+		string $api_key,
+		string $model,
+		string $prompt,
+		array $keys,
+		int $timeout,
+		float $temperature
+	) {
+		if ( empty( $api_key ) ) {
+			return new WP_Error(
+				'missing_api_key',
+				sprintf(
+					/* translators: %s: Provider name. */
+					__( '%s API key is missing. Please configure it in TranslateSense Settings.', 'translatesense' ),
+					$label
+				),
+				array( 'status' => 401 )
+			);
+		}
+
+		$body = array(
+			'model'           => $model,
+			'messages'        => array(
+				array(
+					'role'    => 'system',
+					'content' => 'You are a translation API. You output ONLY valid JSON matching {"translations": ["..."]}.',
+				),
+				array(
+					'role'    => 'user',
+					'content' => $prompt,
+				),
+			),
+			'temperature'     => $temperature,
+			'response_format' => array( 'type' => 'json_object' ),
+		);
+
+		$response = wp_remote_post(
+			$url,
+			array(
+				'headers'     => array(
+					'Content-Type'  => 'application/json',
+					'Authorization' => 'Bearer ' . $api_key,
+				),
+				'body'        => wp_json_encode( $body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
+				'timeout'     => $timeout,
+				'data_format' => 'body',
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$status_code = (int) wp_remote_retrieve_response_code( $response );
+		$raw_body    = wp_remote_retrieve_body( $response );
+		$data        = json_decode( $raw_body, true );
+
+		if ( $status_code < 200 || $status_code >= 300 ) {
+			$error_msg = $data['error']['message'] ?? sprintf(
+				/* translators: 1: Provider name, 2: HTTP status code */
+				__( '%1$s HTTP Error %2$d', 'translatesense' ),
+				$label,
+				$status_code
+			);
+			return new WP_Error( $provider . '_api_error', $error_msg, array( 'status' => $status_code ) );
+		}
+
+		if ( empty( $data['choices'][0]['message']['content'] ) ) {
+			return new WP_Error(
+				$provider . '_empty_content',
+				sprintf(
+					/* translators: %s: Provider name. */
+					__( '%s returned an empty content choice.', 'translatesense' ),
+					$label
+				),
+				array( 'status' => 502 )
+			);
+		}
+
+		$parsed = $this->parse_batch_json_response( (string) $data['choices'][0]['message']['content'], $keys );
+		if ( is_wp_error( $parsed ) ) {
+			return $parsed;
+		}
+		if ( null === $parsed ) {
+			return new WP_Error(
+				$provider . '_json_parse_error',
+				sprintf(
+					/* translators: %s: Provider name. */
+					__( 'Could not parse JSON translations from %s response.', 'translatesense' ),
+					$label
+				),
+				array( 'status' => 422 )
+			);
+		}
+
+		return $parsed;
+	}
+
+	/**
+	 * Execute translation via legacy direct HTTP API calls (OpenAI, Gemini, DeepSeek).
 	 *
 	 * @param array  $strings  Array of strings to translate.
 	 * @param string $prompt   Prompt content.
 	 * @param string $model    Model name.
-	 * @param string $provider Provider slug ('openai', 'gemini').
+	 * @param string $provider Provider slug ('openai', 'gemini', 'deepseek').
 	 * @param array  $settings Configuration parameters.
 	 * @return array|WP_Error
 	 */
@@ -508,69 +885,32 @@ class Ai_Connector_Bridge {
 			case 'openai':
 				$api_key = ! empty( $settings['openai_api_key'] ) ? (string) $settings['openai_api_key'] : ( $this->legacy_keys['openai'] ?? '' );
 				$model   = ! empty( $model ) ? $model : ( $settings['openai_model'] ?? 'gpt-4o-mini' );
-
-				if ( empty( $api_key ) ) {
-					return new WP_Error( 'missing_api_key', __( 'OpenAI API key is missing. Please configure it in TranslateSense Settings.', 'translatesense' ), array( 'status' => 401 ) );
-				}
-
-				$url  = 'https://api.openai.com/v1/chat/completions'; // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration
-				$body = array(
-					'model'           => $model,
-					'messages'        => array(
-						array(
-							'role'    => 'system',
-							'content' => 'You are a translation API. You output ONLY valid JSON matching {"translations": ["..."]}.',
-						),
-						array(
-							'role'    => 'user',
-							'content' => $prompt,
-						),
-					),
-					'temperature'     => $temperature,
-					'response_format' => array( 'type' => 'json_object' ),
+				return $this->execute_openai_compatible_request(
+					'openai',
+					'OpenAI',
+					'https://api.openai.com/v1/chat/completions', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration
+					$api_key,
+					$model,
+					$prompt,
+					$keys,
+					$timeout,
+					$temperature
 				);
 
-				$headers = array(
-					'Content-Type'  => 'application/json',
-					'Authorization' => 'Bearer ' . $api_key,
+			case 'deepseek':
+				$api_key = ! empty( $settings['deepseek_api_key'] ) ? (string) $settings['deepseek_api_key'] : ( $this->legacy_keys['deepseek'] ?? '' );
+				$model   = ! empty( $model ) ? $model : ( $settings['deepseek_model'] ?? 'deepseek-chat' );
+				return $this->execute_openai_compatible_request(
+					'deepseek',
+					'DeepSeek',
+					'https://api.deepseek.com/chat/completions', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration
+					$api_key,
+					$model,
+					$prompt,
+					$keys,
+					$timeout,
+					$temperature
 				);
-
-				$response = wp_remote_post(
-					$url,
-					array(
-						'headers'     => $headers,
-						'body'        => wp_json_encode( $body, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES ),
-						'timeout'     => $timeout,
-						'data_format' => 'body',
-					)
-				);
-
-				if ( is_wp_error( $response ) ) {
-					return $response;
-				}
-
-				$status_code = (int) wp_remote_retrieve_response_code( $response );
-				$raw_body    = wp_remote_retrieve_body( $response );
-				$data        = json_decode( $raw_body, true );
-
-				if ( $status_code < 200 || $status_code >= 300 ) {
-					$error_msg = $data['error']['message'] ?? sprintf( /* translators: %d: HTTP status code */ __( 'OpenAI HTTP Error %d', 'translatesense' ), $status_code );
-					return new WP_Error( 'openai_api_error', $error_msg, array( 'status' => $status_code ) );
-				}
-
-				if ( empty( $data['choices'][0]['message']['content'] ) ) {
-					return new WP_Error( 'openai_empty_content', __( 'OpenAI returned an empty content choice.', 'translatesense' ), array( 'status' => 502 ) );
-				}
-
-				$parsed = $this->parse_batch_json_response( (string) $data['choices'][0]['message']['content'], $keys );
-				if ( is_wp_error( $parsed ) ) {
-					return $parsed;
-				}
-				if ( null === $parsed ) {
-					return new WP_Error( 'openai_json_parse_error', __( 'Could not parse JSON translations from OpenAI response.', 'translatesense' ), array( 'status' => 422 ) );
-				}
-
-				return $parsed;
 
 			case 'gemini':
 				$api_key = ! empty( $settings['gemini_api_key'] ) ? (string) $settings['gemini_api_key'] : ( $this->legacy_keys['gemini'] ?? '' );
@@ -714,9 +1054,11 @@ class Ai_Connector_Bridge {
 
 		foreach ( $keys as $provider => $key_val ) {
 			$provider_clean = sanitize_key( (string) $provider );
-			if ( ! empty( $provider_clean ) ) {
-				$sanitized[ $provider_clean ] = sanitize_text_field( trim( (string) $key_val ) );
+			// Claude credentials are managed exclusively by the WordPress AI Connector.
+			if ( empty( $provider_clean ) || in_array( $provider_clean, array( 'claude', 'anthropic' ), true ) ) {
+				continue;
 			}
+			$sanitized[ $provider_clean ] = sanitize_text_field( trim( (string) $key_val ) );
 		}
 
 		$updated = update_option( 'translatesense_api_keys', $sanitized );
@@ -731,6 +1073,9 @@ class Ai_Connector_Bridge {
 		if ( isset( $sanitized['gemini'] ) ) {
 			$main_settings['gemini_api_key'] = $sanitized['gemini'];
 		}
+		if ( isset( $sanitized['deepseek'] ) ) {
+			$main_settings['deepseek_api_key'] = $sanitized['deepseek'];
+		}
 
 		$settings_manager->update_settings( $main_settings, null, true );
 
@@ -744,10 +1089,10 @@ class Ai_Connector_Bridge {
 	 * Return a unified list of available providers for the TranslateSense settings & editor UI.
 	 *
 	 * @param bool         $refresh       Force cache refresh.
-	 * @param array|string $get_providers Providers to return (default: ['openai', 'gemini', 'chrome_ai', 'google_translate']).
+	 * @param array|string $get_providers Providers to return.
 	 * @return array
 	 */
-	public function get_active_providers( bool $refresh = false, $get_providers = array( 'openai', 'gemini', 'chrome_ai', 'google_translate' ) ): array {
+	public function get_active_providers( bool $refresh = false, $get_providers = array( 'openai', 'gemini', 'deepseek', 'claude', 'chrome_ai', 'google_translate' ) ): array {
 		if ( null === $this->active_providers || $refresh ) {
 			$this->load_saved_settings();
 			$providers = array();
@@ -820,6 +1165,14 @@ class Ai_Connector_Bridge {
 				);
 			}
 
+			$providers['deepseek'] = array(
+				'isConnected' => ! empty( $this->legacy_keys['deepseek'] ),
+				'connectors'  => false,
+			);
+
+			// Anthropic Claude is always included with WordPress AI Connector diagnostics.
+			$providers['claude'] = $this->get_claude_availability( $refresh );
+
 			// 3. Built-in On-Device browser AI
 			$providers['chrome_ai'] = array(
 				'isConnected' => true,
@@ -839,10 +1192,10 @@ class Ai_Connector_Bridge {
 			return $this->active_providers;
 		}
 
-		// Normalize requested providers list (mapping aliases e.g. 'google' => 'gemini').
+		// Normalize requested providers list (mapping aliases e.g. 'google' => 'gemini', 'anthropic' => 'claude').
 		$requested_providers = array_map(
 			static function ( $p ) {
-				return 'google' === $p ? 'gemini' : sanitize_key( (string) $p );
+				return Utils::normalize_provider( (string) $p );
 			},
 			(array) $get_providers
 		);
@@ -868,8 +1221,12 @@ class Ai_Connector_Bridge {
 			$msg    = sprintf( __( 'API Quota / Rate Limit reached for %s. Please verify your billing plan or API quota limits.', 'translatesense' ), strtoupper( $provider ) );
 			$status = 429;
 		} elseif ( 401 === $status || 403 === $status || false !== stripos( $msg, 'unauthorized' ) || false !== stripos( $msg, 'invalid api key' ) ) {
-			/* translators: %s: Provider name in uppercase */
-			$msg    = sprintf( __( 'Authentication failed for %s. Please verify that your API key is correct in TranslateSense Settings.', 'translatesense' ), strtoupper( $provider ) );
+			if ( 'claude' === $provider ) {
+				$msg = __( 'Authentication failed for Anthropic Claude. Please verify your Anthropic API key in the WordPress AI Connector.', 'translatesense' );
+			} else {
+				/* translators: %s: Provider name in uppercase */
+				$msg = sprintf( __( 'Authentication failed for %s. Please verify that your API key is correct in TranslateSense Settings.', 'translatesense' ), strtoupper( $provider ) );
+			}
 			$status = 401;
 		}
 
@@ -915,10 +1272,10 @@ class Ai_Connector_Bridge {
 	 * @return array<int, array<string, string>> Array of models containing 'id' and 'name'.
 	 */
 	private function get_provider_models( string $id, array $provider_options ): array {
-		$provider_id   = sanitize_key( $id );
-		$core_provider = ( 'gemini' === $provider_id ) ? 'google' : $provider_id;
+		$provider_id   = Utils::normalize_provider( $id );
+		$core_provider = $this->map_to_core_provider( $provider_id );
 
-		if ( ! in_array( $core_provider, array( 'google', 'openai' ), true ) ) {
+		if ( ! in_array( $core_provider, array( 'google', 'openai', 'anthropic', 'deepseek' ), true ) ) {
 			return array();
 		}
 
@@ -1071,9 +1428,15 @@ class Ai_Connector_Bridge {
 	 * @return array<int, array<string, string>>|\WP_Error
 	 */
 	public function api_key_validation( string $provider, string $api_key = '' ) {
-		$provider_clean = sanitize_key( $provider );
-		if ( 'google' === $provider_clean ) {
-			$provider_clean = 'gemini';
+		$provider_clean = Utils::normalize_provider( $provider );
+
+		// Claude credentials are managed exclusively by the WordPress AI Connector.
+		if ( 'claude' === $provider_clean ) {
+			return new WP_Error(
+				'claude_connector_managed',
+				__( 'Anthropic Claude credentials are managed exclusively through the WordPress AI Connector.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
 		}
 
 		if ( ! empty( $api_key ) ) {
@@ -1084,6 +1447,65 @@ class Ai_Connector_Bridge {
 	}
 
 	/**
+	 * Fetch models list from an OpenAI-compatible `/models` endpoint.
+	 *
+	 * @param string        $url     Models endpoint URL.
+	 * @param string        $api_key Bearer API key.
+	 * @param callable|null $filter  Optional model ID filter callback.
+	 * @return array<int, array<string, string>>|\WP_Error
+	 */
+	private function fetch_openai_compatible_models( string $url, string $api_key, ?callable $filter = null ) {
+		if ( empty( $api_key ) ) {
+			return array();
+		}
+
+		$response = wp_remote_get(
+			$url,
+			array(
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $api_key,
+				),
+				'timeout' => 15,
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			$body    = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+			$message = ! empty( $body['error']['message'] ) ? (string) $body['error']['message'] : wp_remote_retrieve_response_message( $response );
+			return new \WP_Error( (string) wp_remote_retrieve_response_code( $response ), $message );
+		}
+
+		$models = array();
+		$body   = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+		if ( ! empty( $body['data'] ) && is_array( $body['data'] ) ) {
+			foreach ( $body['data'] as $item ) {
+				if ( ! empty( $item['id'] ) && is_string( $item['id'] ) ) {
+					$model_id = $item['id'];
+					if ( null === $filter || (bool) $filter( $model_id ) ) {
+						$models[] = array(
+							'id'   => $model_id,
+							'name' => $model_id,
+						);
+					}
+				}
+			}
+
+			usort(
+				$models,
+				static function ( $a, $b ) {
+					return strcasecmp( (string) $a['id'], (string) $b['id'] );
+				}
+			);
+		}
+
+		return $models;
+	}
+
+	/**
 	 * Custom fetch models directly from provider API endpoints.
 	 *
 	 * @param string $provider_id AI provider ID.
@@ -1091,7 +1513,10 @@ class Ai_Connector_Bridge {
 	 */
 	private function fetch_remote_provider_models( string $provider_id ) {
 		$models         = array();
-		$provider_clean = sanitize_key( $provider_id );
+		$provider_clean = Utils::normalize_provider( $provider_id );
+		if ( 'claude' === $provider_clean ) {
+			return array();
+		}
 		if ( empty( $this->legacy_keys[ $provider_clean ] ) ) {
 			$this->load_saved_settings();
 		}
@@ -1099,58 +1524,25 @@ class Ai_Connector_Bridge {
 		switch ( $provider_clean ) {
 			case 'openai':
 				$api_key = ! empty( $this->legacy_keys['openai'] ) ? (string) $this->legacy_keys['openai'] : '';
-				if ( empty( $api_key ) ) {
-					return array();
-				}
-
-				$response = wp_remote_get(
+				return $this->fetch_openai_compatible_models(
 					'https://api.openai.com/v1/models', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration
-					array(
-						'headers' => array(
-							'Authorization' => 'Bearer ' . $api_key,
-						),
-						'timeout' => 15,
-					)
+					$api_key,
+					static function ( string $model_id ): bool {
+						return (
+							0 === strpos( $model_id, 'gpt-' ) ||
+							0 === strpos( $model_id, 'o1' ) ||
+							0 === strpos( $model_id, 'o3' ) ||
+							0 === strpos( $model_id, 'chatgpt' )
+						);
+					}
 				);
 
-				if ( is_wp_error( $response ) ) {
-					return $response;
-				}
-
-				if ( 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-					$body    = json_decode( (string) wp_remote_retrieve_body( $response ), true );
-					$message = ! empty( $body['error']['message'] ) ? (string) $body['error']['message'] : wp_remote_retrieve_response_message( $response );
-					return new \WP_Error( (string) wp_remote_retrieve_response_code( $response ), $message );
-				}
-
-				$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
-				if ( ! empty( $body['data'] ) && is_array( $body['data'] ) ) {
-					foreach ( $body['data'] as $item ) {
-						if ( ! empty( $item['id'] ) && is_string( $item['id'] ) ) {
-							$model_id = $item['id'];
-							// Filter relevant chat / text generation models.
-							if (
-								0 === strpos( $model_id, 'gpt-' ) ||
-								0 === strpos( $model_id, 'o1' ) ||
-								0 === strpos( $model_id, 'o3' ) ||
-								0 === strpos( $model_id, 'chatgpt' )
-							) {
-								$models[] = array(
-									'id'   => $model_id,
-									'name' => $model_id,
-								);
-							}
-						}
-					}
-
-					usort(
-						$models,
-						static function ( $a, $b ) {
-							return strcasecmp( (string) $a['id'], (string) $b['id'] );
-						}
-					);
-				}
-				break;
+			case 'deepseek':
+				$api_key = ! empty( $this->legacy_keys['deepseek'] ) ? (string) $this->legacy_keys['deepseek'] : '';
+				return $this->fetch_openai_compatible_models(
+					'https://api.deepseek.com/models', // phpcs:ignore PluginCheck.CodeAnalysis.AIProvider.DirectIntegration
+					$api_key
+				);
 
 			case 'gemini':
 			case 'google':

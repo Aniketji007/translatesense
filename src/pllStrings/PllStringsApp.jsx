@@ -1,15 +1,13 @@
 /**
  * PllStringsApp Component
- * Root UI for translating existing Polylang strings using the shared TranslationSelectionModal.
+ * Root UI for translating existing Polylang strings using the shared UnifiedBulkSelection.
  */
 
 import { useState, useEffect, useCallback, useMemo, createInterpolateElement } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import {
-  UnifiedBulkSelection,
-  LanguageSelection,
-  ProviderSelection,
-} from '../components/TranslationSelectionModal';
+import { UnifiedBulkSelection } from '../components/UnifiedBulkSelection';
+import { LanguageSelection } from '../components/LanguageSelector';
+import { ProviderSelection } from '../components/ProviderCard';
 import { ErrorModal } from '../components/ErrorModal';
 import { useIsCompact } from '../utils/useIsCompact';
 import { getLanguageFlag } from '../utils/language';
@@ -226,7 +224,10 @@ export function PllStringsApp() {
           <ErrorModal
             isOpen={true}
             title={providerError.title}
+            message={providerError.message || ''}
             reasonHTML={providerError.reasonHTML}
+            actionUrl={providerError.actionUrl || ''}
+            actionLabel={providerError.actionLabel || ''}
             icon={providerError.icon}
             onClose={() => setProviderError(null)}
           />
@@ -252,12 +253,15 @@ export function PllStringsApp() {
             ) : null;
             const handleViewProviderError = (p) =>
               setProviderError({
-                title: sprintf(
+                title: p.isSupported?.title || sprintf(
                   /* translators: %s: Provider title. */
                   __('%s Notice', 'translatesense'),
                   p.title
                 ),
+                message: p.isSupported?.reasonHTML ? '' : (p.isSupported?.message || ''),
                 reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason || '',
+                actionUrl: p.isSupported?.actionUrl || '',
+                actionLabel: p.isSupported?.actionLabel || '',
                 icon: p.logo,
               });
 

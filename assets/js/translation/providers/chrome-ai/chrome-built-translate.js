@@ -1120,11 +1120,6 @@
     browserType: browserType.toLowerCase()
   };
 
-  // Backward compatibility: If window.TranslateSenseCore is an instantiated object with registerProvider
-  if (window.TranslateSenseCore && typeof window.TranslateSenseCore.registerProvider === 'function') {
-    registerChromeAiProvider(window.TranslateSenseCore);
-  }
-
   /**
    * Gesture event types for model download & warmup.
    */

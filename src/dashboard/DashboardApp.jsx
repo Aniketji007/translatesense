@@ -95,7 +95,7 @@ export function DashboardApp() {
     } catch (err) {
       const errCode = err && err.data && err.data.code;
       const errMsg = (err && err.message) || __( 'Unknown error', 'translatesense' );
-      const keyErrorMatch = typeof errMsg === 'string' && errMsg.match(/^(openai|gemini):\s*(.+)$/i);
+      const keyErrorMatch = typeof errMsg === 'string' && errMsg.match(/^(openai|gemini|deepseek):\s*(.+)$/i);
       if (errCode === 'api_key_validation_failed' && keyErrorMatch) {
         const providerId = keyErrorMatch[1].toLowerCase();
         setApiKeyErrors({ [providerId]: keyErrorMatch[2].trim() });

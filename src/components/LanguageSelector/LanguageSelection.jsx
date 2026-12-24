@@ -5,7 +5,7 @@
 
 import { Modal, ModalHeader, ModalFooter } from '../Modal';
 import { Button } from '../Button';
-import { LanguageSelector } from '../LanguageSelector';
+import { LanguageSelector } from './LanguageSelector';
 import { __ } from '@wordpress/i18n';
 
 export function LanguageSelection({

@@ -5,7 +5,7 @@
 
 import { Modal, ModalHeader, ModalFooter } from '../Modal';
 import { Button } from '../Button';
-import { ProviderCard } from '../ProviderCard';
+import { ProviderCard } from './ProviderCard';
 import { __ } from '@wordpress/i18n';
 
 export function ProviderSelection({
@@ -48,7 +48,7 @@ export function ProviderSelection({
       onClose={onClose}
       className="ts-bulk-wizard-modal"
       dataStep={2}
-      maxWidth="530px"
+      maxWidth="500px"
       header={
         <ModalHeader
           title={title}

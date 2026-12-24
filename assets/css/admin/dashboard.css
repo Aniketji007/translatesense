@@ -1251,6 +1251,86 @@
   color: var(--ts-primary);
 }
 
+.ts-provider-tag.unavailable {
+  background: var(--ts-danger-bg);
+  color: var(--ts-danger-text);
+}
+
+.ts-claude-config-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.ts-claude-diagnostic {
+  border-radius: 8px;
+  border: 1px solid var(--ts-gray-200);
+  padding: 10px 12px;
+  background: var(--ts-white);
+}
+
+.ts-claude-diagnostic.is-ready {
+  background: var(--ts-success-bg);
+  border-color: var(--ts-success-border);
+}
+
+.ts-claude-diagnostic.is-warning {
+  background: var(--ts-warning-bg);
+  border-color: var(--ts-warning-border);
+}
+
+.ts-claude-diagnostic.is-error {
+  background: var(--ts-danger-bg);
+  border-color: var(--ts-danger-border);
+}
+
+.ts-claude-diagnostic-body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.ts-claude-diagnostic-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ts-gray-900);
+  line-height: 1.3;
+}
+
+.ts-claude-diagnostic.is-ready .ts-claude-diagnostic-title {
+  color: var(--ts-success-text);
+}
+
+.ts-claude-diagnostic.is-warning .ts-claude-diagnostic-title {
+  color: var(--ts-warning-text);
+}
+
+.ts-claude-diagnostic.is-error .ts-claude-diagnostic-title {
+  color: var(--ts-danger-text);
+}
+
+.ts-claude-diagnostic-desc {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--ts-gray-700);
+}
+
+.ts-claude-version-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ts-danger-text);
+}
+
+.ts-claude-actions {
+  max-width: 320px;
+}
+
 .ts-provider-col-config {
   min-width: 0;
   transition: opacity .2s ease;
@@ -1408,9 +1488,15 @@
   transition: var(--ts-transition);
 }
 
-.ts-provider-star-btn:hover {
+.ts-provider-star-btn:hover:not(:disabled) {
   color: var(--ts-primary);
   background: rgba(56, 88, 233, 0.08);
+}
+
+.ts-provider-star-btn:disabled {
+  color: var(--ts-gray-400);
+  opacity: 0.4;
+  cursor: not-allowed;
 }
 
 .ts-provider-star-btn:focus-visible {

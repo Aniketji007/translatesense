@@ -3,11 +3,9 @@
  */
 
 import { useCallback, useState, useEffect, createInterpolateElement } from '@wordpress/element';
-import {
-  UnifiedBulkSelection,
-  LanguageSelection,
-  ProviderSelection,
-} from '../../components/TranslationSelectionModal';
+import { UnifiedBulkSelection } from '../../components/UnifiedBulkSelection';
+import { LanguageSelection } from '../../components/LanguageSelector';
+import { ProviderSelection } from '../../components/ProviderCard';
 import { BulkNotices } from './BulkNotices';
 import { BulkProgressModal } from './BulkProgressModal';
 import { SkipConfirmation } from './SkipConfirmation';
@@ -276,7 +274,7 @@ export function BulkWizard({
                 actionUrl: '',
                 actionLabel: '',
               })
-              if (!postResultsMap || Object.keys(postResultsMap).length <= 0) {
+              if (currentStep !== 1 && (!postResultsMap || Object.keys(postResultsMap).length <= 0)) {
                 handleModalClose();
               }
             }
@@ -332,9 +330,11 @@ export function BulkWizard({
                 onViewError={(p) =>
                   setErrorModal({
                     isOpen: true,
-                    title: sprintf(/* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
-                    message: '',
-                    reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason,
+                    title: p.isSupported?.title || sprintf(/* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
+                    message: p.isSupported?.reasonHTML ? '' : (p.isSupported?.message || ''),
+                    reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason || '',
+                    actionUrl: p.isSupported?.actionUrl || '',
+                    actionLabel: p.isSupported?.actionLabel || '',
                     icon: p.logo,
                   })
                 }
@@ -405,9 +405,11 @@ export function BulkWizard({
               onViewError={(p) =>
                 setErrorModal({
                   isOpen: true,
-                  title: sprintf(/* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
-                  message: '',
-                  reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason,
+                  title: p.isSupported?.title || sprintf(/* translators: %s: Title. */ __('%s Notice', 'translatesense'), p.title),
+                  message: p.isSupported?.reasonHTML ? '' : (p.isSupported?.message || ''),
+                  reasonHTML: p.isSupported?.reasonHTML || p.isSupported?.reason || '',
+                  actionUrl: p.isSupported?.actionUrl || '',
+                  actionLabel: p.isSupported?.actionLabel || '',
                   icon: p.logo,
                 })
               }

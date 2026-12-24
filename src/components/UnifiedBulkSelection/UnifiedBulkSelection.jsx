@@ -8,6 +8,7 @@ import { useState, useMemo } from '@wordpress/element';
 import { Modal, ModalHeader } from '../Modal';
 import { getLanguageFlag } from '../../utils/language';
 import { __, sprintf } from '@wordpress/i18n';
+import { ProviderCard } from '../ProviderCard';
 
 function GlobeIcon({ size = 18, color = 'currentColor' }) {
   return (
@@ -161,6 +162,7 @@ export function UnifiedBulkSelection({
   allowDefaultLanguage = false,
   notices = null,
   className = '',
+  radioName = 'ts_bulk_provider',
 }) {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -213,75 +215,6 @@ export function UnifiedBulkSelection({
 
   const handleClearAll = () => {
     onLanguagesChange([]);
-  };
-
-  const handleProviderClick = (p, e) => {
-    const hasError =
-      p.badgeType === 'error' ||
-      (p.isSupported && p.isSupported.available === false);
-
-    if (hasError && (p.id === 'chrome_ai' || p.id === 'google_translate')) {
-      e.stopPropagation();
-      if (onViewError) onViewError(p);
-      return;
-    }
-
-    if (!p.isAvailable) return;
-
-    if (onSelectProvider) {
-      onSelectProvider(p.id);
-    }
-  };
-
-  const renderProviderBadge = (p) => {
-    const hasError =
-      p.badgeType === 'error' ||
-      (p.isSupported && p.isSupported.available === false);
-
-    if (hasError) {
-      return (
-        <button
-          type="button"
-          className="ts-provider-badge error-badge ts-provider-error-btn"
-          title={__('View Error Details', 'translatesense')}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (onViewError) onViewError(p);
-          }}
-        >
-          {__('⚠️ View Error', 'translatesense')}
-        </button>
-      );
-    }
-
-    if (p.actionUrl) {
-      return (
-        <a
-          href={p.actionUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="ts-provider-badge error-badge api-required"
-          onClick={(e) => e.stopPropagation()}
-          title={p.badgeText || __('Configuration required', 'translatesense')}
-        >
-          {p.badgeText || __('API key required', 'translatesense')}
-        </a>
-      );
-    }
-
-    if (p.id === 'chrome_ai') {
-      return (
-        <div className="ts-badge-with-info">
-          <span className="ts-provider-badge on-device-badge">{__('On Device', 'translatesense')}</span>
-        </div>
-      );
-    }
-
-    if (p.id === 'google_translate') {
-      return <span className="ts-provider-badge available-badge">{__('Free Widget', 'translatesense')}</span>;
-    }
-
-    return <span className="ts-provider-badge available-badge">{__('Available', 'translatesense')}</span>;
   };
 
   const targetLangsCount = selectedLanguages.length;
@@ -506,38 +439,16 @@ export function UnifiedBulkSelection({
 
             {/* Provider Cards List */}
             <div className="ts-bulk-provider-list">
-              {providers.map((p) => {
-                const isSelected = selectedProvider === p.id;
-                const isDisabled = !p.isAvailable;
-
-                return (
-                  <div
-                    key={p.id}
-                    className={`ts-bulk-provider-card ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
-                    onClick={(e) => handleProviderClick(p, e)}
-                  >
-                    <div
-                      className={`ts-bulk-radio ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''}`}
-                    >
-                      {isSelected && <span className="ts-bulk-radio-dot" />}
-                    </div>
-
-                    {p.logo && (
-                      <img
-                        src={p.logo}
-                        alt={p.title}
-                        className="ts-bulk-provider-logo"
-                      />
-                    )}
-
-                    <span className="ts-bulk-provider-title">{p.title}</span>
-
-                    <div className="ts-bulk-provider-badge-wrap">
-                      {renderProviderBadge(p)}
-                    </div>
-                  </div>
-                );
-              })}
+              {providers.map((p) => (
+                <ProviderCard
+                  key={p.id}
+                  provider={p}
+                  isSelected={selectedProvider === p.id}
+                  onSelect={onSelectProvider}
+                  onViewError={onViewError}
+                  name={radioName}
+                />
+              ))}
             </div>
           </div>
         </div>

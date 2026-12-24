@@ -44,7 +44,7 @@ class Settings {
 	 *
 	 * @var string
 	 */
-	private $settings_version = '1.0.0';
+	private $settings_version = '1.1.0';
 
 	/**
 	 * In-memory cache of the complete settings array.
@@ -80,6 +80,9 @@ class Settings {
 			'openai_model'                => 'gpt-4o-mini',
 			'gemini_api_key'              => '',
 			'gemini_model'                => 'gemini-3.5-flash-lite',
+			'deepseek_api_key'            => '',
+			'deepseek_model'              => 'deepseek-chat',
+			'claude_model'                => '',
 			'auto_translate_save'         => false,
 			'response_timeout'            => 60,
 			'max_tokens'                  => 500,

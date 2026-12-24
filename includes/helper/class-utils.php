@@ -27,7 +27,7 @@ class Utils {
 	 *
 	 * @var string[]
 	 */
-	const SERVER_PROVIDERS = array( 'openai', 'gemini' );
+	const SERVER_PROVIDERS = array( 'openai', 'gemini', 'deepseek', 'claude' );
 
 	/**
 	 * Browser-side AI provider identifiers.
@@ -41,7 +41,7 @@ class Utils {
 	 *
 	 * @var string[]
 	 */
-	const ALL_PROVIDERS = array( 'chrome_ai', 'google_translate', 'openai', 'gemini' );
+	const ALL_PROVIDERS = array( 'chrome_ai', 'google_translate', 'openai', 'gemini', 'deepseek', 'claude' );
 
 	/**
 	 * Legacy provider identifiers present prior to key-value storage migration.
@@ -85,7 +85,7 @@ class Utils {
 	}
 
 	/**
-	 * Normalize a provider slug (maps legacy `google` alias to `gemini`).
+	 * Normalize a provider slug (maps legacy `google` alias to `gemini`, `anthropic` to `claude`).
 	 *
 	 * @param string $provider Provider slug.
 	 * @return string
@@ -94,6 +94,9 @@ class Utils {
 		$provider = sanitize_key( $provider );
 		if ( 'google' === $provider ) {
 			return 'gemini';
+		}
+		if ( 'anthropic' === $provider ) {
+			return 'claude';
 		}
 
 		return $provider;
