@@ -218,7 +218,7 @@ class Polylang_String_Registry {
 				if ( $int_id <= 0 || ! is_string( $value ) || '' === $value ) {
 					continue;
 				}
-				$items[ $int_id ]                  = $value;
+				$items[ $int_id ]                   = $value;
 				self::$group_id_to_value[ $int_id ] = $value;
 				self::$group_value_to_id[ $value ]  = $int_id;
 				if ( $int_id >= $next ) {
@@ -268,7 +268,7 @@ class Polylang_String_Registry {
 				if ( $int_id < 1 ) {
 					continue;
 				}
-				$items[ $int_id ]                   = $value;
+				$items[ $int_id ]                    = $value;
 				self::$domain_id_to_value[ $int_id ] = $value;
 				self::$domain_value_to_id[ $value ]  = $int_id;
 				if ( $int_id >= $next ) {
@@ -295,7 +295,7 @@ class Polylang_String_Registry {
 			return;
 		}
 
-		$raw = get_option( self::SOURCE_OPTION, array() );
+		$raw           = get_option( self::SOURCE_OPTION, array() );
 		self::$sources = array();
 
 		if ( is_array( $raw ) ) {
@@ -484,7 +484,7 @@ class Polylang_String_Registry {
 		$source = trim( $source );
 
 		if ( ! isset( self::$sources[ $domain_id ] ) ) {
-			self::$sources[ $domain_id ]       = array(
+			self::$sources[ $domain_id ]            = array(
 				'next_id' => 1,
 				'items'   => array(),
 			);
@@ -496,11 +496,11 @@ class Polylang_String_Registry {
 			return self::$source_value_to_id[ $domain_id ][ $source ];
 		}
 
-		$id                                            = self::$sources[ $domain_id ]['next_id']++;
-		self::$sources[ $domain_id ]['items'][ $id ]   = $source;
-		self::$source_id_to_value[ $domain_id ][ $id ] = $source;
+		$id = self::$sources[ $domain_id ]['next_id']++;
+		self::$sources[ $domain_id ]['items'][ $id ]       = $source;
+		self::$source_id_to_value[ $domain_id ][ $id ]     = $source;
 		self::$source_value_to_id[ $domain_id ][ $source ] = $id;
-		self::$dirty['source']                         = true;
+		self::$dirty['source']                             = true;
 
 		return $id;
 	}
@@ -573,7 +573,7 @@ class Polylang_String_Registry {
 			$record['js'] = true;
 		}
 
-		self::$store[ $domain_key ]['strings'][ $hash ] = $record;
+		self::$store[ $domain_key ]['strings'][ $hash ]      = $record;
 		self::$store[ $domain_key ]['sources'][ $source_id ] = array(
 			'last_scanned' => $timestamp,
 		);
@@ -691,8 +691,8 @@ class Polylang_String_Registry {
 				if ( ! is_array( $entry ) ) {
 					continue;
 				}
-				$group_id                 = isset( $entry['group_id'] ) ? (int) $entry['group_id'] : 0;
-				$known[ (string) $hash ]  = self::$group_id_to_value[ $group_id ] ?? '';
+				$group_id                = isset( $entry['group_id'] ) ? (int) $entry['group_id'] : 0;
+				$known[ (string) $hash ] = self::$group_id_to_value[ $group_id ] ?? '';
 			}
 		}
 
