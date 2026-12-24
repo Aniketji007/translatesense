@@ -25,6 +25,7 @@ use TranslateSense\Includes\Admin\Admin_Menu;
 use TranslateSense\Includes\AI\Ai_Connector_Bridge;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Strings;
+use TranslateSense\Includes\Integrations\Polylang\Polylang_String_Discovery;
 use TranslateSense\Includes\Bulk\Bulk_Process;
 use TranslateSense\Includes\Translation\Statics;
 use TranslateSense\Includes\Content\Processor\Block_Processor;
@@ -283,32 +284,32 @@ class Rest_Api {
 				'callback'            => array( __CLASS__, 'update_settings' ),
 				'permission_callback' => array( __CLASS__, 'permission_update_settings' ),
 				'args'                => array(
-					'provider'            => array(
+					'provider'                 => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
-					'openai_api_key'      => array(
+					'openai_api_key'           => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'gemini_api_key'      => array(
+					'gemini_api_key'           => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'openai_model'        => array(
+					'openai_model'             => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'gemini_model'        => array(
+					'gemini_model'             => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'enabled_providers'   => array(
+					'enabled_providers'        => array(
 						'required'          => false,
 						'type'              => 'array',
 						'items'             => array(
@@ -318,37 +319,42 @@ class Rest_Api {
 							return is_array( $value ) ? array_map( 'sanitize_key', $value ) : array();
 						},
 					),
-					'response_timeout'    => array(
+					'response_timeout'         => array(
 						'required'          => false,
 						'type'              => 'integer',
 						'sanitize_callback' => 'absint',
 					),
-					'max_tokens'          => array(
+					'max_tokens'               => array(
 						'required'          => false,
 						'type'              => 'integer',
 						'sanitize_callback' => 'absint',
 					),
-					'temperature'         => array(
+					'temperature'              => array(
 						'required'          => false,
 						'type'              => 'number',
 						'validate_callback' => static function ( $value ) {
 							return is_numeric( $value );
 						},
 					),
-					'translation_context' => array(
+					'translation_context'      => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_textarea_field',
 					),
-					'slug_translation'    => array(
+					'slug_translation'         => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
-					'post_status'         => array(
+					'post_status'              => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
+					),
+					'admin_string_translation' => array(
+						'required'          => false,
+						'type'              => 'boolean',
+						'sanitize_callback' => 'rest_sanitize_boolean',
 					),
 				),
 			)
@@ -1008,6 +1014,64 @@ class Rest_Api {
 						'type'              => 'object',
 						'validate_callback' => static function ( $value ) {
 							return is_array( $value ) && ! empty( $value );
+						},
+					),
+				),
+			)
+		);
+
+		/*
+		 * 12f. Polylang string discovery: list installed plugins & themes.
+		 */
+		register_rest_route(
+			self::NAMESPACE,
+			'/pll-strings/discover/sources',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'pll_strings_discover_sources' ),
+				'permission_callback' => array( __CLASS__, 'permission_pll_strings_discover' ),
+			)
+		);
+
+		/*
+		 * 12g. Polylang string discovery: scan one selected source.
+		 */
+		register_rest_route(
+			self::NAMESPACE,
+			'/pll-strings/discover/scan',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'pll_strings_discover_scan' ),
+				'permission_callback' => array( __CLASS__, 'permission_pll_strings_discover' ),
+				'args'                => array(
+					'source_id' => array(
+						'required'          => true,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+						'validate_callback' => static function ( $value ) {
+							return is_string( $value ) && ( 0 === strpos( $value, 'plugin:' ) || 0 === strpos( $value, 'theme:' ) );
+						},
+					),
+				),
+			)
+		);
+
+		/*
+		 * 12h. Polylang string discovery: register HMAC-verified candidates.
+		 */
+		register_rest_route(
+			self::NAMESPACE,
+			'/pll-strings/discover/register',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( __CLASS__, 'pll_strings_discover_register' ),
+				'permission_callback' => array( __CLASS__, 'permission_pll_strings_discover' ),
+				'args'                => array(
+					'items' => array(
+						'required'          => true,
+						'type'              => 'array',
+						'validate_callback' => static function ( $value ) {
+							return is_array( $value ) && ! empty( $value ) && count( $value ) <= 5000;
 						},
 					),
 				),
@@ -3292,17 +3356,18 @@ class Rest_Api {
 		$enabled_providers = Utils::get_enabled_providers();
 
 		$defaults = array(
-			'provider'            => '',
-			'openai_api_key'      => '',
-			'openai_model'        => 'gpt-4o-mini',
-			'gemini_api_key'      => '',
-			'gemini_model'        => 'gemini-3.5-flash-lite',
-			'response_timeout'    => 60,
-			'max_tokens'          => 500,
-			'temperature'         => 0.2,
-			'translation_context' => '',
-			'slug_translation'    => 'slug_translate',
-			'post_status'         => 'draft',
+			'provider'                 => '',
+			'openai_api_key'           => '',
+			'openai_model'             => 'gpt-4o-mini',
+			'gemini_api_key'           => '',
+			'gemini_model'             => 'gemini-3.5-flash-lite',
+			'response_timeout'         => 60,
+			'max_tokens'               => 500,
+			'temperature'              => 0.2,
+			'translation_context'      => '',
+			'slug_translation'         => 'slug_translate',
+			'post_status'              => 'draft',
+			'admin_string_translation' => false,
 		);
 
 		$settings = wp_parse_args(
@@ -3318,6 +3383,8 @@ class Rest_Api {
 		$settings['post_status'] = ( isset( $settings['post_status'] ) && in_array( sanitize_key( (string) $settings['post_status'] ), array( 'publish', 'draft' ), true ) )
 			? sanitize_key( (string) $settings['post_status'] )
 			: 'draft';
+
+		$settings['admin_string_translation'] = ! empty( $settings['admin_string_translation'] );
 
 		$languages = Polylang_Bridge::get_languages();
 
@@ -3651,6 +3718,10 @@ class Rest_Api {
 			$allowed_post_status    = array( 'publish', 'draft' );
 			$val                    = sanitize_key( (string) $input['post_status'] );
 			$updated['post_status'] = in_array( $val, $allowed_post_status, true ) ? $val : 'draft';
+		}
+
+		if ( isset( $input['admin_string_translation'] ) ) {
+			$updated['admin_string_translation'] = (bool) rest_sanitize_boolean( $input['admin_string_translation'] );
 		}
 
 		return $updated;
@@ -5462,6 +5533,88 @@ class Rest_Api {
 			: array();
 
 		$result = Polylang_Strings::save_translations( $translations );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Permission: /pll-strings/discover/* routes.
+	 *
+	 * Requires an authenticated administrator with Polylang active and translator access.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return true|WP_Error
+	 */
+	public static function permission_pll_strings_discover( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by callback signature.
+		if ( ! is_user_logged_in() || ! Polylang_Bridge::is_polylang_active() || ! current_user_can( 'manage_options' ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to discover or register Polylang strings.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		if ( is_multisite() && ! is_super_admin() ) {
+			return self::permission_error(
+				__( 'Only network administrators can scan plugin and theme source files.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		if ( empty( Polylang_Strings::get_allowed_translator_language_slugs() ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to manage Polylang strings.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * List installed plugins and themes eligible for string discovery.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public static function pll_strings_discover_sources() {
+		return rest_ensure_response( Polylang_String_Discovery::get_sources() );
+	}
+
+	/**
+	 * Scan a single server-validated plugin or theme source.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function pll_strings_discover_scan( WP_REST_Request $request ) {
+		$source_id = (string) $request->get_param( 'source_id' );
+
+		$result = Polylang_String_Discovery::scan_source( $source_id );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Register selected HMAC-verified candidate items with Polylang.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function pll_strings_discover_register( WP_REST_Request $request ) {
+		$params = $request->get_json_params();
+		$items  = ( is_array( $params ) && isset( $params['items'] ) && is_array( $params['items'] ) )
+			? $params['items']
+			: array();
+
+		$result = Polylang_String_Discovery::register_selected( $items );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
