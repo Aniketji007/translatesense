@@ -172,6 +172,25 @@ body.ts-google-translate-active iframe.skiptranslate[id=":1.container"]{
   box-shadow: 0 2px 8px rgba(56, 88, 233, 0.12) !important;
 }
 
+.ts-provider-check-badge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--wp-admin-theme-color, var(--ts-primary, #3858e9));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ts-provider-row.selected .ts-provider-header-content {
+  padding-right: 22px;
+}
+
 .ts-provider-row.disabled {
   background: #ffffff;
   border: 1px solid var(--ts-border, #e2e8f0);
@@ -422,6 +441,25 @@ body.ts-google-translate-active iframe.skiptranslate[id=":1.container"]{
   line-height: 1.5;
   margin-bottom: 16px;
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+
+.ts-error-notice-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.ts-error-notice-card .dashicons {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: #b45309;
+}
+
+.ts-error-notice-card .ts-error-text {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #334155;
 }
 
 .ts-modal-notice-banner.warning {

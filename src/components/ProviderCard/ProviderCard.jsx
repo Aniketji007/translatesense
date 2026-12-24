@@ -63,6 +63,25 @@ export function ProviderCard({
       aria-disabled={isDisabled && !hasError ? true : undefined}
       onClick={handleCardClick}
     >
+      {isSelected && !isDisabled && (
+        <span className="ts-provider-check-badge" aria-hidden="true">
+          <svg
+            width="11"
+            height="11"
+            viewBox="0 0 12 10"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <path
+              d="M1.5 5.2L4.4 8.1L10.5 1.9"
+              stroke="#ffffff"
+              strokeWidth="2.2"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+          </svg>
+        </span>
+      )}
       <div className="ts-provider-card-top">
         <div className="ts-provider-icon-box">
           {logo && <img src={logo} alt={title} className="ts-provider-logo-img" />}

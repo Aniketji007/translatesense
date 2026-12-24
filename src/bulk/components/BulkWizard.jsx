@@ -274,7 +274,7 @@ export function BulkWizard({
                 actionUrl: '',
                 actionLabel: '',
               })
-              if (!postResultsMap || Object.keys(postResultsMap).length <= 0) {
+              if (currentStep !== 1 && (!postResultsMap || Object.keys(postResultsMap).length <= 0)) {
                 handleModalClose();
               }
             }
