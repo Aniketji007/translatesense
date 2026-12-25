@@ -103,7 +103,7 @@ class Polylang_Gettext_Translator {
 			array( 'frontend_string_translation' )
 		);
 
-		if ( array_key_exists( 'frontend_string_translation', $settings ) && empty( $settings['frontend_string_translation'] ) ) {
+		if ( empty( $settings['frontend_string_translation'] ) ) {
 			return;
 		}
 
@@ -129,7 +129,7 @@ class Polylang_Gettext_Translator {
 			array( 'admin_string_translation' )
 		);
 
-		if ( array_key_exists( 'admin_string_translation', $settings ) && empty( $settings['admin_string_translation'] ) ) {
+		if ( empty( $settings['admin_string_translation'] ) ) {
 			return;
 		}
 
