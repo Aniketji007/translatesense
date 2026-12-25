@@ -78,6 +78,53 @@ class Utils {
 	}
 
 	/**
+	 * Check whether Polylang navigation menu synchronization is enabled.
+	 * Defaults to false when not yet persisted.
+	 *
+	 * @return bool
+	 */
+	public static function is_menu_sync_enabled(): bool {
+		$settings = self::settings()->get_settings( array( 'menu_sync' ) );
+		return array_key_exists( 'menu_sync', $settings )
+			? (bool) filter_var( $settings['menu_sync'], FILTER_VALIDATE_BOOLEAN )
+			: false;
+	}
+
+	/**
+	 * Append UTM tracking query parameters to a URL.
+	 *
+	 * @param string $url      Base URL.
+	 * @param string $source   UTM source (`utm_source`).
+	 * @param string $medium   UTM medium (`utm_medium`).
+	 * @param string $campaign UTM campaign (`utm_campaign`).
+	 * @return string
+	 */
+	public static function add_utm(
+		string $url,
+		string $source = 'translatesense',
+		string $medium = 'plugin',
+		string $campaign = 'general'
+	): string {
+		$url = trim( $url );
+		if ( '' === $url ) {
+			return '';
+		}
+
+		$args = array_filter(
+			array(
+				'utm_source'   => sanitize_key( $source ),
+				'utm_medium'   => sanitize_key( $medium ),
+				'utm_campaign' => sanitize_key( $campaign ),
+			),
+			static function ( string $value ): bool {
+				return '' !== $value;
+			}
+		);
+
+		return esc_url_raw( empty( $args ) ? $url : add_query_arg( $args, $url ) );
+	}
+
+	/**
 	 * Return setting instance.
 	 */
 	public static function settings(): Settings {

@@ -381,6 +381,11 @@ class Rest_Api {
 						'type'              => 'boolean',
 						'sanitize_callback' => 'rest_sanitize_boolean',
 					),
+					'menu_sync'                   => array(
+						'required'          => false,
+						'type'              => 'boolean',
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
 				),
 			)
 		);
@@ -3398,8 +3403,9 @@ class Rest_Api {
 			'slug_translation'            => 'slug_translate',
 			'post_status'                 => 'draft',
 			'enable_string_translation'   => true,
-			'admin_string_translation'    => true,
-			'frontend_string_translation' => true,
+			'admin_string_translation'    => false,
+			'frontend_string_translation' => false,
+			'menu_sync'                   => false,
 		);
 
 		$settings = wp_parse_args(
@@ -3417,8 +3423,9 @@ class Rest_Api {
 			: 'draft';
 
 		$settings['enable_string_translation']   = array_key_exists( 'enable_string_translation', $raw_settings ) ? ! empty( $raw_settings['enable_string_translation'] ) : true;
-		$settings['admin_string_translation']    = array_key_exists( 'admin_string_translation', $raw_settings ) ? ! empty( $raw_settings['admin_string_translation'] ) : true;
-		$settings['frontend_string_translation'] = array_key_exists( 'frontend_string_translation', $raw_settings ) ? ! empty( $raw_settings['frontend_string_translation'] ) : true;
+		$settings['admin_string_translation']    = ! empty( $raw_settings['admin_string_translation'] );
+		$settings['frontend_string_translation'] = ! empty( $raw_settings['frontend_string_translation'] );
+		$settings['menu_sync']                   = ! empty( $raw_settings['menu_sync'] );
 
 		$languages = Polylang_Bridge::get_languages();
 
@@ -3764,6 +3771,10 @@ class Rest_Api {
 
 		if ( isset( $input['frontend_string_translation'] ) ) {
 			$updated['frontend_string_translation'] = (bool) rest_sanitize_boolean( $input['frontend_string_translation'] );
+		}
+
+		if ( isset( $input['menu_sync'] ) ) {
+			$updated['menu_sync'] = (bool) rest_sanitize_boolean( $input['menu_sync'] );
 		}
 
 		return $updated;

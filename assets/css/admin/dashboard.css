@@ -230,7 +230,12 @@
   flex-direction: column;
   gap: 18px;
   position: sticky;
-  top: calc(var(--wp-admin--admin-bar--height, 0px) + 87px);
+  bottom: 20px;
+  align-self: flex-end;
+}
+
+.translatesense-dashboard:has(.ts-footer-sticky) .ts-sidebar {
+  bottom: 84px;
 }
 
 
@@ -785,6 +790,26 @@
   box-shadow: var(--ts-shadow-xs);
 }
 
+.ts-support-card-desc {
+  margin: -6px 0 14px 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ts-gray-600);
+}
+
+.ts-support-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ts-support-actions .ts-btn {
+  width: 100%;
+  justify-content: center;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+
 .ts-sidebar-title {
   margin: 0 0 16px 0;
   font-size: 14.5px;
@@ -1090,6 +1115,17 @@
 .ts-settings-card:hover {
   box-shadow: var(--ts-shadow-md);
   border-color: #cbd5e1;
+}
+
+.ts-settings-card.is-highlighted {
+  border-color: var(--wp-admin-theme-color, var(--ts-primary, #3858e9));
+  box-shadow: 0 0 0 3px rgba(56, 88, 233, 0.16), var(--ts-shadow-md);
+}
+
+.ts-settings-card.is-disabled .ts-settings-card-header {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
 }
 
 .ts-settings-card-header {

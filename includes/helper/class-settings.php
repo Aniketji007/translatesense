@@ -91,8 +91,9 @@ class Settings {
 			'slug_translation'            => 'slug_translate',
 			'post_status'                 => 'draft',
 			'enable_string_translation'   => true,
-			'admin_string_translation'    => true,
-			'frontend_string_translation' => true,
+			'admin_string_translation'    => false,
+			'frontend_string_translation' => false,
+			'menu_sync'                   => false,
 		);
 	}
 
