@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace TranslateSense\Includes\Admin;
 
+use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
 use TranslateSense\Includes\Translation\Statics;
 
@@ -39,6 +40,7 @@ class Admin_Menu {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu_pages' ), 99 );
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
 		add_action( 'in_admin_header', array( __CLASS__, 'hide_unrelated_admin_notices' ), 100 );
+		add_action( 'admin_notices', array( __CLASS__, 'render_feature_disabled_notices' ) );
 		add_action( 'wp_ajax_' . self::REVIEW_AJAX_ACTION, array( __CLASS__, 'ajax_dismiss_review_notice' ) );
 	}
 
@@ -411,6 +413,88 @@ class Admin_Menu {
 			},
 			PHP_INT_MAX
 		);
+	}
+
+	/**
+	 * Display clean disabled-feature notices on `nav-menus.php` and `mlang_strings`.
+	 *
+	 * @return void
+	 */
+	public static function render_feature_disabled_notices(): void {
+		if ( ! Polylang_Bridge::is_polylang_active() || ! current_user_can( self::get_manage_capability() ) ) {
+			return;
+		}
+
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+
+		if ( $screen && 'nav-menus' === $screen->base && ! Utils::is_menu_sync_enabled() ) {
+			$settings_url = self::get_dashboard_url( 'settings' ) . '#ts-menu-sync-settings';
+			?>
+			<div class="notice notice-error is-dismissible">
+				<p>
+					<strong><?php esc_html_e( 'TranslateSense Menu Sync is disabled.', 'translatesense' ); ?></strong>
+					<?php esc_html_e( 'Enable it to automatically sync menus across Polylang languages when creating or updating a menu.', 'translatesense' ); ?>
+					<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Enable Menu Sync', 'translatesense' ); ?> &rarr;</a>
+				</p>
+			</div>
+			<?php
+			return;
+		}
+
+		if ( 'mlang_strings' === $page ) {
+			$settings_url = self::get_dashboard_url( 'settings' ) . '#ts-string-translation-settings';
+
+			if ( ! Utils::is_string_translation_enabled() ) {
+				?>
+				<div class="notice notice-error is-dismissible">
+					<p>
+						<strong><?php esc_html_e( 'TranslateSense String Translation (Themes & Plugins) is disabled.', 'translatesense' ); ?></strong>
+						<?php esc_html_e( 'Enable it to discover, register, and translate plugin and theme strings with AI.', 'translatesense' ); ?>
+						<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Enable String Translation', 'translatesense' ); ?> &rarr;</a>
+					</p>
+				</div>
+				<?php
+				return;
+			}
+
+			$string_settings  = Utils::settings()->get_settings( array( 'admin_string_translation', 'frontend_string_translation' ) );
+			$admin_enabled    = ! empty( $string_settings['admin_string_translation'] );
+			$frontend_enabled = ! empty( $string_settings['frontend_string_translation'] );
+
+			if ( ! $admin_enabled && ! $frontend_enabled ) {
+				?>
+				<div class="notice notice-error is-dismissible">
+					<p>
+						<strong><?php esc_html_e( 'TranslateSense Admin and Frontend String Translation are disabled.', 'translatesense' ); ?></strong>
+						<?php esc_html_e( 'Enable at least one option to apply translated plugin and theme strings.', 'translatesense' ); ?>
+						<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Configure String Translation', 'translatesense' ); ?> &rarr;</a>
+					</p>
+				</div>
+				<?php
+			} elseif ( ! $admin_enabled ) {
+				?>
+				<div class="notice notice-error is-dismissible">
+					<p>
+						<strong><?php esc_html_e( 'TranslateSense Admin String Translation is disabled.', 'translatesense' ); ?></strong>
+						<?php esc_html_e( 'Enable it to apply translated plugin and theme strings inside the WordPress admin dashboard.', 'translatesense' ); ?>
+						<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Enable Admin String Translation', 'translatesense' ); ?> &rarr;</a>
+					</p>
+				</div>
+				<?php
+			} elseif ( ! $frontend_enabled ) {
+				?>
+				<div class="notice notice-error is-dismissible">
+					<p>
+						<strong><?php esc_html_e( 'TranslateSense Frontend String Translation is disabled.', 'translatesense' ); ?></strong>
+						<?php esc_html_e( 'Enable it to apply translated plugin and theme strings on your site frontend.', 'translatesense' ); ?>
+						<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Enable Frontend String Translation', 'translatesense' ); ?> &rarr;</a>
+					</p>
+				</div>
+				<?php
+			}
+		}
 	}
 
 	/**
