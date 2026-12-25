@@ -455,17 +455,54 @@ class Menu_Sync {
 	 * @return void
 	 */
 	private function sync_menu_items( array $source_items, int $source_menu_id, int $target_menu_id, string $source_language, string $target_language ): void {
-		$item_map     = array();
-		$source_index = array();
+		$item_map           = array();
+		$source_index       = array();
+		$claimed_target_ids = array();
+		$target_by_source   = array();
+		$target_by_key      = array();
 
-		// Index source items by ID and build source-to-managed-target map.
+		$existing_target_items = wp_get_nav_menu_items(
+			$target_menu_id,
+			array(
+				'post_status' => array( 'publish', 'draft', 'private' ),
+			)
+		);
+
+		if ( is_array( $existing_target_items ) ) {
+			foreach ( $existing_target_items as $target_item ) {
+				$target_id = absint( $target_item->ID );
+				if ( ! $target_id ) {
+					continue;
+				}
+
+				$linked_source_id = absint( get_post_meta( $target_id, self::ITEM_SOURCE_META, true ) );
+				if ( $linked_source_id && ! isset( $target_by_source[ $linked_source_id ] ) ) {
+					$target_by_source[ $linked_source_id ] = $target_id;
+				}
+
+				$target_key = $this->get_item_match_key(
+					isset( $target_item->type ) ? (string) $target_item->type : '',
+					isset( $target_item->object ) ? (string) $target_item->object : '',
+					isset( $target_item->object_id ) ? absint( $target_item->object_id ) : 0,
+					isset( $target_item->url ) ? (string) $target_item->url : '',
+					$target_language
+				);
+
+				if ( '' !== $target_key ) {
+					$target_by_key[ $target_key ][] = $target_id;
+				}
+			}
+		}
+
+		// Index source items by ID and claim exact source-item-ID matches first.
 		foreach ( $source_items as $source_item ) {
 			$source_item_id                  = absint( $source_item->ID );
 			$source_index[ $source_item_id ] = $source_item;
 
-			$target_item_id = $this->find_managed_target_item( $source_item_id, $target_menu_id );
-			if ( $target_item_id ) {
-				$item_map[ $source_item_id ] = $target_item_id;
+			if ( isset( $target_by_source[ $source_item_id ] ) ) {
+				$matched_id                        = $target_by_source[ $source_item_id ];
+				$item_map[ $source_item_id ]       = $matched_id;
+				$claimed_target_ids[ $matched_id ] = true;
 			}
 		}
 
@@ -479,6 +516,30 @@ class Menu_Sync {
 				// Keep the target menu untouched when a referenced translation
 				// does not exist, is unpublished, or the source item is unsupported.
 				continue;
+			}
+
+			// Re-link an unclaimed target item with the same destination or switcher
+			// (e.g. after recreating a deleted source menu) instead of duplicating it.
+			if ( ! $target_item_id ) {
+				$match_key = $this->get_item_match_key(
+					(string) $item_data['menu-item-type'],
+					(string) $item_data['menu-item-object'],
+					absint( $item_data['menu-item-object-id'] ),
+					isset( $item_data['menu-item-url'] ) ? (string) $item_data['menu-item-url'] : '',
+					$target_language
+				);
+
+				if ( '' !== $match_key && ! empty( $target_by_key[ $match_key ] ) ) {
+					foreach ( $target_by_key[ $match_key ] as $candidate_id ) {
+						if ( ! isset( $claimed_target_ids[ $candidate_id ] ) ) {
+							$target_item_id                      = $candidate_id;
+							$item_map[ $source_item_id ]         = $candidate_id;
+							$claimed_target_ids[ $candidate_id ] = true;
+							update_post_meta( $candidate_id, self::ITEM_SOURCE_META, $source_item_id );
+							break;
+						}
+					}
+				}
 			}
 
 			// New menu items are created with parent 0 first. A second pass
@@ -503,7 +564,8 @@ class Menu_Sync {
 
 				update_post_meta( $target_item_id, self::ITEM_SOURCE_META, $source_item_id );
 				$this->copy_pll_switcher_meta( $source_item_id, absint( $target_item_id ), $source_item );
-				$item_map[ $source_item_id ] = absint( $target_item_id );
+				$item_map[ $source_item_id ]                     = absint( $target_item_id );
+				$claimed_target_ids[ absint( $target_item_id ) ] = true;
 			} else {
 				// Preserve the translated title, description, custom URL, and current parent.
 				// Update structural/link fields only for managed items.
@@ -766,35 +828,39 @@ class Menu_Sync {
 	}
 
 	/**
-	 * Find a TranslateSense-managed target item for a source item.
+	 * Build a stable match key for pairing an unlinked target item with a resolved source item.
 	 *
-	 * @param int $source_item_id Source menu item ID.
-	 * @param int $target_menu_id Target menu ID.
-	 * @return int
+	 * @param string $type        Menu item type (`post_type`, `taxonomy`, `custom`, `post_type_archive`).
+	 * @param string $object_name Post type or taxonomy slug.
+	 * @param int    $object_id   Resolved object ID in the target language.
+	 * @param string $url         Item URL (used for custom items and `#pll_switcher`).
+	 * @param string $language    Language slug used to normalize home URLs.
+	 * @return string Match key, or empty string when the item cannot be matched safely.
 	 */
-	private function find_managed_target_item( int $source_item_id, int $target_menu_id ): int {
-		$items = get_posts(
-			array(
-				'post_type'              => 'nav_menu_item',
-				'post_status'            => array( 'publish', 'draft', 'private' ),
-				'posts_per_page'         => 1,
-				'fields'                 => 'ids',
-				'no_found_rows'          => true,
-				'update_post_meta_cache' => false,
-				'update_post_term_cache' => false,
-				'tax_query'              => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
-					array(
-						'taxonomy' => 'nav_menu',
-						'field'    => 'term_id',
-						'terms'    => absint( $target_menu_id ),
-					),
-				),
-				'meta_key'               => self::ITEM_SOURCE_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
-				'meta_value'             => (string) absint( $source_item_id ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-			)
-		);
+	private function get_item_match_key( string $type, string $object_name, int $object_id, string $url, string $language ): string {
+		if ( 'post_type' === $type || 'taxonomy' === $type ) {
+			return ( '' !== $object_name && $object_id > 0 ) ? $type . ':' . $object_name . ':' . $object_id : '';
+		}
 
-		return ! empty( $items ) ? absint( $items[0] ) : 0;
+		if ( 'post_type_archive' === $type ) {
+			return '' !== $object_name ? 'post_type_archive:' . $object_name : '';
+		}
+
+		if ( 'custom' === $type ) {
+			$trimmed = trim( $url );
+			if ( '' === $trimmed ) {
+				return '';
+			}
+			if ( '#pll_switcher' === $trimmed ) {
+				return 'custom:#pll_switcher';
+			}
+			if ( $this->is_home_url( $trimmed, $language ) ) {
+				return 'custom:@home';
+			}
+			return 'custom:' . untrailingslashit( $trimmed );
+		}
+
+		return '';
 	}
 
 	/**
