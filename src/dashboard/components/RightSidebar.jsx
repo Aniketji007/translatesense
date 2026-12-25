@@ -156,7 +156,7 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
           >
             <div className="ts-dragwyb-icon"><img src={docsUrl + 'wp-content/uploads/2026/10/ai-agent-workflow.png'} alt={__('AI Agent Workflows', 'translatesense')} /></div>
             <div className="ts-dragwyb-info">
-              <div className="ts-dragwyb-title">{__('AI Agent Workflows', 'translatesense')}</div>
+              <div className="ts-dragwyb-title">AI Agent Workflows</div>
               <div className="ts-dragwyb-desc">{__('Automate WordPress workflows with AI agents.', 'translatesense')}</div>
             </div>
             <span className="ts-dragwyb-arrow">›</span>
@@ -171,7 +171,7 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
           >
             <div className="ts-dragwyb-icon"><img src={docsUrl + 'wp-content/uploads/2026/10/form-builder.png'} alt={__('Smart Form Builder', 'translatesense')} /></div>
             <div className="ts-dragwyb-info">
-              <div className="ts-dragwyb-title">{__('Smart Form Builder', 'translatesense')}</div>
+              <div className="ts-dragwyb-title">Smart Form Builder</div>
               <div className="ts-dragwyb-desc">{__('Advanced contact forms and lead generation.', 'translatesense')}</div>
             </div>
             <span className="ts-dragwyb-arrow">›</span>
@@ -186,7 +186,7 @@ export function RightSidebar({ stats = {}, docsUrl = 'https://docs.dragwyb.com/'
           >
             <div className="ts-dragwyb-icon"><img src={docsUrl + 'wp-content/uploads/2026/10/ai-chatbot.png'} alt={__('AI Chatbot', 'translatesense')} /></div>
             <div className="ts-dragwyb-info">
-              <div className="ts-dragwyb-title">{__('Click to Chat', 'translatesense')}</div>
+              <div className="ts-dragwyb-title">Click to Chat</div>
               <div className="ts-dragwyb-desc">{__('AI chatbot and customer support.', 'translatesense')}</div>
             </div>
             <span className="ts-dragwyb-arrow">›</span>
