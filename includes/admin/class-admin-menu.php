@@ -41,6 +41,8 @@ class Admin_Menu {
 		add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_admin_assets' ) );
 		add_action( 'in_admin_header', array( __CLASS__, 'hide_unrelated_admin_notices' ), 100 );
 		add_action( 'admin_notices', array( __CLASS__, 'render_feature_disabled_notices' ) );
+		add_filter( 'plugin_action_links_' . TRANSLATESENSE_PLUGIN_BASENAME, array( __CLASS__, 'add_plugin_action_links' ) );
+		add_filter( 'plugin_row_meta', array( __CLASS__, 'add_plugin_row_meta' ), 10, 2 );
 		add_action( 'wp_ajax_' . self::REVIEW_AJAX_ACTION, array( __CLASS__, 'ajax_dismiss_review_notice' ) );
 	}
 
@@ -275,7 +277,8 @@ class Admin_Menu {
 				'polylangActive'   => Polylang_Bridge::is_polylang_active(),
 				'connectorsUrl'    => esc_url_raw( admin_url( 'options-connectors.php' ) ),
 				'pluginUrl'        => TRANSLATESENSE_PLUGIN_URL,
-				'docsUrl'          => defined( 'TRANSLATESENSE_DOCS_URL' ) ? TRANSLATESENSE_DOCS_URL : 'https://docs.dragwyb.com/',
+				'docsUrl'          => esc_url_raw( defined( 'TRANSLATESENSE_DOCS_URL' ) ? TRANSLATESENSE_DOCS_URL : 'https://docs.dragwyb.com/' ),
+				'siteUrl'          => esc_url_raw( defined( 'TRANSLATESENSE_SITE_URL' ) ? TRANSLATESENSE_SITE_URL : 'https://dragwyb.com/' ),
 				'version'          => TRANSLATESENSE_VERSION,
 				'adminUrl'         => $admin_url,
 				'activeBuilders'   => self::get_active_builders(),
@@ -413,6 +416,70 @@ class Admin_Menu {
 			},
 			PHP_INT_MAX
 		);
+	}
+
+	/**
+	 * Add Settings and TranslateSense Pro shortcuts to the plugin action links on `plugins.php`.
+	 *
+	 * @param string[] $links Existing plugin action links.
+	 * @return string[]
+	 */
+	public static function add_plugin_action_links( array $links ): array {
+		if ( current_user_can( self::get_manage_capability() ) ) {
+			$settings_link = sprintf(
+				'<a href="%s">%s</a>',
+				esc_url( self::get_dashboard_url( 'settings' ) ),
+				esc_html__( 'Settings', 'translatesense' )
+			);
+
+			array_unshift( $links, $settings_link );
+		}
+
+		$site_url = defined( 'TRANSLATESENSE_SITE_URL' ) ? TRANSLATESENSE_SITE_URL : 'https://dragwyb.com/';
+		$pro_url  = Utils::add_utm(
+			$site_url . 'product/ai-automatic-translation-addon-for-polylang/',
+			'translatesense',
+			'plugin_action',
+			'get_pro'
+		);
+
+		$links[] = sprintf(
+			'<a href="%s" class="translatense-gopro" target="_blank" rel="noopener noreferrer">%s</a>',
+			esc_url( $pro_url ),
+			esc_html__( 'Buy Pro', 'translatesense' )
+		);
+
+		return $links;
+	}
+
+	/**
+	 * Add Documentation and TranslateSense product links to the plugin description row meta.
+	 *
+	 * @param string[] $links       Existing plugin row meta links.
+	 * @param string   $plugin_file Plugin basename for the current row.
+	 * @return string[]
+	 */
+	public static function add_plugin_row_meta( array $links, string $plugin_file ): array {
+		if ( TRANSLATESENSE_PLUGIN_BASENAME !== $plugin_file ) {
+			return $links;
+		}
+
+		$docs_base = defined( 'TRANSLATESENSE_DOCS_URL' ) ? TRANSLATESENSE_DOCS_URL : 'https://docs.dragwyb.com/';
+		$site_base = defined( 'TRANSLATESENSE_SITE_URL' ) ? TRANSLATESENSE_SITE_URL : 'https://dragwyb.com/';
+
+		$links[] = sprintf(
+			'<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
+			esc_url( Utils::add_utm( $docs_base . 'ai-automatic-translation-addon-for-polylang/', 'translatesense', 'plugin_row_meta', 'documentation' ) ),
+			esc_html__( 'Documentation', 'translatesense' )
+		);
+
+		$links[] = sprintf(
+			'<a href="%s" target="_blank" rel="noopener noreferrer">%s</a>',
+			esc_url( Utils::add_utm( $site_base . 'product/ai-automatic-translation-addon-for-polylang/', 'translatesense', 'plugin_row_meta', 'product_page' ) ),
+			esc_html__( 'TranslateSense', 'translatesense' )
+		);
+
+		return $links;
 	}
 
 	/**
