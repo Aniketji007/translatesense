@@ -180,13 +180,13 @@
     return staged;
   };
 
-  TranslateSenseStringModal.prototype.startCellTranslation = async function (items, onProgressCallback, unTranslatedString) {
+  TranslateSenseStringModal.prototype.startCellTranslation = async function (items, onProgressCallback, isSourceLang, unTranslatedString) {
     for (const item of items) {
       this.scrollToCell(item.hash);
 
       const sourceText = item.content || item.source || '';
 
-      const translatedText = await this._updateTranslatedString(item.hash, sourceText, 0);
+      const translatedText = await this._updateTranslatedString(item.hash, sourceText, isSourceLang ? 1 : 0);
 
       const result = {
         hash: item.hash || '',
@@ -226,7 +226,7 @@
     }
   }
 
-  TranslateSenseStringModal.prototype.translatePlaceholderCells = async function (items, onProgressCallback, prepareCell) {
+  TranslateSenseStringModal.prototype.translatePlaceholderCells = async function (items, onProgressCallback, isSourceLang, prepareCell) {
     for (const item of items) {
       this.scrollToCell(item.hash);
 
@@ -234,7 +234,7 @@
 
       const sourceText = item.content || item.source || '';
 
-      const translatedText = await this._updateTranslatedString(item.hash, placeholderText + sourceText, 0);
+      const translatedText = await this._updateTranslatedString(item.hash, placeholderText + sourceText, isSourceLang ? 1 : 0);
 
       const result = {
         hash: item.hash || '',

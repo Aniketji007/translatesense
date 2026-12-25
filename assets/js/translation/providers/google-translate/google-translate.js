@@ -31,6 +31,8 @@
       isSupported: function () { return true; }
     };
 
+  const getAllLang = window.TranslateSenseGoogleLanguages ? window.TranslateSenseGoogleLanguages.getAllLang() : [];
+
   function createAbortError(message) {
     const error = new Error(message || __('Translation cancelled by user.', 'translatesense'));
     error.name = 'AbortError';
@@ -111,10 +113,49 @@
     });
   }
 
+  function isOffline() {
+    return typeof navigator !== 'undefined' && navigator.onLine === false;
+  }
+
+  function buildGoogleTranslateReasonHtml(reasonType, message) {
+    const safeMsg = String(message || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+
+    if (reasonType === 'offline') {
+      return (
+        '<p><strong>' + safeMsg + '</strong></p>' +
+        '<ul>' +
+        '<li>' + __('Check your internet or Wi-Fi connection and try again.', 'translatesense') + '</li>' +
+        '<li>' + __('Google Translate loads an external browser widget and cannot work offline.', 'translatesense') + '</li>' +
+        '<li>' + __('<strong>Alternative:</strong> Switch to Chrome Built-in AI if your browser supports on-device translation.', 'translatesense') + '</li>' +
+        '</ul>'
+      );
+    }
+
+    return (
+      '<p><strong>' + safeMsg + '</strong></p>' +
+      '<ul>' +
+      '<li>' + __('Check that your browser has an active internet connection and can reach <code>translate.google.com</code>.', 'translatesense') + '</li>' +
+      '<li>' + __('Disable ad blockers, privacy extensions, or firewall rules that may block the Google Translate script.', 'translatesense') + '</li>' +
+      '<li>' + __('Refresh this page and open the translation modal again.', 'translatesense') + '</li>' +
+      '<li>' + __('<strong>Alternative:</strong> Select another available provider such as OpenAI, Gemini AI, or Chrome Built-in AI.', 'translatesense') + '</li>' +
+      '</ul>'
+    );
+  }
+
   function waitForGoogleApi(timeout, signal) {
     return new Promise(function (resolve, reject) {
       if (signal && signal.aborted) {
         reject(createAbortError());
+        return;
+      }
+
+      if (isOffline()) {
+        reject(new Error(__('No internet connection detected. Google Translate requires an active internet connection.', 'translatesense')));
         return;
       }
 
@@ -141,6 +182,12 @@
       }
 
       timer = window.setInterval(function () {
+        if (isOffline()) {
+          cleanup();
+          reject(new Error(__('No internet connection detected. Google Translate requires an active internet connection.', 'translatesense')));
+          return;
+        }
+
         if (
           window.google &&
           window.google.translate &&
@@ -163,7 +210,17 @@
     });
   }
 
-  function checkGoogleTranslateAvailability(sourceLang, targetLang) {
+  async function checkGoogleTranslateAvailability(sourceLang, targetLang) {
+    if (isOffline()) {
+      const offlineReason = __('No internet connection detected. Google Translate requires an active internet connection.', 'translatesense');
+      return {
+        available: false,
+        reason: offlineReason,
+        reasonHTML: buildGoogleTranslateReasonHtml('offline', offlineReason),
+        noticeType: 'error'
+      };
+    }
+
     if (sourceLang && !TranslateSenseGoogleLanguageHelper.isSupported(sourceLang)) {
       return {
         available: false,
@@ -185,6 +242,21 @@
           String(targetLang).toUpperCase()
         ),
         noticeType: 'warning'
+      };
+    }
+
+    try {
+      await waitForGoogleApi(3000);
+    } catch (err) {
+      const reasonType = isOffline() ? 'offline' : 'api_unavailable';
+      const apiReason =
+        (err && err.message) ||
+        __('Google Translate widget did not load. Make sure its script is enqueued on this screen.', 'translatesense');
+      return {
+        available: false,
+        reason: apiReason,
+        reasonHTML: buildGoogleTranslateReasonHtml(reasonType, apiReason),
+        noticeType: 'error'
       };
     }
 
@@ -255,10 +327,9 @@
   GoogleTranslateWidgetProvider.prototype.ensureWidget = async function (sourceLang, signal) {
     await waitForGoogleApi(15000, signal);
 
-    const formattedSource = TranslateSenseGoogleLanguageHelper.formatCode(sourceLang || 'en') || 'en';
     let widgetContainer = document.getElementById(this.widgetId);
 
-    if (this.widgetInitialized && this.widgetPageLang && this.widgetPageLang !== formattedSource) {
+    if (this.widgetInitialized && this.widgetPageLang && this.widgetPageLang !== sourceLang) {
       if (widgetContainer && widgetContainer.parentNode) {
         widgetContainer.parentNode.removeChild(widgetContainer);
       }
@@ -282,13 +353,13 @@
     if (!this.widgetInitialized) {
       new window.google.translate.TranslateElement(
         {
-          pageLanguage: formattedSource,
+          pageLanguage: sourceLang,
           autoDisplay: false
         },
         this.widgetId
       );
       this.widgetInitialized = true;
-      this.widgetPageLang = formattedSource;
+      this.widgetPageLang = sourceLang;
 
       document.documentElement.classList.add('notranslate');
       document.documentElement.setAttribute('translate', 'no');
@@ -317,7 +388,8 @@
     return languageSelect;
   };
 
-  GoogleTranslateWidgetProvider.prototype.selectLanguage = async function (languageSelect, targetLang, depth = 0) {
+
+  GoogleTranslateWidgetProvider.prototype.selectLanguage = async function (languageSelect, targetLang, sourceLang = 'en', depth = 0) {
     const formattedTarget = TranslateSenseGoogleLanguageHelper.formatCode(targetLang);
 
     if (!TranslateSenseGoogleLanguageHelper.isSupported(formattedTarget, languageSelect)) {
@@ -330,9 +402,26 @@
       );
     }
 
-    const matchedOption = Array.from(languageSelect.options).find(function (option) {
-      return option.value.toLowerCase() === formattedTarget.toLowerCase() || option.value.toLowerCase() === String(targetLang).toLowerCase();
-    });
+    const findOption = () => Array.from(languageSelect.options).find(option =>
+      option.value.toLowerCase() === formattedTarget.toLowerCase() ||
+      option.value.toLowerCase() === String(targetLang).toLowerCase()
+    );
+
+    let matchedOption = findOption();
+
+    // Handle source and target language conflicts.
+    if ([targetLang, formattedTarget].includes(sourceLang) && !matchedOption) {
+      const tempSource = TranslateSenseGoogleLanguageHelper.getAllLang()
+        .find(item => item !== sourceLang);
+
+      if (tempSource) {
+        await this.selectLanguage(languageSelect, tempSource, sourceLang);
+
+        await new Promise(resolve => setTimeout(resolve, 2000));
+
+        matchedOption = findOption();
+      }
+    }
 
     if (!matchedOption) {
       throw new Error(
@@ -346,21 +435,39 @@
 
     languageSelect.value = matchedOption.value;
 
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    // Wait until the change event has been processed.
+    await new Promise((resolve, reject) => {
+      languageSelect.addEventListener('change', async (e) => {
+        try {
+          await new Promise(resolve => setTimeout(resolve, 2000));
 
-    languageSelect.dispatchEvent(new Event('change', { bubbles: true }));
+          if (e.target.value !== matchedOption.value) {
+            if (depth >= 5) {
+              throw new Error(
+                __('Google Translate language selector could not be set.', 'translatesense')
+              );
+            }
 
-    if (languageSelect.value !== matchedOption.value) {
+            await this.selectLanguage(
+              languageSelect,
+              targetLang,
+              sourceLang,
+              depth + 1
+            );
+          }
 
-      if (depth > 5) {
-        throw new Error(__('Google Translate language selector could not be set.', 'translatesense'));
-      }
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
+      }, { once: true });
 
-      await new Promise(resolve => setTimeout(resolve, 1000));
-
-      await this.selectLanguage(languageSelect, targetLang, depth + 1);
-    }
+      languageSelect.dispatchEvent(
+        new Event('change', { bubbles: true })
+      );
+    });
   };
+
 
   GoogleTranslateWidgetProvider.prototype.restoreLanguage = function (languageSelect) {
     if (!languageSelect || !languageSelect.isConnected) {
@@ -390,8 +497,10 @@
   GoogleTranslateWidgetProvider.prototype._executeTranslate = async function (args, onProgressCallback) {
     args = args || {};
     const rawItems = Array.isArray(args.items) ? args.items : [];
-    const sourceLang = args.sourceLang || 'en';
     const targetLang = args.targetLang;
+    const sourceLang = TranslateSenseGoogleLanguageHelper.formatCode(args.sourceLang || 'en') || 'en';
+    const formattedTargetLang = TranslateSenseGoogleLanguageHelper.formatCode(targetLang) || 'en';
+
     const signal = args.signal || null;
     const destroyModal = args.destroyModal || false;
     const destroyWidget = args.destroyWidget || false;
@@ -408,7 +517,7 @@
       throw new Error(__('A target language is required.', 'translatesense'));
     }
 
-    const availability = checkGoogleTranslateAvailability(sourceLang, targetLang);
+    const availability = await checkGoogleTranslateAvailability(sourceLang, targetLang);
     if (!availability.available) {
       throw new Error(availability.reason);
     }
@@ -457,13 +566,13 @@
         throw createAbortError();
       }
 
-      await this.selectLanguage(languageSelect, targetLang);
+      await this.selectLanguage(languageSelect, targetLang, sourceLang);
 
       await modal.scrollToBottom();
 
       const unTranslatedString = [];
 
-      await modal.startCellTranslation(rawItems, onProgressCallback, unTranslatedString);
+      await modal.startCellTranslation(rawItems, onProgressCallback, (sourceLang === targetLang || sourceLang === formattedTargetLang), unTranslatedString);
 
       if (unTranslatedString.length > 0) {
 
@@ -481,13 +590,14 @@
 
         languageSelect = await this.ensureWidget(sourceLang, signal);
 
-        await this.selectLanguage(languageSelect, targetLang);
+        await this.selectLanguage(languageSelect, targetLang, sourceLang);
 
         await modal.scrollToBottom();
 
         await modal.translatePlaceholderCells(
           unTranslatedString,
           onProgressCallback,
+          (sourceLang === targetLang || sourceLang === formattedTargetLang),
           this.prepareCellContent.bind(this)
         );
       }

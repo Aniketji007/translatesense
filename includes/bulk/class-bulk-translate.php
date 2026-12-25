@@ -128,6 +128,86 @@ class Bulk_Translate {
 	}
 
 	/**
+	 * Enqueue shared translation provider scripts (Chrome AI, AI services, Google Translate).
+	 *
+	 * @param array $enable_providers Enabled provider slugs.
+	 */
+	public static function enqueue_provider_scripts( array $enable_providers ): void {
+		$assets_ext = sanitize_text_field( TRANSLATESENSE_ASSETS_EXT );
+
+		wp_enqueue_script(
+			'translatesense-chrome-languages',
+			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/chrome-ai/chrome-languages' . $assets_ext . '.js',
+			array(),
+			TRANSLATESENSE_VERSION,
+			true
+		);
+		wp_enqueue_script(
+			'translatesense-chrome-ai',
+			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/chrome-ai/chrome-built-translate' . $assets_ext . '.js',
+			array( 'translatesense-chrome-languages', 'wp-i18n' ),
+			TRANSLATESENSE_VERSION,
+			true
+		);
+		wp_set_script_translations( 'translatesense-chrome-ai', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
+
+		wp_enqueue_script(
+			'translatesense-string-modal',
+			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/string-modal' . $assets_ext . '.js',
+			array(),
+			TRANSLATESENSE_VERSION,
+			true
+		);
+		wp_enqueue_script(
+			'translatesense-google-languages',
+			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/google-translate/languages' . $assets_ext . '.js',
+			array(),
+			TRANSLATESENSE_VERSION,
+			true
+		);
+		wp_enqueue_script(
+			'translatesense-google-translate',
+			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/google-translate/google-translate' . $assets_ext . '.js',
+			array( 'translatesense-string-modal', 'translatesense-google-languages', 'wp-i18n' ),
+			TRANSLATESENSE_VERSION,
+			true
+		);
+		wp_set_script_translations( 'translatesense-google-translate', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
+
+		if ( in_array( 'google_translate', $enable_providers, true ) ) {
+			wp_enqueue_script(
+				'translatesense-google-translate-element',
+				'https://translate.google.com/translate_a/element.js?cb=TranslateSenseGoogleTranslateElementReady',
+				array( 'translatesense-google-translate' ),
+				null, // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- External Google Translate widget loader.
+				true
+			);
+			wp_add_inline_script(
+				'translatesense-google-translate-element',
+				'window.TranslateSenseGoogleTranslateElementReady = window.TranslateSenseGoogleTranslateElementReady || function () {};',
+				'before'
+			);
+		}
+
+		wp_enqueue_script(
+			'translatesense-ai',
+			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/ai-services/ai-translate' . $assets_ext . '.js',
+			array( 'wp-i18n' ),
+			TRANSLATESENSE_VERSION,
+			true
+		);
+		wp_set_script_translations( 'translatesense-ai', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
+
+		wp_enqueue_script(
+			'translatesense-providers',
+			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/index' . $assets_ext . '.js',
+			array( 'translatesense-chrome-ai', 'translatesense-google-translate', 'translatesense-ai' ),
+			TRANSLATESENSE_VERSION,
+			true
+		);
+	}
+
+	/**
 	 * Enqueue assets on edit.php (Polylang translated post types), edit-tags.php (Polylang translated taxonomies),
 	 * and upload.php (WordPress Media Library when Polylang Media translation is enabled).
 	 *
@@ -196,80 +276,7 @@ class Bulk_Translate {
 			$asset['version']
 		);
 
-		// 2. Chrome Built-in Translate Provider & Languages
-		wp_enqueue_script(
-			'translatesense-chrome-languages',
-			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/chrome-ai/chrome-languages' . sanitize_text_field( TRANSLATESENSE_ASSETS_EXT ) . '.js',
-			array(),
-			TRANSLATESENSE_VERSION,
-			true
-		);
-		wp_enqueue_script(
-			'translatesense-chrome-ai',
-			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/chrome-ai/chrome-built-translate' . sanitize_text_field( TRANSLATESENSE_ASSETS_EXT ) . '.js',
-			array( 'translatesense-chrome-languages', 'wp-i18n' ),
-			TRANSLATESENSE_VERSION,
-			true
-		);
-		wp_set_script_translations( 'translatesense-chrome-ai', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
-
-		// 3. AI Translate Provider (OpenAI & Gemini)
-		wp_enqueue_script(
-			'translatesense-ai',
-			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/ai-services/ai-translate' . sanitize_text_field( TRANSLATESENSE_ASSETS_EXT ) . '.js',
-			array( 'wp-i18n' ),
-			TRANSLATESENSE_VERSION,
-			true
-		);
-		wp_set_script_translations( 'translatesense-ai', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
-
-		// 3b. Google Translate Widget Provider & Staging Helper
-		wp_enqueue_script(
-			'translatesense-string-modal',
-			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/string-modal' . sanitize_text_field( TRANSLATESENSE_ASSETS_EXT ) . '.js',
-			array(),
-			TRANSLATESENSE_VERSION,
-			true
-		);
-		wp_enqueue_script(
-			'translatesense-google-languages',
-			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/google-translate/languages' . sanitize_text_field( TRANSLATESENSE_ASSETS_EXT ) . '.js',
-			array(),
-			TRANSLATESENSE_VERSION,
-			true
-		);
-		wp_enqueue_script(
-			'translatesense-google-translate',
-			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/google-translate/google-translate' . sanitize_text_field( TRANSLATESENSE_ASSETS_EXT ) . '.js',
-			array( 'translatesense-string-modal', 'translatesense-google-languages', 'wp-i18n' ),
-			TRANSLATESENSE_VERSION,
-			true
-		);
-		wp_set_script_translations( 'translatesense-google-translate', 'translatesense', TRANSLATESENSE_PLUGIN_DIR . 'languages' );
-
-		if ( in_array( 'google_translate', $enable_providers, true ) ) {
-			wp_enqueue_script(
-				'translatesense-google-translate-element',
-				'https://translate.google.com/translate_a/element.js?cb=TranslateSenseGoogleTranslateElementReady',
-				array( 'translatesense-google-translate' ),
-				null, // phpcs:ignore WordPress.WP.EnqueuedResourceParameters.MissingVersion -- External Google Translate widget loader.
-				true
-			);
-			wp_add_inline_script(
-				'translatesense-google-translate-element',
-				'window.TranslateSenseGoogleTranslateElementReady = window.TranslateSenseGoogleTranslateElementReady || function () {};',
-				'before'
-			);
-		}
-
-		// 4. Providers Aggregator / Register
-		wp_enqueue_script(
-			'translatesense-providers',
-			TRANSLATESENSE_PLUGIN_URL . 'assets/js/translation/providers/index' . sanitize_text_field( TRANSLATESENSE_ASSETS_EXT ) . '.js',
-			array( 'translatesense-chrome-ai', 'translatesense-ai', 'translatesense-google-translate' ),
-			TRANSLATESENSE_VERSION,
-			true
-		);
+		self::enqueue_provider_scripts( $enable_providers );
 
 		// 5. Bulk Translation React App Bundle
 		$bulk_deps = array_merge(
@@ -333,6 +340,7 @@ class Bulk_Translate {
 				'connectorsUrl'             => admin_url( 'options-connectors.php' ),
 				'hasOpenAiKey'              => ! empty( $settings['openai_api_key'] ),
 				'hasGeminiKey'              => ! empty( $settings['gemini_api_key'] ),
+				'hasDeepSeekKey'            => ! empty( $settings['deepseek_api_key'] ),
 				'slugTranslation'           => Utils::get_slug_translation( is_array( $settings ) ? $settings : array() ),
 				'postStatus'                => ( isset( $settings['post_status'] ) && in_array( sanitize_key( (string) $settings['post_status'] ), array( 'publish', 'draft' ), true ) ) ? sanitize_key( (string) $settings['post_status'] ) : 'draft',
 			) + Admin_Menu::get_review_notice_data()

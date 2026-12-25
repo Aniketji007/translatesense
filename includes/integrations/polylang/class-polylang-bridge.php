@@ -120,6 +120,29 @@ class Polylang_Bridge {
 	}
 
 	/**
+	 * Get current language slug.
+	 *
+	 * @return string
+	 */
+	public static function get_current_language() {
+		if ( ! self::is_polylang_active() ) {
+			return '';
+		}
+
+		if ( function_exists( 'pll_current_language' ) ) {
+			return pll_current_language();
+		}
+
+		$language = isset( $_GET['language'] ) ? sanitize_text_field( wp_unslash( $_GET['language'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+
+		if ( ! empty( $language ) ) {
+			return $language;
+		}
+
+		return '';
+	}
+
+	/**
 	 * Get configured Polylang languages list.
 	 * Returns array of languages: [ [ 'slug' => 'en', 'name' => 'English', 'locale' => 'en_US', 'is_default' => true ], ... ]
 	 */

@@ -55,7 +55,7 @@ export function PostResultItem({
 
   // Skip button strictly visible in background monitor mode for OpenAI/Gemini with pending/running/retrying items
   // AND only when progress session context allows skip (existing_queue sessions)
-  const isEligibleProvider = provider === 'openai' || provider === 'gemini';
+  const isEligibleProvider = ['openai', 'gemini', 'deepseek', 'claude'].includes(provider);
   const hasActiveJobs = runCount > 0 || pendCount > 0 || retryCount > 0;
   const showSkipBtn = Boolean(canSkip) && isBackgroundMode && isEligibleProvider && hasActiveJobs;
 

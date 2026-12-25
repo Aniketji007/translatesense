@@ -34,6 +34,8 @@
     'cy', 'wo', 'xh', 'sah', 'yi', 'yo', 'yua', 'zap', 'zu'
   ];
 
+  const getAllLang = () => GOOGLE_TRANSLATE_LANGUAGES;
+
   const LANGUAGE_ALIASES = {
     zh: 'zh-CN',
     'zh-hans': 'zh-CN',
@@ -80,7 +82,8 @@
   }
 
   window.TranslateSenseGoogleLanguages = {
-    formatCode: formatCode,
-    isSupported: isSupported
+    formatCode,
+    isSupported,
+    getAllLang
   };
 })(window);

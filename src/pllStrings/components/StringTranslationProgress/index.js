@@ -1,0 +1,1 @@
+export { StringTranslationProgress } from './StringTranslationProgress';

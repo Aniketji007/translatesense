@@ -8,9 +8,9 @@ import { Modal, ModalHeader, ModalFooter } from '../../components/Modal';
 import { Button } from '../../components/Button';
 import { SearchInput } from '../../components/SearchInput';
 import { ReviewNotice } from '../../components/ReviewNotice';
-import { TranslationStats } from './TranslationStats';
+import { TranslationStats } from '../../components/TranslationStats';
 import { ReviewTable } from './ReviewTable';
-import { TranslationProgress } from './TranslationProgress';
+import { TranslationProgress } from '../../components/TranslationProgress';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function ReviewModal({

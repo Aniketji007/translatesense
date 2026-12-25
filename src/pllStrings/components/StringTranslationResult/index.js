@@ -1,0 +1,1 @@
+export { StringTranslationResult } from './StringTranslationResult';

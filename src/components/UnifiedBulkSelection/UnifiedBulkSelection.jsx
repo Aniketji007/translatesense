@@ -1,23 +1,23 @@
 /**
  * UnifiedBulkSelection Component
- * Single unified modal combining Target Language Selection and AI Provider Selection.
+ * Shared reusable modal combining Target Language Selection and AI Provider Selection.
+ * Used by both Bulk Post/Page/Term/Media Translation and Polylang Existing String Translation.
  */
 
 import { useState, useMemo } from '@wordpress/element';
-import { Modal, ModalHeader } from '../../components/Modal';
+import { Modal, ModalHeader } from '../Modal';
 import { getLanguageFlag } from '../../utils/language';
-import { BulkNotices } from './BulkNotices';
-import { getBulkItemLabels } from '../utils/bulkFormatters';
 import { __, sprintf } from '@wordpress/i18n';
+import { ProviderCard } from '../ProviderCard';
 
 function GlobeIcon({ size = 18, color = 'currentColor' }) {
   return (
     <svg width={size} height={size} fill="none" stroke={color} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <circle r="8" cy="10" cx="9" />
-      <path d="M9 2a15.3 15 0 0 1 3 8 15 15 0 0 1-3 8 15 15 0 0 1-3-8 15 15 0 0 1 3-8z" />
+      <path d="M9 2a15.3 15.3 0 0 1 3 8 15 15 0 0 1-3 8 15 15 0 0 1-3-8 15 15 0 0 1 3-8z" />
       <path d="M2 10h14" />
     </svg>
-  )
+  );
 }
 
 function SparklesIcon({ size = 18, color = 'currentColor' }) {
@@ -142,7 +142,13 @@ function ArrowRightIcon({ size = 14, color = 'currentColor' }) {
 export function UnifiedBulkSelection({
   isOpen = true,
   onClose,
-  postIds = [],
+  title = __('Bulk Translation', 'translatesense'),
+  subtitle = '',
+  startLabel = __('Start Bulk Translation', 'translatesense'),
+  itemCount = 0,
+  itemLabel = __('Posts', 'translatesense'),
+  jobsLabel = __('Translation Jobs', 'translatesense'),
+  totalJobs: totalJobsProp,
   allLanguages = [],
   selectedLanguages = [],
   onLanguagesChange,
@@ -151,13 +157,14 @@ export function UnifiedBulkSelection({
   onSelectProvider,
   onStartTranslation,
   onViewError,
-  activeBatches = [],
-  onShowRunning,
   isTranslating = false,
-  itemMeta = {},
+  defaultLanguage: defaultLanguageProp,
+  allowDefaultLanguage = false,
+  notices = null,
+  className = '',
+  radioName = 'ts_bulk_provider',
 }) {
   const [searchQuery, setSearchQuery] = useState('');
-  const { plural: itemPlural, pluralTitle: itemPluralTitle } = getBulkItemLabels(itemMeta);
 
   const localizedData =
     (typeof window !== 'undefined' &&
@@ -165,7 +172,10 @@ export function UnifiedBulkSelection({
         window.TranslateSenseEditorData ||
         window.TranslateSenseData)) ||
     {};
-  const defaultLanguage = localizedData.defaultLanguage || '';
+  const defaultLanguage =
+    defaultLanguageProp !== undefined
+      ? defaultLanguageProp
+      : localizedData.defaultLanguage || '';
 
   const isSourceLang = (lang) => {
     if (!lang) return false;
@@ -176,7 +186,6 @@ export function UnifiedBulkSelection({
     return false;
   };
 
-  // Filtered languages for display
   const filteredLanguages = useMemo(() => {
     if (!searchQuery.trim()) return allLanguages;
     const q = searchQuery.toLowerCase().trim();
@@ -188,12 +197,10 @@ export function UnifiedBulkSelection({
     });
   }, [allLanguages, searchQuery]);
 
-  // Target non-source languages
   const selectableTargetLanguages = useMemo(() => {
-    return allLanguages.filter((l) => !isSourceLang(l));
-  }, [allLanguages, defaultLanguage]);
+    return allowDefaultLanguage ? allLanguages : allLanguages.filter((l) => !isSourceLang(l));
+  }, [allLanguages, defaultLanguage, allowDefaultLanguage]);
 
-  // Handle individual language toggle
   const handleToggleLanguage = (slug) => {
     if (selectedLanguages.includes(slug)) {
       onLanguagesChange(selectedLanguages.filter((s) => s !== slug));
@@ -202,121 +209,48 @@ export function UnifiedBulkSelection({
     }
   };
 
-  // Select all non-source languages
   const handleSelectAll = () => {
-    const targets = selectableTargetLanguages.map((l) => l.slug);
-    onLanguagesChange(targets);
+    onLanguagesChange(selectableTargetLanguages.map((l) => l.slug));
   };
 
-  // Clear all selected languages
   const handleClearAll = () => {
     onLanguagesChange([]);
   };
 
-  // Provider selection handler
-  const handleProviderClick = (p, e) => {
-    const hasError =
-      p.badgeType === 'error' ||
-      (p.isSupported && p.isSupported.available === false);
-
-    if (hasError && (p.id === 'chrome_ai' || p.id === 'google_translate')) {
-      e.stopPropagation();
-      if (onViewError) onViewError(p);
-      return;
-    }
-
-    if (!p.isAvailable) return;
-
-    if (onSelectProvider) {
-      onSelectProvider(p.id);
-    }
-  };
-
-  // Render provider status badge based on Section 3 rules
-  const renderProviderBadge = (p, isSelected) => {
-    const hasError =
-      p.badgeType === 'error' ||
-      (p.isSupported && p.isSupported.available === false);
-
-    // 1. If unsupported or unavailable, show existing error control
-    if (hasError) {
-      return (
-        <button
-          type="button"
-          className="ts-provider-badge error-badge ts-provider-error-btn"
-          title={__('View Error Details', 'translatesense')}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (onViewError) onViewError(p);
-          }}
-        >
-          {__('⚠️ View Error', 'translatesense')}
-        </button>
-      );
-    }
-
-    if (p.actionUrl) {
-      return (
-        <a
-          href={p.actionUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="ts-provider-badge error-badge api-required"
-          onClick={(e) => e.stopPropagation()}
-          title={p.badgeText || __('Configuration required', 'translatesense')}
-        >
-          {p.badgeText || __('API key required', 'translatesense')}
-        </a>
-      );
-    }
-
-    // 3. If Chrome Built-in AI is supported and available: display On Device badge
-    if (p.id === 'chrome_ai') {
-      return (
-        <div className="ts-badge-with-info">
-          <span className="ts-provider-badge on-device-badge">{__('On Device', 'translatesense')}</span>
-        </div>
-      );
-    }
-
-    if (p.id === 'google_translate') {
-      return <span className="ts-provider-badge available-badge">{__('Free Widget', 'translatesense')}</span>;
-    }
-
-    // 4. If OpenAI or Gemini is supported and available: display Available badge
-    return <span className="ts-provider-badge available-badge">{__('Available', 'translatesense')}</span>;
-  };
-
-  // Calculations for summary bar
-  const postsCount = postIds.length;
   const targetLangsCount = selectedLanguages.length;
-  const totalJobs = postsCount * targetLangsCount;
+  const isNumericCount = typeof itemCount === 'number';
+  const totalJobs =
+    totalJobsProp !== undefined
+      ? totalJobsProp
+      : isNumericCount
+        ? itemCount * targetLangsCount
+        : '—';
 
-  // Selected provider validity
   const selectedProviderObj = providers.find((p) => p.id === selectedProvider);
   const isProviderAvailable = Boolean(selectedProviderObj?.isAvailable);
   const isStartDisabled =
+    (isNumericCount && itemCount === 0) ||
     targetLangsCount === 0 ||
     !selectedProvider ||
     !isProviderAvailable ||
     isTranslating;
 
   const getDisableBtnTitle = () => {
+    if (isNumericCount && itemCount === 0) {
+      return __('No items available to translate', 'translatesense');
+    }
     if (targetLangsCount === 0) {
       return __('Select at least one target language', 'translatesense');
     }
-
     if (!selectedProvider) {
       return __('Please select a translation provider', 'translatesense');
     }
     if (!isProviderAvailable) {
       return __('Selected provider is not available', 'translatesense');
     }
-
     if (isTranslating) {
-      return __('Bulk translation is already in progress', 'translatesense');
+      return __('Translation is already in progress', 'translatesense');
     }
-
     return '';
   };
 
@@ -324,13 +258,13 @@ export function UnifiedBulkSelection({
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      className="ts-bulk-wizard-modal ts-bulk-unified-modal"
+      className={`ts-bulk-wizard-modal ts-bulk-unified-modal ${className}`.trim()}
       maxWidth="920px"
       dataStep={1}
       header={
         <ModalHeader
-          title={__('Bulk Translation', 'translatesense')}
-          subtitle={sprintf( /* translators: %s: Item plural. */ __('Translate multiple %s into one or more languages using AI.', 'translatesense'), itemPlural)}
+          title={title}
+          subtitle={subtitle}
           onClose={onClose}
           closeClass="ts-bulk-close"
         />
@@ -354,18 +288,14 @@ export function UnifiedBulkSelection({
             <span className="ts-start-icon">
               <TranslateIcon size={16} />
             </span>
-            <span>{__('Start Bulk Translation', 'translatesense')}</span>
+            <span>{startLabel}</span>
             <span className="ts-start-arrow">&rarr;</span>
           </button>
         </div>
       }
     >
       <div className="ts-bulk-unified-body">
-        <BulkNotices
-          activeBatches={activeBatches}
-          onShowRunning={onShowRunning}
-          isCustomFieldsSyncEnabled={Boolean(localizedData.isCustomFieldsSyncEnabled)}
-        />
+        {notices}
 
         {/* Two-Column Selection Layout */}
         <div className="ts-bulk-columns">
@@ -398,7 +328,7 @@ export function UnifiedBulkSelection({
 
             {/* Search and Action Buttons Row */}
             <div className="ts-bulk-filter-row">
-              {allLanguages.length > 6 &&
+              {allLanguages.length > 6 && (
                 <div className="ts-bulk-search-box">
                   <span className="ts-bulk-search-icon">
                     <SearchIcon size={14} color="#94a3b8" />
@@ -411,7 +341,7 @@ export function UnifiedBulkSelection({
                     onChange={(e) => setSearchQuery(e.target.value)}
                   />
                 </div>
-              }
+              )}
               <div className="ts-bulk-btn-group">
                 <button
                   type="button"
@@ -509,40 +439,16 @@ export function UnifiedBulkSelection({
 
             {/* Provider Cards List */}
             <div className="ts-bulk-provider-list">
-              {providers.map((p) => {
-                const isSelected = selectedProvider === p.id;
-                const isDisabled = !p.isAvailable;
-
-                return (
-                  <div
-                    key={p.id}
-                    className={`ts-bulk-provider-card ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''
-                      }`}
-                    onClick={(e) => handleProviderClick(p, e)}
-                  >
-                    <div
-                      className={`ts-bulk-radio ${isSelected ? 'selected' : ''} ${isDisabled ? 'disabled' : ''
-                        }`}
-                    >
-                      {isSelected && <span className="ts-bulk-radio-dot" />}
-                    </div>
-
-                    {p.logo && (
-                      <img
-                        src={p.logo}
-                        alt={p.title}
-                        className="ts-bulk-provider-logo"
-                      />
-                    )}
-
-                    <span className="ts-bulk-provider-title">{p.title}</span>
-
-                    <div className="ts-bulk-provider-badge-wrap">
-                      {renderProviderBadge(p, isSelected)}
-                    </div>
-                  </div>
-                );
-              })}
+              {providers.map((p) => (
+                <ProviderCard
+                  key={p.id}
+                  provider={p}
+                  isSelected={selectedProvider === p.id}
+                  onSelect={onSelectProvider}
+                  onViewError={onViewError}
+                  name={radioName}
+                />
+              ))}
             </div>
           </div>
         </div>
@@ -554,8 +460,8 @@ export function UnifiedBulkSelection({
               <LayersIcon size={18} color="#3858e9" />
             </span>
             <div className="ts-summary-text">
-              <span className="ts-summary-num">{postsCount}</span>
-              <span className="ts-summary-lbl">{itemPluralTitle}</span>
+              <span className="ts-summary-num">{itemCount}</span>
+              <span className="ts-summary-lbl">{itemLabel}</span>
             </div>
           </div>
 
@@ -579,7 +485,7 @@ export function UnifiedBulkSelection({
             </span>
             <div className="ts-summary-text">
               <span className="ts-summary-num">{totalJobs}</span>
-              <span className="ts-summary-lbl">{__('Translation Jobs', 'translatesense')}</span>
+              <span className="ts-summary-lbl">{jobsLabel}</span>
             </div>
           </div>
         </div>
@@ -587,4 +493,3 @@ export function UnifiedBulkSelection({
     </Modal>
   );
 }
-

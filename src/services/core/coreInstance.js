@@ -8,7 +8,7 @@ class TranslateSenseCore {
         this.translatedStrings = new Map();
         this.activeControllers = new Set();
         this.defaultProvider = '';
-        this.enabledProviders = ['chrome_ai', 'google_translate', 'openai', 'gemini'];
+        this.enabledProviders = ['chrome_ai', 'google_translate', 'openai', 'gemini', 'deepseek', 'claude'];
 
         this.registerProviders();
         this.registerEditors();
@@ -462,13 +462,80 @@ class TranslateSenseCore {
         return { maskedText, tokenMap };
     }
 
+
     /**
-     * Helper: Translate text preserving exact HTML tags, structure, and inline URLs/emails.
-     * Splits sourceText into HTML tags/comments and plain text segments, masks inline URLs/emails,
-     * executes translateCallback on clean text segments, and returns the reconstructed string.
+     * Detect whether a string is likely a PHP date/time format.
      *
-     * @param {string} sourceText Source string potentially containing HTML tags/comments and inline URLs.
-     * @returns {Promise<string>} Translated string with exact HTML tags, spacing, and URLs preserved.
+     * Only use this for Polylang string translation.
+     *
+     * @param {string} value String to check.
+     * @returns {boolean}
+     */
+    isPhpDateFormat(value) {
+
+        if (typeof value !== 'string' || !value.trim()) {
+            return false;
+        }
+
+        const format = value.trim();
+
+        // PHP date format characters.
+        const tokens = new Set(
+            'dDjlNSwzWFmMntLoYyaABgGhHisueIOPTZcrU'.split('')
+        );
+
+        let tokenCount = 0;
+        let hasDateToken = false;
+        let hasTimeToken = false;
+
+        const dateTokens = new Set('dDjlNSwzWFmMntLoY');
+        const timeTokens = new Set('aABgGhHisueIOPTZ');
+
+        for (let i = 0; i < format.length; i++) {
+
+            const char = format[i];
+
+            // PHP escape character: next character is literal.
+            if (char === '\\') {
+                i++;
+                continue;
+            }
+
+            if (tokens.has(char)) {
+
+                tokenCount++;
+
+                if (dateTokens.has(char)) {
+                    hasDateToken = true;
+                }
+
+                if (timeTokens.has(char)) {
+                    hasTimeToken = true;
+                }
+
+            } else if (/[a-zA-Z]/.test(char)) {
+
+                // Unknown alphabetic character means this is
+                // probably normal text, not a date format.
+                return false;
+            }
+        }
+
+        // Require at least two recognized format tokens.
+        if (tokenCount < 2) {
+            return false;
+        }
+
+        return hasDateToken || hasTimeToken;
+    }
+
+
+    /**
+     * Helper: Translate text preserving exact HTML tags, structure, inline URLs/emails,
+     * and Polylang-specific placeholders and special characters.
+     *
+     * @param {string} sourceText Source string.
+     * @returns {Promise<string|HTMLElement>} Translated content with protected elements.
      */
     translateTextPreservingHtml(sourceText) {
 
@@ -476,22 +543,37 @@ class TranslateSenseCore {
             return sourceText || '';
         }
 
-        // Match HTML tags, HTML comments, and WordPress shortcode tags.
-        const tagRegex = /(<code\b[^>]*>[\s\S]*?<\/code\s*>|<!--[\s\S]*?-->|<[^>]+>|\[(?:[^\[\]]*)\])/gi;
-        const parts = sourceText.split(tagRegex);
+        const isPolylangStrings = window.TranslateSenseBulkData?.type === 'pll_strings';
 
-        let tempEle = document.createElement('div');
+        // Match HTML tags, HTML comments, code blocks and WordPress shortcodes.
+        const tagRegex = /(<code\b[^>]*>[\s\S]*?<\/code\s*>|<!--[\s\S]*?-->|<[^>]+>|\[(?:[^\[\]]*)\])/gi;
+
+        const parts = sourceText.split(tagRegex);
+        const tempEle = document.createElement('div');
+
+        // Polylang-specific protected tokens.
+        // Do not include ordinary punctuation or normal words here.
+        const pllTokenRegex = /(?:%%|%(?:\d+\$)?[-+#0 ']*\d*(?:\.\d+)?[bcdeEfFgGosuxX]|%\d*\$?[@])|\{\{[\s\S]*?\}\}|\$\{[\s\S]*?\}|\{[a-zA-Z_][\w.-]*\}|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);|\\(?:[nrtbfv\\'"`]|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2})/gi;
 
         for (let i = 0; i < parts.length; i++) {
+
             const part = parts[i];
             const cleanText = part.trim();
+
+            if (
+                window.TranslateSenseBulkData?.type === 'pll_strings' &&
+                this.isPhpDateFormat(cleanText)
+            ) {
+                this.appendNoTranslateSpanEle(part, tempEle);
+                continue;
+            }
 
             if (!part || !cleanText) {
                 this.appendNoTranslateSpanEle(part, tempEle);
                 continue;
             }
 
-            // Preserve HTML tags, comments, and shortcode tags.
+            // Preserve HTML tags, comments and shortcodes.
             if (
                 (part.startsWith('<') && part.endsWith('>')) ||
                 (part.startsWith('[') && part.endsWith(']'))
@@ -520,22 +602,73 @@ class TranslateSenseCore {
 
             this.appendNoTranslateSpanEle(leadingSpace, tempEle);
 
-            if (maskedText.includes('_@__TS_LINK_') || Object.values(tokenMap).length > 0) {
-                const parts = maskedText.split(/(_@__TS_LINK_\d+__@_)/g);
+            // Preserve existing URL/email tokens and additionally protect
+            // Polylang placeholders when processing Polylang strings.
+            if (
+                maskedText.includes('_@__TS_LINK_') ||
+                (isPolylangStrings && pllTokenRegex.test(maskedText))
+            ) {
+                // Reset regex state before splitting.
+                pllTokenRegex.lastIndex = 0;
 
-                for (let p of parts) {
-                    if (p.includes('_@__TS_LINK_')) {
-                        this.appendNoTranslateSpanEle(tokenMap[p], tempEle);
-                    } else {
-                        // Preserve leading and trailing whitespace.
-                        const leadingSpace = p.match(/^\s*/);
-                        const trailingMatch = p.match(/\s*$/);
+                const combinedRegex = isPolylangStrings ? /(_@__TS_LINK_\d+__@_|%%|%(?:\d+\$)?[-+#0 ']*\d*(?:\.\d+)?[bcdeEfFgGosuxX]|%\d*\$?[@]|\{\{[\s\S]*?\}\}|\$\{[\s\S]*?\}|\{[a-zA-Z_][\w.-]*\}|&(?:#\d+|#x[0-9a-f]+|[a-z][a-z0-9]+);|\\(?:[nrtbfv\\'"`]|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}))/gi : /(_@__TS_LINK_\d+__@_)/gi;
 
-                        this.appendNoTranslateSpanEle(leadingSpace, tempEle);
-                        tempEle.appendChild(document.createTextNode(p));
-                        this.appendNoTranslateSpanEle(trailingMatch, tempEle);
+                const textParts = maskedText.split(combinedRegex);
+
+                for (const textPart of textParts) {
+
+                    if (!textPart) {
+                        continue;
                     }
+
+                    // Restore and preserve URL/email tokens.
+                    if (
+                        Object.prototype.hasOwnProperty.call(tokenMap, textPart)
+                    ) {
+                        this.appendNoTranslateSpanEle(
+                            tokenMap[textPart],
+                            tempEle
+                        );
+                        continue;
+                    }
+
+                    // Preserve Polylang-specific placeholders.
+                    if (
+                        isPolylangStrings &&
+                        combinedRegex.test(textPart) &&
+                        !textPart.startsWith('_@__TS_LINK_')
+                    ) {
+                        combinedRegex.lastIndex = 0;
+
+                        this.appendNoTranslateSpanEle(textPart, tempEle);
+                        continue;
+                    }
+
+                    combinedRegex.lastIndex = 0;
+
+                    // Preserve whitespace inside individual text segments.
+                    const textLeading = textPart.match(/^\s*/);
+                    const textTrailing = textPart.match(/\s*$/);
+
+                    const textLeadingSpace = textLeading ? textLeading[0] : '';
+                    const textTrailingSpace = textTrailing ? textTrailing[0] : '';
+
+                    this.appendNoTranslateSpanEle(textLeadingSpace, tempEle);
+
+                    const actualText = textPart.slice(
+                        textLeadingSpace.length,
+                        textPart.length - textTrailingSpace.length
+                    );
+
+                    if (actualText) {
+                        tempEle.appendChild(
+                            document.createTextNode(actualText)
+                        );
+                    }
+
+                    this.appendNoTranslateSpanEle(textTrailingSpace, tempEle);
                 }
+
             } else {
                 tempEle.appendChild(document.createTextNode(maskedText));
             }

@@ -2,7 +2,7 @@
  * GuideStep Component - Vertical Timeline Step Item
  */
 
-export function GuideStep({ number, title, description, screenshot, note }) {
+export function GuideStep({ number, title, description, list, screenshot, note }) {
   return (
     <div className="ts-timeline-step">
       <div className="ts-timeline-axis">
@@ -12,6 +12,17 @@ export function GuideStep({ number, title, description, screenshot, note }) {
       <div className="ts-timeline-body">
         <h4 className="ts-timeline-title">{title}</h4>
         <p className="ts-timeline-desc">{description}</p>
+
+        {Array.isArray(list) && list.length > 0 && (
+          <ul className="ts-timeline-list">
+            {list.map((item, idx) => (
+              <li key={idx}>
+                {item.label && <strong>{item.label}: </strong>}
+                <span>{item.text}</span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {/* {screenshot && (
           <div className="ts-screenshot-placeholder">

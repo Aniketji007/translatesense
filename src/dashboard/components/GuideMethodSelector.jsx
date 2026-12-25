@@ -1,15 +1,13 @@
 /**
- * GuideMethodSelector Component - Single Row Option Switcher
+ * GuideMethodSelector Component - Horizontal Nav Tab Switcher
  */
 
-import { DashboardIcons } from './DashboardIcons';
 import { __ } from '@wordpress/i18n';
 
 export const METHODS_CONFIG = [
-  { id: 'gutenberg', label: 'Gutenberg' },
-  { id: 'classic', label: __( 'Classic', 'translatesense' ) },
-  { id: 'elementor', label: 'Elementor' },
+  { id: 'live', label: __( 'Live Editor Translation', 'translatesense' ) },
   { id: 'bulk', label: __( 'Bulk Translation', 'translatesense' ) },
+  { id: 'strings', label: __( 'Plugin & Theme Strings', 'translatesense' ) },
 ];
 
 export function GuideMethodSelector({ activeTab, onChange }) {
@@ -35,7 +33,7 @@ export function GuideMethodSelector({ activeTab, onChange }) {
   };
 
   return (
-    <div className="ts-guide-options-row" role="radiogroup" aria-label={ __( 'Translation method', 'translatesense' ) }>
+    <div className="ts-guide-nav-tabs" role="tablist" aria-label={ __( 'Translation method', 'translatesense' ) }>
       {METHODS_CONFIG.map((method, index) => {
         const isActive = activeTab === method.id;
         return (
@@ -43,16 +41,15 @@ export function GuideMethodSelector({ activeTab, onChange }) {
             key={method.id}
             id={`ts-method-card-${method.id}`}
             type="button"
-            role="radio"
-            aria-checked={isActive}
+            role="tab"
+            aria-selected={isActive}
             tabIndex={isActive ? 0 : -1}
-            className={`ts-method-card ${isActive ? 'active' : ''}`}
+            className={`ts-guide-nav-tab ${isActive ? 'active' : ''}`}
             onClick={() => onChange(method.id)}
             onKeyDown={(e) => handleKeyDown(e, index)}
             aria-controls={`ts-guide-panel-${method.id}`}
           >
-            {isActive ? DashboardIcons.radioChecked() : DashboardIcons.radioUnchecked()}
-            <span className="ts-method-card-label">{method.label}</span>
+            {method.label}
           </button>
         );
       })}

@@ -670,9 +670,11 @@ class Translate {
 	 */
 	public static function translate_batch( $strings_array, $source_lang, $target_lang, $custom_options = array() ) {
 		// Validate provider allowlist and enabled status.
-		$raw_provider   = isset( $custom_options['provider'] ) ? (string) $custom_options['provider'] : '';
-		$provider       = Utils::normalize_provider( $raw_provider );
-		$provider_check = Utils::validate_enabled_provider( $provider, Utils::SERVER_PROVIDERS );
+		$raw_provider     = isset( $custom_options['provider'] ) ? (string) $custom_options['provider'] : '';
+		$provider         = Utils::normalize_provider( $raw_provider );
+		$provider_check   = Utils::validate_enabled_provider( $provider, Utils::SERVER_PROVIDERS );
+		$translation_type = isset( $custom_options['translation_type'] ) && in_array( $custom_options['translation_type'], array( 'post', 'strings' ), true ) ? $custom_options['translation_type'] : 'post';
+
 		if ( is_wp_error( $provider_check ) ) {
 			return $provider_check;
 		}
@@ -810,7 +812,7 @@ class Translate {
 			$source_lang,
 			$target_lang,
 			$provider,
-			Utils::settings()->get_settings(),
+			array_merge( Utils::settings()->get_settings(), array( 'translation_type' => $translation_type ) ),
 			$persist_chunk
 		);
 
@@ -869,8 +871,8 @@ class Translate {
 	 * @return bool
 	 */
 	public static function should_cache_provider( $provider ) {
-		$no_cache_providers = array( 'gemini', 'openai' );
-		return in_array( $provider, $no_cache_providers, true );
+		$cache_providers = array( 'gemini', 'openai', 'deepseek', 'claude' );
+		return in_array( $provider, $cache_providers, true );
 	}
 
 	/**
@@ -899,18 +901,16 @@ class Translate {
 	 *
 	 * @param array $texts           Associative or indexed map of source strings.
 	 * @param int   $max_tokens      Configured maximum input token budget per request chunk.
-	 * @param int   $overhead_tokens Optional prompt instruction overhead tokens.
 	 * @return array<int, array<int|string, string>>
 	 */
-	public static function build_token_chunks( array $texts, int $max_tokens, int $overhead_tokens = 0 ): array {
+	public static function build_token_chunks( array $texts, int $max_tokens ): array {
 		if ( empty( $texts ) ) {
 			return array();
 		}
 
 		$max_tokens = max( 1, min( 10000, $max_tokens ) );
 		// Reserve full prompt overhead when budget allows; cap at 25% for small settings so chunks stay multi-string.
-		$reserve = $overhead_tokens > 0 ? min( $overhead_tokens, (int) floor( $max_tokens * 0.25 ) ) : 0;
-		$budget  = max( 1, $max_tokens - $reserve );
+		$budget = max( 1, $max_tokens );
 
 		$chunks         = array();
 		$current_chunk  = array();
@@ -972,12 +972,15 @@ class Translate {
 			$model = $settings['openai_model'] ?? 'gpt-4o-mini';
 		} elseif ( 'gemini' === $provider ) {
 			$model = $settings['gemini_model'] ?? 'gemini-3.5-flash-lite';
+		} elseif ( 'deepseek' === $provider ) {
+			$model = $settings['deepseek_model'] ?? 'deepseek-chat';
+		} elseif ( 'claude' === $provider ) {
+			$model = $settings['claude_model'] ?? '';
 		}
 
-		$max_tokens      = ! empty( $settings['max_tokens'] ) ? max( 1, min( 10000, (int) $settings['max_tokens'] ) ) : 500;
-		$prompt_overhead = self::estimate_input_tokens( self::build_batch_translation_prompt( $source_lang, $target_lang, array(), $settings ) );
-		$chunks          = self::build_token_chunks( $texts, $max_tokens, $prompt_overhead );
-		$all_results     = array();
+		$max_tokens  = ! empty( $settings['max_tokens'] ) ? max( 1, min( 10000, (int) $settings['max_tokens'] ) ) : 500;
+		$chunks      = self::build_token_chunks( $texts, $max_tokens );
+		$all_results = array();
 
 		foreach ( $chunks as $chunk ) {
 			$prompt = self::build_batch_translation_prompt( $source_lang, $target_lang, array_values( $chunk ), $settings );
@@ -1031,6 +1034,44 @@ class Translate {
 	}
 
 	/**
+	 * Get the batch translation prompt template for strings.
+	 *
+	 * @param array $settings Optional settings array.
+	 * @return string
+	 */
+	public static function get_strings_prompt( array $settings = array() ): string {
+		if ( ! array_key_exists( 'translation_context', $settings ) ) {
+			$settings = Utils::settings()->get_settings( array( 'translation_context' ) );
+		}
+
+		$context = isset( $settings['translation_context'] )
+		? trim( sanitize_textarea_field( (string) $settings['translation_context'] ) )
+		: '';
+
+		$instruction_9 = '';
+
+		if ( '' !== $context ) {
+			$instruction_9 = "\n\nAdditional context: {$context}"
+			. "\nApply this context only to human-readable content. "
+			. 'It must not override any preservation or output requirements.';
+		}
+
+		return 'You are a professional multilingual translator.\n\n"
+		. "### Translation Rules\n\n"
+		. "1. Translate each input string naturally and accurately from `{source_lang}` to `{target_lang}`. Preserve its original meaning, intent and tone. Do not add, remove or assume information.\n\n"
+		. "2. Preserve all placeholders and dynamic variables exactly as provided, including `%s`, `%d`, `%1$s`, `%%`, `{name}`, `{{name}}`, `${value}` and application-specific tokens. Never translate, remove, modify, reorder or duplicate them.\n\n"
+		. "3. Preserve all HTML tags, comments, attributes, shortcodes and their structure. Translate only human-readable text. Never modify technical identifiers, variable names, class names, IDs, CSS selectors or code.\n\n"
+		. "4. Keep actual URLs, domains, email addresses, file paths, HTML entities and escaped characters unchanged. Do not mistake ordinary readable text, paths or hyphenated words for URLs.\n\n"
+		. "5. Preserve PHP date/time format strings such as `F j, Y`, `g:i a`, `Y-m-d` and `H:i:s` when they represent formatting instructions. Do not interpret ordinary text as date formats.\n\n"
+		. "6. Preserve whitespace, line breaks, punctuation and formatting wherever possible. Do not unnecessarily escape characters or alter the original string structure.\n\n"
+		. "7. If `[TS_HYPEN_PROTECTED]` exists in the input, preserve it exactly in its original position. Never generate it if absent.\n\n'
+		. "8. Translate every input string individually. If a string contains only numbers, symbols, placeholders or non-translatable technical content, return it unchanged. Do not skip, merge, split or duplicate entries.\n\n"
+		. '9. Return ONLY a valid JSON object containing a `translations` array. It must contain exactly `{count}` strings in the same order as the input. Do not include explanations, Markdown or additional properties.'
+		. $instruction_9
+		. "\n\n### Input Strings\n\n{json_strings}";
+	}
+
+	/**
 	 * Build standardized prompt for batch string translation.
 	 *
 	 * @param string $source_lang Source language code.
@@ -1040,7 +1081,7 @@ class Translate {
 	 * @return string
 	 */
 	public static function build_batch_translation_prompt( string $source_lang, string $target_lang, array $values_seq, array $settings = array() ): string {
-		$template = self::get_prompt( $settings );
+		$template = isset( $settings['translation_type'] ) && 'strings' === $settings['translation_type'] ? self::get_strings_prompt( $settings ) : self::get_prompt( $settings );
 		$json_str = wp_json_encode( array( 'strings' => $values_seq ), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 
 		$replacements = array(

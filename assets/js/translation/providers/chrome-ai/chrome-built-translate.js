@@ -293,7 +293,7 @@
         steps = [
           sprintf( /* translators: 1: Google Chrome brand name, 2: Microsoft Edge brand name. */ __('Built-in AI runs locally on your device and requires <strong>%1$s</strong> (v131+) or <strong>%2$s</strong> (v131+).', 'translatesense'), 'Google Chrome', 'Microsoft Edge'),
           sprintf( /* translators: 1: Google Chrome brand name, 2: Microsoft Edge brand name. */ __('To use local AI, please open your WordPress dashboard in <strong>%1$s</strong> or <strong>%2$s</strong>.', 'translatesense'), 'Google Chrome', 'Microsoft Edge'),
-          sprintf( /* translators: 1: Browser name, 2: First AI provider, 3: Second AI provider. */ __('<strong>Alternative:</strong> If you prefer to stay in %1$s, choose <strong>%2$s</strong> or <strong>%3$s</strong> to translate without any special browser requirements.', 'translatesense'), escapeHtml(browserName), 'OpenAI', 'Google Gemini AI'),
+          sprintf( /* translators: 1: Browser name, 2: First AI provider, 3: Second AI provider. */ __('<strong>Alternative:</strong> If you prefer to stay in %1$s, choose <strong>%2$s</strong> or <strong>%3$s</strong> to translate without any special browser requirements.', 'translatesense'), escapeHtml(browserName), 'OpenAI', 'Gemini AI'),
           sprintf( /* translators: %s: Link to the reference documentation. */ __('Reference: %s', 'translatesense'), refDocLink)
         ];
         break;
@@ -344,7 +344,7 @@
       case 'languagePairNotSupported':
         steps = [
           sprintf( /* translators: %1$s: source display, %2$s: target display */ __('The local model does not currently support translating directly between <strong>%1$s</strong> and <strong>%2$s</strong>.', 'translatesense'), sourceDisplay, targetDisplay),
-          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('<strong>Solution:</strong> Switch to <strong>%1$s</strong> or <strong>%2$s</strong> in the provider list for 100+ supported languages.', 'translatesense'), 'Google Gemini AI', 'OpenAI (GPT-4o)'),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('<strong>Solution:</strong> Switch to <strong>%1$s</strong> or <strong>%2$s</strong> in the provider list for 100+ supported languages.', 'translatesense'), 'Gemini AI', 'OpenAI'),
           sprintf( /* translators: %s: Link to the reference documentation. */ __('Reference: %s', 'translatesense'), langDocLink)
         ];
         break;
@@ -372,7 +372,7 @@
       case 'sourceLangNotSupported':
         steps = [
           sprintf( /* translators: %s: Dynamic value */ __('The source language (<code>%s</code>) is not supported by Built-in AI.', 'translatesense'), escapeHtml(context.sourceLang || context.sourceLanguage)),
-          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language.', 'translatesense'), 'Google Gemini AI', 'OpenAI (GPT-4o)'),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language.', 'translatesense'), 'Gemini AI', 'OpenAI'),
           sprintf( /* translators: %s: Link to the reference documentation. */ __('Reference: %s', 'translatesense'), langDocLink)
         ];
         break;
@@ -380,7 +380,7 @@
       case 'targetLangNotSupported':
         steps = [
           sprintf( /* translators: %s: Dynamic value */ __('The target language (<code>%s</code>) is not supported by Built-in AI.', 'translatesense'), escapeHtml(context.targetLang || context.targetLanguage)),
-          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language.', 'translatesense'), 'Google Gemini AI', 'OpenAI (GPT-4o)'),
+          sprintf( /* translators: 1: First AI provider, 2: Second AI provider. */ __('Select <strong>%1$s</strong> or <strong>%2$s</strong> for full support of this language.', 'translatesense'), 'Gemini AI', 'OpenAI'),
           sprintf( /* translators: %s: Link to the reference documentation. */ __('Reference: %s', 'translatesense'), langDocLink)
         ];
         break;
@@ -703,8 +703,24 @@
 
     // If Translator API exists without availability method, treat as available
     const translatorApi = getTranslateSenseTranslatorApi();
-    if (translatorApi) {
-      return returnWithCache({ available: true });
+
+    if (!translatorApi) {
+      return returnWithCache({
+        available: false,
+        reasonTitle: getTranslateSenseAiReasonTitle('translation-api-not-available'),
+        reason: reason,
+        reasonHTML: buildTranslateSenseAiReasonHtml('translation-api-not-available', {
+          browserType,
+          browserName: browserInfo.name,
+          scheme: browserInfo.scheme,
+          sourceLanguage,
+          targetLanguage,
+          reason
+        }),
+        actionHtml: getTranslateSenseAiActionHtml('setup', browserType),
+        noticeType: 'warning',
+        type: 'translation-api-not-available'
+      })
     }
 
     const sourceLanguage = TranslateSenseLanguageHelper.formatCode(sourceLang);
@@ -754,6 +770,10 @@
       if (normalized) {
         return returnWithCache(normalized);
       }
+    }
+
+    if (translatorApi) {
+      return returnWithCache({ available: true });
     }
 
     const flagUrl = browserType === 'Edge' ? 'edge://flags/#translation-api' : 'chrome://flags/#translation-api';
@@ -1087,7 +1107,7 @@
         return results;
       },
 
-      destroy: function () {}
+      destroy: function () { }
     });
   }
 
@@ -1099,11 +1119,6 @@
     getLogo: getTranslateSenseAiLogo,
     browserType: browserType.toLowerCase()
   };
-
-  // Backward compatibility: If window.TranslateSenseCore is an instantiated object with registerProvider
-  if (window.TranslateSenseCore && typeof window.TranslateSenseCore.registerProvider === 'function') {
-    registerChromeAiProvider(window.TranslateSenseCore);
-  }
 
   /**
    * Gesture event types for model download & warmup.

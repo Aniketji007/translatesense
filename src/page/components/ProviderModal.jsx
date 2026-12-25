@@ -25,25 +25,25 @@ export function ProviderModal({
       isOpen={isOpen}
       onClose={onClose}
       className="ts-provider-modal-container"
-      maxWidth="530px"
+      maxWidth="500px"
       header={
         <ModalHeader
-          title={ __( 'Choose Translation Provider', 'translatesense' ) }
-          subtitle={ __( 'Choose a translation provider', 'translatesense' ) }
+          title={__('Choose Translation Provider', 'translatesense')}
+          subtitle={__('Choose a translation provider', 'translatesense')}
           onClose={onClose}
         />
       }
       footer={
         <ModalFooter align="right">
           <Button variant="secondary" onClick={onClose}>
-            { __( 'Cancel', 'translatesense' ) }
+            {__('Cancel', 'translatesense')}
           </Button>
           <Button
             variant={hasAvailable ? 'primary' : 'disabled'}
             disabled={!hasAvailable || !selectedProvider}
             onClick={onStartTranslation}
           >
-            { __( 'Start Translation', 'translatesense' ) }
+            {__('Start Translation', 'translatesense')}
           </Button>
         </ModalFooter>
       }
