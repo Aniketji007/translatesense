@@ -93,6 +93,7 @@ class Settings {
 			'enable_string_translation'   => true,
 			'admin_string_translation'    => true,
 			'frontend_string_translation' => true,
+			'menu_sync'                   => false,
 		);
 	}
 

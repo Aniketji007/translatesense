@@ -58,12 +58,14 @@ function activates_translatesense() {
 	}
 	Activator::activate();
 }
+
 register_activation_hook( __FILE__, __NAMESPACE__ . '\\activates_translatesense' );
 
 /**
  * Check if Polylang is active and display admin notice if missing.
  */
 add_action( 'admin_notices', __NAMESPACE__ . '\\translatesense_check_polylang_requirement' );
+
 /**
  * Translatesense check polylang requirement.
  */
@@ -86,6 +88,7 @@ function translatesense_check_polylang_requirement() {
 function deactivates_translatesense() {
 	Deactivator::deactivate();
 }
+
 register_deactivation_hook( __FILE__, __NAMESPACE__ . '\\deactivates_translatesense' );
 
 /**

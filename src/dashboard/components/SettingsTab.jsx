@@ -964,6 +964,28 @@ export function SettingsTab({
         )}
       </div>
 
+      {/* 4c. Menu Sync Settings Card */}
+      <div className="ts-settings-card">
+        <div className="ts-settings-card-header">
+          <div className="ts-settings-card-title-group">
+            <h3>{__('Navigation Menu Sync', 'translatesense')}</h3>
+            <p>{__('Automatically mirror navigation menu structure to other Polylang languages when saving a menu under Appearance → Menus.', 'translatesense')}</p>
+          </div>
+          <label
+            className="ts-modern-switch"
+            title={__('Enable/Disable Navigation Menu Sync', 'translatesense')}
+          >
+            <input
+              type="checkbox"
+              checked={Boolean(settings.menu_sync)}
+              aria-label={__('Enable Navigation Menu Sync', 'translatesense')}
+              onChange={(e) => setSettings({ ...settings, menu_sync: e.target.checked })}
+            />
+            <span className="ts-modern-slider" />
+          </label>
+        </div>
+      </div>
+
       {/* 5. Multilingual Setup (Polylang) Overview Card */}
       {languages && Object.keys(languages).length > 0 && (
         <div className="ts-settings-card">
