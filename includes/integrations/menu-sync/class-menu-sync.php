@@ -52,32 +52,18 @@ class Menu_Sync {
 	const MENU_LANGUAGE_META = '_translatesense_menu_sync_language';
 
 	/**
-	 * Term meta key storing the source menu's translation map.
-	 *
-	 * @var string
-	 */
-	const MENU_GROUP_META = '_translatesense_menu_sync_group';
-
-	/**
-	 * Post meta key storing the source menu-item ID.
+	 * Post meta key storing the source menu-item ID for synced items.
 	 *
 	 * @var string
 	 */
 	const ITEM_SOURCE_META = '_translatesense_menu_sync_source_item';
 
 	/**
-	 * Post meta key identifying items created/managed by TranslateSense.
-	 *
-	 * @var string
-	 */
-	const ITEM_MANAGED_META = '_translatesense_menu_sync_managed';
-
-	/**
 	 * Singleton instance.
 	 *
 	 * @var self|null
 	 */
-private static $instance = null;
+	private static $instance = null;
 
 	/**
 	 * Prevents recursive synchronization while this class creates or updates
@@ -99,26 +85,26 @@ private static $instance = null;
 	 *
 	 * @return self
 	 */
-public static function init(): self {
-	if ( null === self::$instance ) {
-		self::$instance = new self();
-	}
+	public static function init(): self {
+		if ( null === self::$instance ) {
+			self::$instance = new self();
+		}
 
-	return self::$instance;
-}
+		return self::$instance;
+	}
 
 	/**
 	 * Register hooks.
 	 */
-public function __construct() {
-	// Capture theme nav-menu locations before Polylang mutates them on `admin_init`.
-	add_action( 'wp_loaded', array( Polylang_Bridge::class, 'capture_nav_menu_locations' ), 1 );
+	public function __construct() {
+		// Capture theme nav-menu locations before Polylang mutates them on `admin_init`.
+		add_action( 'wp_loaded', array( Polylang_Bridge::class, 'capture_nav_menu_locations' ), 1 );
 
-	// Mark menus dirty during admin saves and flush once after Polylang persists options (priority 1000).
-	add_action( 'wp_update_nav_menu', array( $this, 'mark_dirty' ), 20, 1 );
-	add_action( 'wp_update_nav_menu_item', array( $this, 'mark_dirty' ), 20, 1 );
-	add_action( 'shutdown', array( $this, 'flush_dirty_menus' ), 1001 );
-}
+		// Mark menus dirty during admin saves and flush once after Polylang persists options (priority 1000).
+		add_action( 'wp_update_nav_menu', array( $this, 'mark_dirty' ), 20, 1 );
+		add_action( 'wp_update_nav_menu_item', array( $this, 'mark_dirty' ), 20, 1 );
+		add_action( 'shutdown', array( $this, 'flush_dirty_menus' ), 1001 );
+	}
 
 	/**
 	 * Queue a saved menu to be synchronized once on `shutdown`.
@@ -126,13 +112,13 @@ public function __construct() {
 	 * @param int $menu_id Saved menu ID.
 	 * @return void
 	 */
-public function mark_dirty( $menu_id ): void {
-	$menu_id = absint( $menu_id );
+	public function mark_dirty( $menu_id ): void {
+		$menu_id = absint( $menu_id );
 
-	if ( $menu_id && ! $this->is_syncing && Utils::is_menu_sync_enabled() ) {
-		$this->dirty_menus[ $menu_id ] = true;
+		if ( $menu_id && ! $this->is_syncing && Utils::is_menu_sync_enabled() ) {
+			$this->dirty_menus[ $menu_id ] = true;
+		}
 	}
-}
 
 	/**
 	 * Flush all menus marked dirty during the current request.
@@ -141,18 +127,18 @@ public function mark_dirty( $menu_id ): void {
 	 *
 	 * @return void
 	 */
-public function flush_dirty_menus(): void {
-	if ( $this->is_syncing || empty( $this->dirty_menus ) ) {
-		return;
-	}
+	public function flush_dirty_menus(): void {
+		if ( $this->is_syncing || empty( $this->dirty_menus ) ) {
+			return;
+		}
 
-	$menu_ids          = array_keys( $this->dirty_menus );
-	$this->dirty_menus = array();
+		$menu_ids          = array_keys( $this->dirty_menus );
+		$this->dirty_menus = array();
 
-	foreach ( $menu_ids as $menu_id ) {
-		$this->maybe_sync_menu( $menu_id );
+		foreach ( $menu_ids as $menu_id ) {
+			$this->maybe_sync_menu( $menu_id );
+		}
 	}
-}
 
 	/**
 	 * Check the global setting and synchronize a saved menu when enabled.
@@ -160,107 +146,107 @@ public function flush_dirty_menus(): void {
 	 * @param int $menu_id Saved menu ID.
 	 * @return void
 	 */
-public function maybe_sync_menu( $menu_id ): void {
-	if ( $this->is_syncing || ! Utils::is_menu_sync_enabled() ) {
-		return;
-	}
-
-	if ( ! is_admin() || ! current_user_can( 'edit_theme_options' ) ) {
-		return;
-	}
-
-	if ( ! Polylang_Bridge::is_menu_sync_ready() ) {
-		return;
-	}
-
-	$menu_id = absint( $menu_id );
-
-	if ( ! $menu_id || ! taxonomy_exists( 'nav_menu' ) ) {
-		return;
-	}
-
-	$source_menu = wp_get_nav_menu_object( $menu_id );
-
-	if ( ! $source_menu || is_wp_error( $source_menu ) ) {
-		return;
-	}
-
-	/*
-	 * If a translated menu is saved, resolve it to its canonical source.
-	 * This prevents a target menu from being treated as a new source and
-	 * creating a second, duplicate translation group.
-	 */
-	$canonical_source_id = absint( get_term_meta( $menu_id, self::MENU_SOURCE_META, true ) );
-
-	if ( $canonical_source_id && $canonical_source_id !== $menu_id ) {
-		$canonical_menu = wp_get_nav_menu_object( $canonical_source_id );
-
-		if ( $canonical_menu && ! is_wp_error( $canonical_menu ) ) {
-			$menu_id     = $canonical_source_id;
-			$source_menu = $canonical_menu;
+	public function maybe_sync_menu( $menu_id ): void {
+		if ( $this->is_syncing || ! Utils::is_menu_sync_enabled() ) {
+			return;
 		}
-	}
 
-	$assignments     = Polylang_Bridge::get_nav_menu_assignments( $menu_id );
-	$source_language = '';
-	$locations       = array();
-
-	foreach ( $assignments as $assignment ) {
-		if ( '' === $source_language && ! empty( $assignment['lang'] ) ) {
-			$source_language = $assignment['lang'];
+		if ( ! is_admin() || ! current_user_can( 'edit_theme_options' ) ) {
+			return;
 		}
-		if ( ! empty( $assignment['location'] ) && $assignment['lang'] === $source_language ) {
-			$locations[] = $assignment['location'];
+
+		if ( ! Polylang_Bridge::is_menu_sync_ready() ) {
+			return;
 		}
-	}
 
-	if ( '' === $source_language ) {
-		$meta_lang = sanitize_key( (string) get_term_meta( $menu_id, self::MENU_LANGUAGE_META, true ) );
-		if ( '' !== $meta_lang ) {
-			$source_language = $meta_lang;
+		$menu_id = absint( $menu_id );
+
+		if ( ! $menu_id || ! taxonomy_exists( 'nav_menu' ) ) {
+			return;
 		}
-	}
 
-	if ( '' === $source_language ) {
-		// A menu without an explicit Polylang location/language is not a safe source.
-		return;
-	}
+		$source_menu = wp_get_nav_menu_object( $menu_id );
 
-	$languages = pll_languages_list(
-		array(
-			'hide_empty' => 0,
-			'fields'     => 'slug',
-		)
-	);
+		if ( ! $source_menu || is_wp_error( $source_menu ) ) {
+			return;
+		}
 
-	if ( ! is_array( $languages ) || count( $languages ) < 2 ) {
-		return;
-	}
-
-	$languages = array_values( array_unique( array_filter( array_map( 'sanitize_key', $languages ) ) ) );
-
-	if ( ! in_array( $source_language, $languages, true ) ) {
-		return;
-	}
-
-	$locations        = array_values( array_unique( $locations ) );
-	$this->is_syncing = true;
-
-	try {
-		$this->sync_menu( $source_menu, $source_language, $languages, $locations );
-	} catch ( \Throwable $throwable ) {
-		/**
-		 * Allows the plugin to log synchronization failures without
-		 * exposing internal errors to the site visitor.
-		 *
-		 * @param \Throwable $throwable Error.
-		 * @param int        $menu_id   Source menu ID.
+		/*
+		 * If a translated menu is saved, resolve it to its canonical source.
+		 * This prevents a target menu from being treated as a new source and
+		 * creating a second, duplicate translation group.
 		 */
-		do_action( 'translatesense_menu_sync_error', $throwable, $menu_id );
-	} finally {
-		$this->is_syncing = false;
+		$canonical_source_id = absint( get_term_meta( $menu_id, self::MENU_SOURCE_META, true ) );
+
+		if ( $canonical_source_id && $canonical_source_id !== $menu_id ) {
+			$canonical_menu = wp_get_nav_menu_object( $canonical_source_id );
+
+			if ( $canonical_menu && ! is_wp_error( $canonical_menu ) ) {
+				$menu_id     = $canonical_source_id;
+				$source_menu = $canonical_menu;
+			}
+		}
+
+		$assignments     = Polylang_Bridge::get_nav_menu_assignments( $menu_id );
+		$source_language = '';
+		$locations       = array();
+
+		foreach ( $assignments as $assignment ) {
+			if ( '' === $source_language && ! empty( $assignment['lang'] ) ) {
+				$source_language = $assignment['lang'];
+			}
+			if ( ! empty( $assignment['location'] ) && $assignment['lang'] === $source_language ) {
+				$locations[] = $assignment['location'];
+			}
+		}
+
+		if ( '' === $source_language ) {
+			$meta_lang = sanitize_key( (string) get_term_meta( $menu_id, self::MENU_LANGUAGE_META, true ) );
+			if ( '' !== $meta_lang ) {
+				$source_language = $meta_lang;
+			}
+		}
+
+		if ( '' === $source_language ) {
+			// A menu without an explicit Polylang location/language is not a safe source.
+			return;
+		}
+
+		$languages = pll_languages_list(
+			array(
+				'hide_empty' => 0,
+				'fields'     => 'slug',
+			)
+		);
+
+		if ( ! is_array( $languages ) || count( $languages ) < 2 ) {
+			return;
+		}
+
+		$languages = array_values( array_unique( array_filter( array_map( 'sanitize_key', $languages ) ) ) );
+
+		if ( ! in_array( $source_language, $languages, true ) ) {
+			return;
+		}
+
+		$locations        = array_values( array_unique( $locations ) );
+		$this->is_syncing = true;
+
+		try {
+			$this->sync_menu( $source_menu, $source_language, $languages, $locations );
+		} catch ( \Throwable $throwable ) {
+			/**
+			 * Allows the plugin to log synchronization failures without
+			 * exposing internal errors to the site visitor.
+			 *
+			 * @param \Throwable $throwable Error.
+			 * @param int        $menu_id   Source menu ID.
+			 */
+			do_action( 'translatesense_menu_sync_error', $throwable, $menu_id );
+		} finally {
+			$this->is_syncing = false;
+		}
 	}
-}
 
 	/**
 	 * Synchronize a source menu to all other configured languages.
@@ -271,77 +257,61 @@ public function maybe_sync_menu( $menu_id ): void {
 	 * @param string[] $locations       Theme locations assigned to the source menu for `$source_language`.
 	 * @return void
 	 */
-private function sync_menu( $source_menu, string $source_language, array $languages, array $locations ): void {
-	$source_menu_id = absint( $source_menu->term_id );
-	$menu_group     = get_term_meta( $source_menu_id, self::MENU_GROUP_META, true );
+	private function sync_menu( $source_menu, string $source_language, array $languages, array $locations ): void {
+		$source_menu_id = absint( $source_menu->term_id );
+		$target_menus   = array();
 
-	if ( ! is_array( $menu_group ) ) {
-		$menu_group = array();
-	}
+		foreach ( $languages as $language ) {
+			if ( $language === $source_language ) {
+				continue;
+			}
 
-	// Always retain the current source menu in its language slot.
-	$menu_group[ $source_language ] = $source_menu_id;
+			$target_menu_id = $this->get_or_create_target_menu(
+				$source_menu,
+				$language,
+				$locations
+			);
 
-	$target_menus = array();
+			if ( ! $target_menu_id ) {
+				continue;
+			}
 
-	foreach ( $languages as $language ) {
-		if ( $language === $source_language ) {
-			continue;
+			$target_menus[ $language ] = $target_menu_id;
 		}
 
-		$target_menu_id = $this->get_or_create_target_menu(
-			$source_menu,
-			$language,
-			$menu_group,
-			$locations
-		);
+		// Persist language on the source menu and source/language links on each target menu.
+		update_term_meta( $source_menu_id, self::MENU_LANGUAGE_META, sanitize_key( $source_language ) );
 
-		if ( ! $target_menu_id ) {
-			continue;
-		}
-
-		$target_menus[ $language ] = $target_menu_id;
-		$menu_group[ $language ]   = $target_menu_id;
-	}
-
-	// Save the same map on each menu so synchronization can be initiated
-	// from any menu in the group.
-	foreach ( $menu_group as $language => $related_menu_id ) {
-		$related_menu_id = absint( $related_menu_id );
-
-		if ( $related_menu_id && wp_get_nav_menu_object( $related_menu_id ) ) {
-			update_term_meta( $related_menu_id, self::MENU_GROUP_META, $menu_group );
-			update_term_meta( $related_menu_id, self::MENU_LANGUAGE_META, sanitize_key( (string) $language ) );
-
-			if ( $related_menu_id !== $source_menu_id ) {
-				update_term_meta( $related_menu_id, self::MENU_SOURCE_META, $source_menu_id );
+		foreach ( $target_menus as $language => $target_menu_id ) {
+			if ( $target_menu_id && $target_menu_id !== $source_menu_id ) {
+				update_term_meta( $target_menu_id, self::MENU_SOURCE_META, $source_menu_id );
+				update_term_meta( $target_menu_id, self::MENU_LANGUAGE_META, sanitize_key( $language ) );
 			}
 		}
-	}
 
-	$source_items = wp_get_nav_menu_items(
-		$source_menu_id,
-		array(
-			'post_status' => 'publish',
-			'orderby'     => 'menu_order',
-			'order'       => 'ASC',
-		)
-	);
-
-	if ( ! is_array( $source_items ) ) {
-		return;
-	}
-
-	foreach ( $target_menus as $target_language => $target_menu_id ) {
-		$this->sync_menu_items(
-			$source_items,
+		$source_items = wp_get_nav_menu_items(
 			$source_menu_id,
-			$target_menu_id,
-			$source_language,
-			$target_language
+			array(
+				'post_status' => 'publish',
+				'orderby'     => 'menu_order',
+				'order'       => 'ASC',
+			)
 		);
+
+		if ( ! is_array( $source_items ) ) {
+			return;
+		}
+
+		foreach ( $target_menus as $target_language => $target_menu_id ) {
+			$this->sync_menu_items(
+				$source_items,
+				$source_menu_id,
+				$target_menu_id,
+				$source_language,
+				$target_language
+			);
+		}
 	}
-}
 
 	/**
 	 * Find an existing Polylang-assigned or TranslateSense-managed target menu, or create one.
@@ -352,113 +322,89 @@ private function sync_menu( $source_menu, string $source_language, array $langua
 	 *
 	 * @param \WP_Term $source_menu     Source menu.
 	 * @param string   $target_language Target language slug.
-	 * @param array    $menu_group      Existing menu map.
 	 * @param string[] $locations       Theme locations assigned to the source menu.
 	 * @return int
 	 */
-private function get_or_create_target_menu( $source_menu, string $target_language, array $menu_group, array $locations ): int {
-	$source_menu_id = absint( $source_menu->term_id );
-	$target_menu_id = 0;
+	private function get_or_create_target_menu( $source_menu, string $target_language, array $locations ): int {
+		$source_menu_id = absint( $source_menu->term_id );
+		$target_menu_id = 0;
 
-	// 1. Respect an existing Polylang location assignment for this language.
-	foreach ( $locations as $location ) {
-		$assigned_id = Polylang_Bridge::get_nav_menu_id_for_location( $location, $target_language );
-		if ( $assigned_id && $assigned_id !== $source_menu_id ) {
-			$target_menu_id = $assigned_id;
-			break;
-		}
-	}
-
-	// 2. Check the stored translation group map.
-	if ( ! $target_menu_id && ! empty( $menu_group[ $target_language ] ) ) {
-		$candidate_id = absint( $menu_group[ $target_language ] );
-		if ( $candidate_id && $candidate_id !== $source_menu_id && wp_get_nav_menu_object( $candidate_id ) && $this->is_menu_owned_by_source( $candidate_id, $source_menu_id, $target_language ) ) {
-			$target_menu_id = $candidate_id;
-		}
-	}
-
-	// 3. Look up by TranslateSense ownership metadata.
-	if ( ! $target_menu_id ) {
-		$target_menu_id = $this->find_managed_target_menu( $source_menu_id, $target_language );
-	}
-
-	// 4. Reuse an unassigned menu with the generated name, or create a new one.
-	if ( ! $target_menu_id ) {
-		$language_name = $this->get_language_name( $target_language );
-		$menu_name     = sprintf(
-			/* translators: 1: source menu name, 2: target language name. */
-			__( '%1$s (%2$s)', 'translatesense' ),
-			$source_menu->name,
-			$language_name
-		);
-
-		$existing_by_name = wp_get_nav_menu_object( $menu_name );
-		if ( $existing_by_name instanceof \WP_Term ) {
-			$existing_id = absint( $existing_by_name->term_id );
-			if ( Polylang_Bridge::is_nav_menu_assigned( $existing_id ) ) {
-				do_action(
-					'translatesense_menu_sync_error',
-					new \WP_Error(
-						'menu_name_conflict',
-						sprintf(
-							/* translators: %s: menu name. */
-							__( 'A menu named "%s" already exists and is assigned to another location.', 'translatesense' ),
-							$menu_name
-						)
-					),
-					$source_menu_id
-				);
-				return 0;
+		// 1. Respect an existing Polylang location assignment for this language.
+		foreach ( $locations as $location ) {
+			$assigned_id = Polylang_Bridge::get_nav_menu_id_for_location( $location, $target_language );
+			if ( $assigned_id && $assigned_id !== $source_menu_id ) {
+				$target_menu_id = $assigned_id;
+				break;
 			}
-			$target_menu_id = $existing_id;
-		} else {
-			$created_menu_id = wp_update_nav_menu_object(
-				0,
-				array(
-					'menu-name' => wp_slash( $menu_name ),
-				)
+		}
+
+		// 2. Look up by TranslateSense ownership metadata.
+		if ( ! $target_menu_id ) {
+			$target_menu_id = $this->find_managed_target_menu( $source_menu_id, $target_language );
+		}
+
+		// 3. Reuse an unassigned menu with the generated name, or create a new one.
+		if ( ! $target_menu_id ) {
+			$language_name = $this->get_language_name( $target_language );
+			$menu_name     = sprintf(
+			/* translators: 1: source menu name, 2: target language name. */
+				__( '%1$s (%2$s)', 'translatesense' ),
+				$source_menu->name,
+				$language_name
 			);
 
-			if ( is_wp_error( $created_menu_id ) || ! $created_menu_id ) {
-				do_action(
-					'translatesense_menu_sync_error',
-					is_wp_error( $created_menu_id ) ? $created_menu_id : new \WP_Error( 'menu_create_failed', __( 'Could not create translated menu.', 'translatesense' ) ),
-					$source_menu_id
+			$existing_by_name = wp_get_nav_menu_object( $menu_name );
+			if ( $existing_by_name instanceof \WP_Term ) {
+				$existing_id = absint( $existing_by_name->term_id );
+				if ( Polylang_Bridge::is_nav_menu_assigned( $existing_id ) ) {
+					do_action(
+						'translatesense_menu_sync_error',
+						new \WP_Error(
+							'menu_name_conflict',
+							sprintf(
+							/* translators: %s: menu name. */
+								__( 'A menu named "%s" already exists and is assigned to another location.', 'translatesense' ),
+								$menu_name
+							)
+						),
+						$source_menu_id
+					);
+					return 0;
+				}
+				$target_menu_id = $existing_id;
+			} else {
+				$created_menu_id = wp_update_nav_menu_object(
+					0,
+					array(
+						'menu-name' => wp_slash( $menu_name ),
+					)
 				);
-				return 0;
+
+				if ( is_wp_error( $created_menu_id ) || ! $created_menu_id ) {
+					do_action(
+						'translatesense_menu_sync_error',
+						is_wp_error( $created_menu_id ) ? $created_menu_id : new \WP_Error( 'menu_create_failed', __( 'Could not create translated menu.', 'translatesense' ) ),
+						$source_menu_id
+					);
+					return 0;
+				}
+
+				$target_menu_id = absint( $created_menu_id );
 			}
 
-			$target_menu_id = absint( $created_menu_id );
+			update_term_meta( $target_menu_id, self::MENU_SOURCE_META, $source_menu_id );
+			update_term_meta( $target_menu_id, self::MENU_LANGUAGE_META, sanitize_key( $target_language ) );
 		}
 
-		update_term_meta( $target_menu_id, self::MENU_SOURCE_META, $source_menu_id );
-		update_term_meta( $target_menu_id, self::MENU_LANGUAGE_META, sanitize_key( $target_language ) );
-	}
-
-	// Assign the target menu only to locations that are currently unassigned in Polylang.
-	foreach ( $locations as $location ) {
-		if ( ! Polylang_Bridge::get_nav_menu_id_for_location( $location, $target_language ) ) {
-			Polylang_Bridge::assign_nav_menu_location( $location, $target_language, $target_menu_id );
+		// Assign the target menu only to locations that are currently unassigned in Polylang.
+		foreach ( $locations as $location ) {
+			if ( ! Polylang_Bridge::get_nav_menu_id_for_location( $location, $target_language ) ) {
+				Polylang_Bridge::assign_nav_menu_location( $location, $target_language, $target_menu_id );
+			}
 		}
+
+		return absint( $target_menu_id );
 	}
-
-	return absint( $target_menu_id );
-}
-
-	/**
-	 * Verify that a target menu belongs to the expected source menu and language.
-	 *
-	 * @param int    $target_menu_id Target menu ID.
-	 * @param int    $source_menu_id Source menu ID.
-	 * @param string $language       Target language.
-	 * @return bool
-	 */
-private function is_menu_owned_by_source( int $target_menu_id, int $source_menu_id, string $language ): bool {
-	$stored_source   = absint( get_term_meta( $target_menu_id, self::MENU_SOURCE_META, true ) );
-	$stored_language = (string) get_term_meta( $target_menu_id, self::MENU_LANGUAGE_META, true );
-
-	return $stored_source === $source_menu_id && $stored_language === $language;
-}
 
 	/**
 	 * Find a target menu by TranslateSense ownership metadata.
@@ -467,33 +413,33 @@ private function is_menu_owned_by_source( int $target_menu_id, int $source_menu_
 	 * @param string $language       Target language.
 	 * @return int
 	 */
-private function find_managed_target_menu( int $source_menu_id, string $language ): int {
-	$menus = get_terms(
-		array(
-			'taxonomy'               => 'nav_menu',
-			'hide_empty'             => false,
-			'number'                 => 1,
-			'update_term_meta_cache' => false,
-			'meta_query'             => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-				'relation' => 'AND',
-				array(
-					'key'   => self::MENU_SOURCE_META,
-					'value' => (string) $source_menu_id,
+	private function find_managed_target_menu( int $source_menu_id, string $language ): int {
+		$menus = get_terms(
+			array(
+				'taxonomy'               => 'nav_menu',
+				'hide_empty'             => false,
+				'number'                 => 1,
+				'update_term_meta_cache' => false,
+				'meta_query'             => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+					'relation' => 'AND',
+					array(
+						'key'   => self::MENU_SOURCE_META,
+						'value' => (string) $source_menu_id,
+					),
+					array(
+						'key'   => self::MENU_LANGUAGE_META,
+						'value' => $language,
+					),
 				),
-				array(
-					'key'   => self::MENU_LANGUAGE_META,
-					'value' => $language,
-				),
-			),
-		)
-	);
+			)
+		);
 
-	if ( is_wp_error( $menus ) || empty( $menus ) ) {
-		return 0;
+		if ( is_wp_error( $menus ) || empty( $menus ) ) {
+			return 0;
+		}
+
+		return absint( $menus[0]->term_id );
 	}
-
-	return absint( $menus[0]->term_id );
-}
 
 	/**
 	 * Synchronize source menu items to one target menu.
@@ -508,134 +454,133 @@ private function find_managed_target_menu( int $source_menu_id, string $language
 	 * @param string $target_language Target language slug.
 	 * @return void
 	 */
-private function sync_menu_items( array $source_items, int $source_menu_id, int $target_menu_id, string $source_language, string $target_language ): void {
-	$item_map     = array();
-	$source_index = array();
+	private function sync_menu_items( array $source_items, int $source_menu_id, int $target_menu_id, string $source_language, string $target_language ): void {
+		$item_map     = array();
+		$source_index = array();
 
-	// Index source items by ID and build source-to-managed-target map.
-	foreach ( $source_items as $source_item ) {
-		$source_item_id                  = absint( $source_item->ID );
-		$source_index[ $source_item_id ] = $source_item;
+		// Index source items by ID and build source-to-managed-target map.
+		foreach ( $source_items as $source_item ) {
+			$source_item_id                  = absint( $source_item->ID );
+			$source_index[ $source_item_id ] = $source_item;
 
-		$target_item_id = $this->find_managed_target_item( $source_item_id, $target_menu_id );
-		if ( $target_item_id ) {
-			$item_map[ $source_item_id ] = $target_item_id;
-		}
-	}
-
-	foreach ( $source_items as $source_item ) {
-		$source_item_id = absint( $source_item->ID );
-		$target_item_id = isset( $item_map[ $source_item_id ] ) ? $item_map[ $source_item_id ] : 0;
-
-		$item_data = $this->build_target_item_data( $source_item, $source_language, $target_language );
-
-		if ( is_wp_error( $item_data ) || false === $item_data ) {
-			// Keep the target menu untouched when a referenced translation
-			// does not exist, is unpublished, or the source item is unsupported.
-			continue;
+			$target_item_id = $this->find_managed_target_item( $source_item_id, $target_menu_id );
+			if ( $target_item_id ) {
+				$item_map[ $source_item_id ] = $target_item_id;
+			}
 		}
 
-		// New menu items are created with parent 0 first. A second pass
-		// assigns their translated parents after all IDs are known.
-		if ( ! $target_item_id ) {
-			$item_data['menu-item-parent-id'] = 0;
+		foreach ( $source_items as $source_item ) {
+			$source_item_id = absint( $source_item->ID );
+			$target_item_id = isset( $item_map[ $source_item_id ] ) ? $item_map[ $source_item_id ] : 0;
 
-			$target_item_id = wp_update_nav_menu_item(
-				$target_menu_id,
-				0,
-				$item_data
-			);
+			$item_data = $this->build_target_item_data( $source_item, $source_language, $target_language );
 
-			if ( is_wp_error( $target_item_id ) || ! $target_item_id ) {
-				do_action(
-					'translatesense_menu_sync_error',
-					is_wp_error( $target_item_id ) ? $target_item_id : new \WP_Error( 'menu_item_create_failed', __( 'Could not create translated menu item.', 'translatesense' ) ),
-					$source_menu_id
+			if ( is_wp_error( $item_data ) || false === $item_data ) {
+				// Keep the target menu untouched when a referenced translation
+				// does not exist, is unpublished, or the source item is unsupported.
+				continue;
+			}
+
+			// New menu items are created with parent 0 first. A second pass
+			// assigns their translated parents after all IDs are known.
+			if ( ! $target_item_id ) {
+				$item_data['menu-item-parent-id'] = 0;
+
+				$target_item_id = wp_update_nav_menu_item(
+					$target_menu_id,
+					0,
+					$item_data
 				);
-				continue;
-			}
 
-			update_post_meta( $target_item_id, self::ITEM_SOURCE_META, $source_item_id );
-			update_post_meta( $target_item_id, self::ITEM_MANAGED_META, 1 );
-			$this->copy_pll_switcher_meta( $source_item_id, absint( $target_item_id ), $source_item );
-			$item_map[ $source_item_id ] = absint( $target_item_id );
-		} else {
-			// Preserve the translated title, description, custom URL, and current parent.
-			// Update structural/link fields only for managed items.
-			$existing = get_post( $target_item_id );
+				if ( is_wp_error( $target_item_id ) || ! $target_item_id ) {
+					do_action(
+						'translatesense_menu_sync_error',
+						is_wp_error( $target_item_id ) ? $target_item_id : new \WP_Error( 'menu_item_create_failed', __( 'Could not create translated menu item.', 'translatesense' ) ),
+						$source_menu_id
+					);
+					continue;
+				}
 
-			if ( ! $existing || 'nav_menu_item' !== $existing->post_type ) {
-				continue;
-			}
+				update_post_meta( $target_item_id, self::ITEM_SOURCE_META, $source_item_id );
+				$this->copy_pll_switcher_meta( $source_item_id, absint( $target_item_id ), $source_item );
+				$item_map[ $source_item_id ] = absint( $target_item_id );
+			} else {
+				// Preserve the translated title, description, custom URL, and current parent.
+				// Update structural/link fields only for managed items.
+				$existing = get_post( $target_item_id );
 
-			$existing_item = wp_setup_nav_menu_item( $existing );
+				if ( ! $existing || 'nav_menu_item' !== $existing->post_type ) {
+					continue;
+				}
 
-			if ( ! $existing_item ) {
-				continue;
-			}
+				$existing_item = wp_setup_nav_menu_item( $existing );
 
-			$existing_classes = is_array( $existing_item->classes )
+				if ( ! $existing_item ) {
+					continue;
+				}
+
+				$existing_classes = is_array( $existing_item->classes )
 				? implode( ' ', array_filter( array_map( 'sanitize_html_class', $existing_item->classes ) ) )
 				: '';
 
-			$item_data['menu-item-parent-id']   = absint( get_post_meta( $target_item_id, '_menu_item_menu_item_parent', true ) );
-			$item_data['menu-item-title']       = wp_slash( (string) $existing_item->title );
-			$item_data['menu-item-description'] = wp_slash( (string) $existing_item->description );
-			$item_data['menu-item-attr-title']  = wp_slash( (string) $existing_item->attr_title );
-			$item_data['menu-item-target']      = (string) $existing_item->target;
-			$item_data['menu-item-classes']     = $existing_classes;
-			$item_data['menu-item-xfn']         = (string) $existing_item->xfn;
+				$item_data['menu-item-parent-id']   = absint( get_post_meta( $target_item_id, '_menu_item_menu_item_parent', true ) );
+				$item_data['menu-item-title']       = wp_slash( (string) $existing_item->title );
+				$item_data['menu-item-description'] = wp_slash( (string) $existing_item->description );
+				$item_data['menu-item-attr-title']  = wp_slash( (string) $existing_item->attr_title );
+				$item_data['menu-item-target']      = (string) $existing_item->target;
+				$item_data['menu-item-classes']     = $existing_classes;
+				$item_data['menu-item-xfn']         = (string) $existing_item->xfn;
 
-			if ( 'custom' === $source_item->type ) {
-				$item_data['menu-item-url'] = esc_url_raw( (string) $existing_item->url );
+				if ( 'custom' === $source_item->type ) {
+					$item_data['menu-item-url'] = esc_url_raw( (string) $existing_item->url );
+				}
+
+				$result = wp_update_nav_menu_item(
+					$target_menu_id,
+					$target_item_id,
+					$item_data
+				);
+
+				if ( is_wp_error( $result ) ) {
+					do_action( 'translatesense_menu_sync_error', $result, $source_menu_id );
+				} else {
+					$this->copy_pll_switcher_meta( $source_item_id, $target_item_id, $source_item );
+				}
+			}
+		}
+
+		// Set translated parent IDs only after every source item has a target ID.
+		// Update meta directly so other menu item fields are never overwritten by
+		// wp_update_nav_menu_item() defaults.
+		foreach ( $source_items as $source_item ) {
+			$source_item_id = absint( $source_item->ID );
+
+			if ( empty( $item_map[ $source_item_id ] ) ) {
+				continue;
 			}
 
-			$result = wp_update_nav_menu_item(
-				$target_menu_id,
-				$target_item_id,
-				$item_data
-			);
+			$parent_source_id = absint( $source_item->menu_item_parent );
+			$target_parent_id = $this->resolve_parent_item_id( $parent_source_id, $source_index, $item_map );
+			$target_item_id   = absint( $item_map[ $source_item_id ] );
 
-			if ( is_wp_error( $result ) ) {
-				do_action( 'translatesense_menu_sync_error', $result, $source_menu_id );
-			} else {
-				$this->copy_pll_switcher_meta( $source_item_id, $target_item_id, $source_item );
+			// Do not overwrite hierarchy on an item that is no longer linked to a source item.
+			if ( ! absint( get_post_meta( $target_item_id, self::ITEM_SOURCE_META, true ) ) ) {
+				continue;
+			}
+
+			$target_post = get_post( $target_item_id );
+
+			if ( ! $target_post || 'nav_menu_item' !== $target_post->post_type ) {
+				continue;
+			}
+
+			$current_parent = absint( get_post_meta( $target_item_id, '_menu_item_menu_item_parent', true ) );
+
+			if ( $current_parent !== $target_parent_id ) {
+				update_post_meta( $target_item_id, '_menu_item_menu_item_parent', $target_parent_id );
 			}
 		}
 	}
-
-	// Set translated parent IDs only after every source item has a target ID.
-	// Update meta directly so other menu item fields are never overwritten by
-	// wp_update_nav_menu_item() defaults.
-	foreach ( $source_items as $source_item ) {
-		$source_item_id = absint( $source_item->ID );
-
-		if ( empty( $item_map[ $source_item_id ] ) ) {
-			continue;
-		}
-
-		$parent_source_id = absint( $source_item->menu_item_parent );
-		$target_parent_id = $this->resolve_parent_item_id( $parent_source_id, $source_index, $item_map );
-		$target_item_id   = absint( $item_map[ $source_item_id ] );
-
-		// Do not overwrite hierarchy on an item that is no longer managed.
-		if ( ! get_post_meta( $target_item_id, self::ITEM_MANAGED_META, true ) ) {
-			continue;
-		}
-
-		$target_post = get_post( $target_item_id );
-
-		if ( ! $target_post || 'nav_menu_item' !== $target_post->post_type ) {
-			continue;
-		}
-
-		$current_parent = absint( get_post_meta( $target_item_id, '_menu_item_menu_item_parent', true ) );
-
-		if ( $current_parent !== $target_parent_id ) {
-			update_post_meta( $target_item_id, '_menu_item_menu_item_parent', $target_parent_id );
-		}
-	}
-}
 
 	/**
 	 * Resolve the closest synced target ancestor ID using cycle-safe traversal.
@@ -645,24 +590,24 @@ private function sync_menu_items( array $source_items, int $source_menu_id, int 
 	 * @param array $item_map         Mapping of source item ID to target item ID.
 	 * @return int Target parent ID, or `0` for top-level.
 	 */
-private function resolve_parent_item_id( int $parent_source_id, array $source_index, array $item_map ): int {
+	private function resolve_parent_item_id( int $parent_source_id, array $source_index, array $item_map ): int {
 		$current_id = absint( $parent_source_id );
 		$visited    = array();
 
-while ( $current_id && ! isset( $visited[ $current_id ] ) ) {
-	if ( isset( $item_map[ $current_id ] ) ) {
-		return absint( $item_map[ $current_id ] );
-	}
-		if ( ! isset( $source_index[ $current_id ] ) ) {
+		while ( $current_id && ! isset( $visited[ $current_id ] ) ) {
+			if ( isset( $item_map[ $current_id ] ) ) {
+				return absint( $item_map[ $current_id ] );
+			}
+			if ( ! isset( $source_index[ $current_id ] ) ) {
 				return 0;
-		}
+			}
 
 				$visited[ $current_id ] = true;
 				$current_id             = absint( $source_index[ $current_id ]->menu_item_parent );
-	}
+		}
 
-	return 0;
-}
+		return 0;
+	}
 
 	/**
 	 * Build target-language menu item data.
@@ -672,111 +617,111 @@ while ( $current_id && ! isset( $visited[ $current_id ] ) ) {
 	 * @param string   $target_language Target language slug.
 	 * @return array|false|\WP_Error
 	 */
-private function build_target_item_data( $source_item, string $source_language, string $target_language ) {
-	$type        = isset( $source_item->type ) ? $source_item->type : '';
-	$object      = isset( $source_item->object ) ? $source_item->object : '';
-	$object_id   = isset( $source_item->object_id ) ? absint( $source_item->object_id ) : 0;
-	$title       = isset( $source_item->title ) ? (string) $source_item->title : '';
-	$description = isset( $source_item->description ) ? (string) $source_item->description : '';
-	$attr_title  = isset( $source_item->attr_title ) ? (string) $source_item->attr_title : '';
-	$target      = isset( $source_item->target ) ? (string) $source_item->target : '';
-	$classes     = isset( $source_item->classes ) && is_array( $source_item->classes )
+	private function build_target_item_data( $source_item, string $source_language, string $target_language ) {
+		$type        = isset( $source_item->type ) ? $source_item->type : '';
+		$object      = isset( $source_item->object ) ? $source_item->object : '';
+		$object_id   = isset( $source_item->object_id ) ? absint( $source_item->object_id ) : 0;
+		$title       = isset( $source_item->title ) ? (string) $source_item->title : '';
+		$description = isset( $source_item->description ) ? (string) $source_item->description : '';
+		$attr_title  = isset( $source_item->attr_title ) ? (string) $source_item->attr_title : '';
+		$target      = isset( $source_item->target ) ? (string) $source_item->target : '';
+		$classes     = isset( $source_item->classes ) && is_array( $source_item->classes )
 		? implode( ' ', array_filter( array_map( 'sanitize_html_class', $source_item->classes ) ) )
 		: '';
-	$xfn         = isset( $source_item->xfn ) ? (string) $source_item->xfn : '';
-	$url         = isset( $source_item->url ) ? (string) $source_item->url : '';
+		$xfn         = isset( $source_item->xfn ) ? (string) $source_item->xfn : '';
+		$url         = isset( $source_item->url ) ? (string) $source_item->url : '';
 
-	if ( 'post_type' === $type ) {
-		if ( function_exists( 'pll_is_translated_post_type' ) && pll_is_translated_post_type( $object ) ) {
-			if ( ! function_exists( 'pll_get_post' ) ) {
-				return false;
+		if ( 'post_type' === $type ) {
+			if ( function_exists( 'pll_is_translated_post_type' ) && pll_is_translated_post_type( $object ) ) {
+				if ( ! function_exists( 'pll_get_post' ) ) {
+					return false;
+				}
+
+				$translated_id = absint( pll_get_post( $object_id, $target_language ) );
+
+				if ( ! $translated_id ) {
+					return false;
+				}
+
+				if ( function_exists( 'get_post_status' ) && 'publish' !== get_post_status( $translated_id ) ) {
+					return false;
+				}
+
+				$source_post = get_post( $object_id );
+				$target_post = get_post( $translated_id );
+
+				if ( ! $source_post || ! $target_post ) {
+					return false;
+				}
+
+				$object_id = $translated_id;
+
+				// Automatically use translated title only when source menu label
+				// was not manually customized.
+				if ( $title === $source_post->post_title ) {
+					$title = $target_post->post_title;
+				}
 			}
+		} elseif ( 'taxonomy' === $type ) {
+			if ( function_exists( 'pll_is_translated_taxonomy' ) && pll_is_translated_taxonomy( $object ) ) {
+				if ( ! function_exists( 'pll_get_term' ) ) {
+					return false;
+				}
 
-			$translated_id = absint( pll_get_post( $object_id, $target_language ) );
+				$translated_id = absint( pll_get_term( $object_id, $target_language ) );
 
-			if ( ! $translated_id ) {
-				return false;
+				if ( ! $translated_id ) {
+					return false;
+				}
+
+				$source_term = get_term( $object_id, $object );
+				$target_term = get_term( $translated_id, $object );
+
+				if ( ! $source_term || is_wp_error( $source_term ) || ! $target_term || is_wp_error( $target_term ) ) {
+					return false;
+				}
+
+				$object_id = $translated_id;
+
+				if ( $title === $source_term->name ) {
+					$title = $target_term->name;
+				}
 			}
-
-			if ( function_exists( 'get_post_status' ) && 'publish' !== get_post_status( $translated_id ) ) {
-				return false;
+		} elseif ( 'custom' === $type ) {
+			if ( '#pll_switcher' !== $url && $this->is_home_url( $url, $source_language ) && function_exists( 'pll_home_url' ) ) {
+				$target_home = pll_home_url( $target_language );
+				if ( is_string( $target_home ) && '' !== $target_home ) {
+					$url = $target_home;
+				}
 			}
-
-			$source_post = get_post( $object_id );
-			$target_post = get_post( $translated_id );
-
-			if ( ! $source_post || ! $target_post ) {
-				return false;
-			}
-
-			$object_id = $translated_id;
-
-			// Automatically use translated title only when source menu label
-			// was not manually customized.
-			if ( $title === $source_post->post_title ) {
-				$title = $target_post->post_title;
-			}
+		} elseif ( 'post_type_archive' !== $type ) {
+			// Unknown menu item types are not copied automatically.
+			return false;
 		}
-	} elseif ( 'taxonomy' === $type ) {
-		if ( function_exists( 'pll_is_translated_taxonomy' ) && pll_is_translated_taxonomy( $object ) ) {
-			if ( ! function_exists( 'pll_get_term' ) ) {
-				return false;
-			}
 
-			$translated_id = absint( pll_get_term( $object_id, $target_language ) );
+		// Custom URLs are copied on first creation (home URLs localized). Existing target URLs
+		// are preserved by sync_menu_items().
+		$data = array(
+			'menu-item-object-id'   => absint( $object_id ),
+			'menu-item-object'      => sanitize_key( $object ),
+			'menu-item-parent-id'   => 0,
+			'menu-item-position'    => absint( $source_item->menu_order ),
+			'menu-item-type'        => sanitize_key( $type ),
+			'menu-item-title'       => wp_slash( $title ),
+			'menu-item-description' => wp_slash( $description ),
+			'menu-item-attr-title'  => wp_slash( $attr_title ),
+			'menu-item-target'      => sanitize_text_field( $target ),
+			'menu-item-classes'     => $classes,
+			'menu-item-xfn'         => sanitize_text_field( $xfn ),
+			'menu-item-status'      => 'publish',
+		);
 
-			if ( ! $translated_id ) {
-				return false;
-			}
-
-			$source_term = get_term( $object_id, $object );
-			$target_term = get_term( $translated_id, $object );
-
-			if ( ! $source_term || is_wp_error( $source_term ) || ! $target_term || is_wp_error( $target_term ) ) {
-				return false;
-			}
-
-			$object_id = $translated_id;
-
-			if ( $title === $source_term->name ) {
-				$title = $target_term->name;
-			}
+		if ( 'custom' === $type ) {
+			$data['menu-item-url'] = esc_url_raw( $url );
 		}
-	} elseif ( 'custom' === $type ) {
-		if ( '#pll_switcher' !== $url && $this->is_home_url( $url, $source_language ) && function_exists( 'pll_home_url' ) ) {
-			$target_home = pll_home_url( $target_language );
-			if ( is_string( $target_home ) && '' !== $target_home ) {
-				$url = $target_home;
-			}
-		}
-	} elseif ( 'post_type_archive' !== $type ) {
-		// Unknown menu item types are not copied automatically.
-		return false;
+
+		return $data;
 	}
-
-	// Custom URLs are copied on first creation (home URLs localized). Existing target URLs
-	// are preserved by sync_menu_items().
-	$data = array(
-		'menu-item-object-id'   => absint( $object_id ),
-		'menu-item-object'      => sanitize_key( $object ),
-		'menu-item-parent-id'   => 0,
-		'menu-item-position'    => absint( $source_item->menu_order ),
-		'menu-item-type'        => sanitize_key( $type ),
-		'menu-item-title'       => wp_slash( $title ),
-		'menu-item-description' => wp_slash( $description ),
-		'menu-item-attr-title'  => wp_slash( $attr_title ),
-		'menu-item-target'      => sanitize_text_field( $target ),
-		'menu-item-classes'     => $classes,
-		'menu-item-xfn'         => sanitize_text_field( $xfn ),
-		'menu-item-status'      => 'publish',
-	);
-
-	if ( 'custom' === $type ) {
-		$data['menu-item-url'] = esc_url_raw( $url );
-	}
-
-	return $data;
-}
 
 	/**
 	 * Copy Polylang language switcher configuration (`_pll_menu_item`) when syncing `#pll_switcher` items.
@@ -786,16 +731,16 @@ private function build_target_item_data( $source_item, string $source_language, 
 	 * @param \WP_Post $source_item    Source menu item object.
 	 * @return void
 	 */
-private function copy_pll_switcher_meta( int $source_item_id, int $target_item_id, $source_item ): void {
-	if ( ! isset( $source_item->url ) || '#pll_switcher' !== $source_item->url ) {
-		return;
-	}
+	private function copy_pll_switcher_meta( int $source_item_id, int $target_item_id, $source_item ): void {
+		if ( ! isset( $source_item->url ) || '#pll_switcher' !== $source_item->url ) {
+			return;
+		}
 
-	$pll_meta = get_post_meta( $source_item_id, '_pll_menu_item', true );
-	if ( is_array( $pll_meta ) ) {
-		update_post_meta( $target_item_id, '_pll_menu_item', $pll_meta );
+		$pll_meta = get_post_meta( $source_item_id, '_pll_menu_item', true );
+		if ( is_array( $pll_meta ) ) {
+			update_post_meta( $target_item_id, '_pll_menu_item', $pll_meta );
+		}
 	}
-}
 
 	/**
 	 * Return whether a URL matches either the site root or the source language home URL.
@@ -804,13 +749,13 @@ private function copy_pll_switcher_meta( int $source_item_id, int $target_item_i
 	 * @param string $source_language Source language slug.
 	 * @return bool
 	 */
-private function is_home_url( string $url, string $source_language ): bool {
-	if ( '' === $url ) {
-		return false;
-	}
+	private function is_home_url( string $url, string $source_language ): bool {
+		if ( '' === $url ) {
+			return false;
+		}
 
-	$candidates = array( untrailingslashit( (string) home_url( '/' ) ) );
-	if ( function_exists( 'pll_home_url' ) ) {
+		$candidates = array( untrailingslashit( (string) home_url( '/' ) ) );
+		if ( function_exists( 'pll_home_url' ) ) {
 			$lang_home = pll_home_url( $source_language );
 			if ( is_string( $lang_home ) && '' !== $lang_home ) {
 				$candidates[] = untrailingslashit( $lang_home );
@@ -844,17 +789,8 @@ private function is_home_url( string $url, string $source_language ): bool {
 						'terms'    => absint( $target_menu_id ),
 					),
 				),
-				'meta_query'             => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-					'relation' => 'AND',
-					array(
-						'key'   => self::ITEM_SOURCE_META,
-						'value' => (string) absint( $source_item_id ),
-					),
-					array(
-						'key'   => self::ITEM_MANAGED_META,
-						'value' => '1',
-					),
-				),
+				'meta_key'               => self::ITEM_SOURCE_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'             => (string) absint( $source_item_id ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 			)
 		);
 
