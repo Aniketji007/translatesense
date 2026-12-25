@@ -78,6 +78,19 @@ class Utils {
 	}
 
 	/**
+	 * Check whether Polylang navigation menu synchronization is enabled.
+	 * Defaults to false when not yet persisted.
+	 *
+	 * @return bool
+	 */
+	public static function is_menu_sync_enabled(): bool {
+		$settings = self::settings()->get_settings( array( 'menu_sync' ) );
+		return array_key_exists( 'menu_sync', $settings )
+			? (bool) filter_var( $settings['menu_sync'], FILTER_VALIDATE_BOOLEAN )
+			: false;
+	}
+
+	/**
 	 * Return setting instance.
 	 */
 	public static function settings(): Settings {

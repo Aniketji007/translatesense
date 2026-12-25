@@ -686,4 +686,272 @@ class Polylang_Bridge {
 
 		return $updated_count;
 	}
+
+	/**
+	 * Theme-registered navigation menu locations snapshotted prior to `admin_init`.
+	 *
+	 * @var array<string, string>|null
+	 */
+	private static $base_menu_locations = null;
+
+	/**
+	 * Verify that the Polylang helpers needed for menu synchronization are loaded.
+	 *
+	 * @return bool
+	 */
+	public static function is_menu_sync_ready(): bool {
+		return function_exists( 'pll_languages_list' )
+			&& function_exists( 'pll_default_language' )
+			&& function_exists( 'pll_get_post' )
+			&& function_exists( 'pll_get_term' );
+	}
+
+	/**
+	 * Store the active theme's registered menu locations before Polylang appends
+	 * per-language suffixes (`<location>___<lang>`) during `admin_init`.
+	 *
+	 * @return void
+	 */
+	public static function capture_nav_menu_locations(): void {
+		if ( ! function_exists( 'get_registered_nav_menus' ) ) {
+			return;
+		}
+
+		$menus = get_registered_nav_menus();
+		if ( is_array( $menus ) && ! empty( $menus ) ) {
+			self::$base_menu_locations = $menus;
+		}
+	}
+
+	/**
+	 * Return base theme nav menu locations as `[ slug => label ]`.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_nav_menu_locations(): array {
+		$has_snapshot = is_array( self::$base_menu_locations );
+		$source       = $has_snapshot
+			? self::$base_menu_locations
+			: ( function_exists( 'get_registered_nav_menus' ) ? get_registered_nav_menus() : array() );
+
+		if ( ! is_array( $source ) ) {
+			return array();
+		}
+
+		$clean = array();
+		foreach ( $source as $slug => $label ) {
+			$slug = (string) $slug;
+			if ( ! $has_snapshot ) {
+				$parts = explode( '___', $slug, 2 );
+				$slug  = $parts[0];
+			}
+
+			if ( '' !== $slug && ! isset( $clean[ $slug ] ) ) {
+				$clean[ $slug ] = (string) $label;
+			}
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Fetch Polylang's `nav_menus` map (`[ theme ][ location ][ lang ] => menu_id`)
+	 * across both legacy array options and Polylang 3.7+ `Options` objects.
+	 *
+	 * @return array
+	 */
+	public static function get_polylang_nav_menus(): array {
+		if ( function_exists( 'PLL' ) ) {
+			$pll = PLL();
+			if ( is_object( $pll ) && isset( $pll->options ) ) {
+				$opts = $pll->options;
+				if ( is_object( $opts ) && method_exists( $opts, 'get' ) ) {
+					$value = $opts->get( 'nav_menus' );
+					return is_array( $value ) ? $value : array();
+				}
+				if ( ( is_array( $opts ) || $opts instanceof \ArrayAccess ) && isset( $opts['nav_menus'] ) && is_array( $opts['nav_menus'] ) ) {
+					return $opts['nav_menus'];
+				}
+			}
+		}
+
+		$stored = get_option( 'polylang', array() );
+		return ( is_array( $stored ) && isset( $stored['nav_menus'] ) && is_array( $stored['nav_menus'] ) )
+			? $stored['nav_menus']
+			: array();
+	}
+
+	/**
+	 * Read the raw `nav_menu_locations` array stored in the active theme's `theme_mods`
+	 * option, excluding any Polylang language-suffixed keys.
+	 *
+	 * @param string $theme Active stylesheet slug.
+	 * @return array<string, int>
+	 */
+	private static function get_raw_theme_menu_locations( string $theme ): array {
+		$mods = get_option( 'theme_mods_' . $theme );
+		if ( ! is_array( $mods ) || empty( $mods['nav_menu_locations'] ) || ! is_array( $mods['nav_menu_locations'] ) ) {
+			return array();
+		}
+
+		$result = array();
+		foreach ( $mods['nav_menu_locations'] as $location => $raw_id ) {
+			$location = (string) $location;
+			if ( false !== strpos( $location, '___' ) ) {
+				continue;
+			}
+			$result[ $location ] = is_scalar( $raw_id ) ? absint( $raw_id ) : 0;
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Resolve the existing menu ID assigned to a theme location for a language.
+	 *
+	 * Checks Polylang's option map first, then the active theme's raw `theme_mods`
+	 * for the default language only. Returns `0` for unassigned or deleted menus.
+	 *
+	 * @param string $location Theme location slug.
+	 * @param string $lang     Language slug.
+	 * @return int
+	 */
+	public static function get_nav_menu_id_for_location( string $location, string $lang ): int {
+		$theme = get_option( 'stylesheet' );
+		if ( '' === $location || '' === $lang || ! is_string( $theme ) || '' === $theme ) {
+			return 0;
+		}
+
+		$nav_menus = self::get_polylang_nav_menus();
+		$raw_id    = $nav_menus[ $theme ][ $location ][ $lang ] ?? 0;
+		$menu_id   = is_scalar( $raw_id ) ? absint( $raw_id ) : 0;
+
+		if ( ! $menu_id && sanitize_key( (string) self::get_default_language() ) === sanitize_key( $lang ) ) {
+			$theme_locs = self::get_raw_theme_menu_locations( $theme );
+			$menu_id    = $theme_locs[ $location ] ?? 0;
+		}
+
+		if ( $menu_id && ! ( wp_get_nav_menu_object( $menu_id ) instanceof \WP_Term ) ) {
+			return 0;
+		}
+
+		return $menu_id;
+	}
+
+	/**
+	 * List every `(location, lang)` pair currently mapped to the given menu ID.
+	 *
+	 * @param int $menu_id Nav menu term ID.
+	 * @return array<int, array{location: string, lang: string}>
+	 */
+	public static function get_nav_menu_assignments( int $menu_id ): array {
+		$menu_id = absint( $menu_id );
+		$theme   = get_option( 'stylesheet' );
+		if ( ! $menu_id || ! is_string( $theme ) || '' === $theme ) {
+			return array();
+		}
+
+		$indexed   = array();
+		$nav_menus = self::get_polylang_nav_menus();
+
+		foreach ( ( $nav_menus[ $theme ] ?? array() ) as $location => $per_lang ) {
+			if ( ! is_array( $per_lang ) ) {
+				continue;
+			}
+			foreach ( $per_lang as $lang => $raw_id ) {
+				if ( ( is_scalar( $raw_id ) ? absint( $raw_id ) : 0 ) === $menu_id ) {
+					$lang_key                               = sanitize_key( (string) $lang );
+					$indexed[ $location . '|' . $lang_key ] = array(
+						'location' => (string) $location,
+						'lang'     => $lang_key,
+					);
+				}
+			}
+		}
+
+		$default_lang = sanitize_key( (string) self::get_default_language() );
+		if ( '' !== $default_lang ) {
+			foreach ( self::get_raw_theme_menu_locations( $theme ) as $location => $assigned_id ) {
+				if ( $assigned_id === $menu_id ) {
+					$indexed[ $location . '|' . $default_lang ] = array(
+						'location' => $location,
+						'lang'     => $default_lang,
+					);
+				}
+			}
+		}
+
+		return array_values( $indexed );
+	}
+
+	/**
+	 * Check whether a menu is currently bound to any active-theme location in Polylang.
+	 *
+	 * @param int $menu_id Nav menu term ID.
+	 * @return bool
+	 */
+	public static function is_nav_menu_assigned( int $menu_id ): bool {
+		return ! empty( self::get_nav_menu_assignments( $menu_id ) );
+	}
+
+	/**
+	 * Bind a nav menu ID to a Polylang location/language slot (and raw `theme_mods`
+	 * when targeting the default language).
+	 *
+	 * @param string $location Theme location slug.
+	 * @param string $lang     Language slug.
+	 * @param int    $menu_id  Nav menu term ID.
+	 * @return bool
+	 */
+	public static function assign_nav_menu_location( string $location, string $lang, int $menu_id ): bool {
+		$menu_id = absint( $menu_id );
+		$lang    = sanitize_key( $lang );
+		$theme   = get_option( 'stylesheet' );
+
+		if ( '' === $location || '' === $lang || ! $menu_id || ! is_string( $theme ) || '' === $theme ) {
+			return false;
+		}
+
+		$nav_menus = self::get_polylang_nav_menus();
+		if ( ! isset( $nav_menus[ $theme ] ) || ! is_array( $nav_menus[ $theme ] ) ) {
+			$nav_menus[ $theme ] = array();
+		}
+		if ( ! isset( $nav_menus[ $theme ][ $location ] ) || ! is_array( $nav_menus[ $theme ][ $location ] ) ) {
+			$nav_menus[ $theme ][ $location ] = array();
+		}
+		$nav_menus[ $theme ][ $location ][ $lang ] = $menu_id;
+
+		$saved = false;
+		if ( function_exists( 'PLL' ) ) {
+			$pll = PLL();
+			if ( is_object( $pll ) && isset( $pll->options ) && is_object( $pll->options ) && method_exists( $pll->options, 'set' ) ) {
+				$res = $pll->options->set( 'nav_menus', $nav_menus );
+				if ( ! is_wp_error( $res ) || empty( $res->errors ) ) {
+					$saved = true;
+					if ( method_exists( $pll->options, 'save' ) ) {
+						$pll->options->save();
+					}
+				}
+			}
+		}
+
+		if ( ! $saved ) {
+			$stored              = get_option( 'polylang', array() );
+			$stored              = is_array( $stored ) ? $stored : array();
+			$stored['nav_menus'] = $nav_menus;
+			$saved               = update_option( 'polylang', $stored );
+		}
+
+		if ( sanitize_key( (string) self::get_default_language() ) === $lang ) {
+			$mods = get_option( 'theme_mods_' . $theme );
+			$mods = is_array( $mods ) ? $mods : array();
+			if ( ! isset( $mods['nav_menu_locations'] ) || ! is_array( $mods['nav_menu_locations'] ) ) {
+				$mods['nav_menu_locations'] = array();
+			}
+			$mods['nav_menu_locations'][ $location ] = $menu_id;
+			update_option( 'theme_mods_' . $theme, $mods );
+		}
+
+		return (bool) $saved;
+	}
 }
