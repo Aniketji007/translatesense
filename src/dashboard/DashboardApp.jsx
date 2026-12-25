@@ -407,7 +407,9 @@ export function DashboardApp() {
         {/* Right Sidebar */}
         <RightSidebar
           stats={stats}
+          loading={settingsLoading}
           docsUrl={localizedData.docsUrl}
+          siteUrl={siteBaseUrl}
         />
       </div>
 
