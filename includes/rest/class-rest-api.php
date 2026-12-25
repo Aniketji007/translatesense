@@ -24,6 +24,8 @@ use TranslateSense\Includes\Admin\Editor_Integration;
 use TranslateSense\Includes\Admin\Admin_Menu;
 use TranslateSense\Includes\AI\Ai_Connector_Bridge;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
+use TranslateSense\Includes\Integrations\Polylang\Polylang_Strings;
+use TranslateSense\Includes\Integrations\Polylang\Polylang_String_Discovery;
 use TranslateSense\Includes\Bulk\Bulk_Process;
 use TranslateSense\Includes\Translation\Statics;
 use TranslateSense\Includes\Content\Processor\Block_Processor;
@@ -282,32 +284,47 @@ class Rest_Api {
 				'callback'            => array( __CLASS__, 'update_settings' ),
 				'permission_callback' => array( __CLASS__, 'permission_update_settings' ),
 				'args'                => array(
-					'provider'            => array(
+					'provider'                    => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
-					'openai_api_key'      => array(
+					'openai_api_key'              => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'gemini_api_key'      => array(
+					'gemini_api_key'              => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'openai_model'        => array(
+					'deepseek_api_key'            => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'gemini_model'        => array(
+					'openai_model'                => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_text_field',
 					),
-					'enabled_providers'   => array(
+					'gemini_model'                => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'deepseek_model'              => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'claude_model'                => array(
+						'required'          => false,
+						'type'              => 'string',
+						'sanitize_callback' => 'sanitize_text_field',
+					),
+					'enabled_providers'           => array(
 						'required'          => false,
 						'type'              => 'array',
 						'items'             => array(
@@ -317,42 +334,57 @@ class Rest_Api {
 							return is_array( $value ) ? array_map( 'sanitize_key', $value ) : array();
 						},
 					),
-					'batch_size'          => array(
+					'response_timeout'            => array(
 						'required'          => false,
 						'type'              => 'integer',
 						'sanitize_callback' => 'absint',
 					),
-					'response_timeout'    => array(
+					'max_tokens'                  => array(
 						'required'          => false,
 						'type'              => 'integer',
 						'sanitize_callback' => 'absint',
 					),
-					'max_tokens'          => array(
-						'required'          => false,
-						'type'              => 'integer',
-						'sanitize_callback' => 'absint',
-					),
-					'temperature'         => array(
+					'temperature'                 => array(
 						'required'          => false,
 						'type'              => 'number',
 						'validate_callback' => static function ( $value ) {
 							return is_numeric( $value );
 						},
 					),
-					'translation_context' => array(
+					'translation_context'         => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_textarea_field',
 					),
-					'slug_translation'    => array(
+					'slug_translation'            => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
 					),
-					'post_status'         => array(
+					'post_status'                 => array(
 						'required'          => false,
 						'type'              => 'string',
 						'sanitize_callback' => 'sanitize_key',
+					),
+					'enable_string_translation'   => array(
+						'required'          => false,
+						'type'              => 'boolean',
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+					'admin_string_translation'    => array(
+						'required'          => false,
+						'type'              => 'boolean',
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+					'frontend_string_translation' => array(
+						'required'          => false,
+						'type'              => 'boolean',
+						'sanitize_callback' => 'rest_sanitize_boolean',
+					),
+					'menu_sync'                   => array(
+						'required'          => false,
+						'type'              => 'boolean',
+						'sanitize_callback' => 'rest_sanitize_boolean',
 					),
 				),
 			)
@@ -921,6 +953,162 @@ class Rest_Api {
 				),
 			)
 		);
+
+		if ( Utils::is_string_translation_enabled() ) {
+			/*
+			* 12c. Retrieve registered Polylang existing strings by scope.
+			*/
+			register_rest_route(
+				self::NAMESPACE,
+				'/pll-strings/retrieve',
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( __CLASS__, 'pll_strings_retrieve' ),
+					'permission_callback' => array( __CLASS__, 'permission_pll_strings_access' ),
+					'args'                => array(
+						'scope'            => array(
+							'required'          => true,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_key',
+							'validate_callback' => static function ( $value ) {
+								return in_array( sanitize_key( (string) $value ), Polylang_Strings::SUPPORTED_SCOPES, true );
+							},
+						),
+						'target_languages' => array(
+							'required'          => true,
+							'type'              => 'array',
+							'validate_callback' => static function ( $value ) {
+								return is_array( $value ) && ! empty( $value );
+							},
+						),
+					),
+				)
+			);
+
+			/*
+			* 12d. Translate registered Polylang existing strings.
+			*/
+			register_rest_route(
+				self::NAMESPACE,
+				'/pll-strings/translate',
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( __CLASS__, 'pll_strings_translate' ),
+					'permission_callback' => array( __CLASS__, 'permission_pll_strings_translate' ),
+					'args'                => array(
+						'keys'        => array(
+							'required'          => true,
+							'type'              => 'array',
+							'validate_callback' => static function ( $value ) {
+								return is_array( $value ) && ! empty( $value ) && count( $value ) <= 100;
+							},
+						),
+						'target_lang' => array(
+							'required'          => true,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_key',
+							'validate_callback' => static function ( $value ) {
+								return '' !== sanitize_key( (string) $value );
+							},
+						),
+						'source_lang' => array(
+							'required'          => false,
+							'type'              => 'string',
+							'default'           => '',
+							'sanitize_callback' => 'sanitize_key',
+						),
+						'provider'    => array(
+							'required'          => true,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_key',
+							'validate_callback' => static function ( $value ) {
+								return '' !== sanitize_key( (string) $value );
+							},
+						),
+					),
+				)
+			);
+
+			/*
+			* 12e. Save translated Polylang existing strings via Polylang API.
+			*/
+			register_rest_route(
+				self::NAMESPACE,
+				'/pll-strings/save',
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( __CLASS__, 'pll_strings_save' ),
+					'permission_callback' => array( __CLASS__, 'permission_pll_strings_access' ),
+					'args'                => array(
+						'translations' => array(
+							'required'          => true,
+							'type'              => 'object',
+							'validate_callback' => static function ( $value ) {
+								return is_array( $value ) && ! empty( $value );
+							},
+						),
+					),
+				)
+			);
+
+			/*
+			* 12f. Polylang string discovery: list installed plugins & themes.
+			*/
+			register_rest_route(
+				self::NAMESPACE,
+				'/pll-strings/discover/sources',
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( __CLASS__, 'pll_strings_discover_sources' ),
+					'permission_callback' => array( __CLASS__, 'permission_pll_strings_discover' ),
+				)
+			);
+
+			/*
+			* 12g. Polylang string discovery: scan one selected source.
+			*/
+			register_rest_route(
+				self::NAMESPACE,
+				'/pll-strings/discover/scan',
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( __CLASS__, 'pll_strings_discover_scan' ),
+					'permission_callback' => array( __CLASS__, 'permission_pll_strings_discover' ),
+					'args'                => array(
+						'source_id' => array(
+							'required'          => true,
+							'type'              => 'string',
+							'sanitize_callback' => 'sanitize_text_field',
+							'validate_callback' => static function ( $value ) {
+								return is_string( $value ) && ( 0 === strpos( $value, 'plugin:' ) || 0 === strpos( $value, 'theme:' ) );
+							},
+						),
+					),
+				)
+			);
+
+			/*
+			* 12h. Polylang string discovery: register HMAC-verified candidates.
+			*/
+			register_rest_route(
+				self::NAMESPACE,
+				'/pll-strings/discover/register',
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( __CLASS__, 'pll_strings_discover_register' ),
+					'permission_callback' => array( __CLASS__, 'permission_pll_strings_discover' ),
+					'args'                => array(
+						'items' => array(
+							'required'          => true,
+							'type'              => 'array',
+							'validate_callback' => static function ( $value ) {
+								return is_array( $value ) && ! empty( $value ) && count( $value ) <= 5000;
+							},
+						),
+					),
+				)
+			);
+		}
 
 		/*
 		 * 13. Clear Gutenberg block process pending flag.
@@ -2260,12 +2448,12 @@ class Rest_Api {
 			}
 		}
 
-		// Provider validation: STRICTLY restricted to OpenAI and Gemini.
+		// Provider validation: STRICTLY restricted to server-side background providers.
 		foreach ( $rows as $row ) {
-			$provider = strtolower( (string) $row['provider'] );
-			if ( ! in_array( $provider, array( 'openai', 'gemini' ), true ) ) {
+			$provider = Utils::normalize_provider( (string) $row['provider'] );
+			if ( ! in_array( $provider, Utils::SERVER_PROVIDERS, true ) ) {
 				return self::permission_error(
-					__( 'Skip functionality is strictly restricted to OpenAI and Google Gemini background translations.', 'translatesense' ),
+					__( 'Skip functionality is strictly restricted to server-side background AI translations.', 'translatesense' ),
 					'rest_unsupported_provider',
 					403
 				);
@@ -3195,43 +3383,49 @@ class Rest_Api {
 
 		global $wpdb;
 
-		$settings = get_option(
-			'translatesense_settings',
-			array()
-		);
+		$raw_settings = Utils::settings()->get_settings();
+
+		$enabled_providers = Utils::get_enabled_providers();
 
 		$defaults = array(
-			'provider'            => '',
-			'openai_api_key'      => '',
-			'openai_model'        => 'gpt-4o-mini',
-			'gemini_api_key'      => '',
-			'gemini_model'        => 'gemini-3.5-flash-lite',
-			'enabled_providers'   => array(
-				'chrome_ai',
-				'openai',
-				'gemini',
-			),
-			'batch_size'          => 25,
-			'response_timeout'    => 30,
-			'max_tokens'          => 4096,
-			'temperature'         => 0.2,
-			'translation_context' => '',
-			'slug_translation'    => 'slug_translate',
-			'post_status'         => 'draft',
+			'provider'                    => '',
+			'openai_api_key'              => '',
+			'openai_model'                => 'gpt-4o-mini',
+			'gemini_api_key'              => '',
+			'gemini_model'                => 'gemini-3.5-flash-lite',
+			'deepseek_api_key'            => '',
+			'deepseek_model'              => 'deepseek-chat',
+			'claude_model'                => '',
+			'response_timeout'            => 60,
+			'max_tokens'                  => 500,
+			'temperature'                 => 0.2,
+			'translation_context'         => '',
+			'slug_translation'            => 'slug_translate',
+			'post_status'                 => 'draft',
+			'enable_string_translation'   => true,
+			'admin_string_translation'    => false,
+			'frontend_string_translation' => false,
+			'menu_sync'                   => false,
 		);
 
 		$settings = wp_parse_args(
-			$settings,
+			$raw_settings,
 			$defaults
 		);
 
 		unset( $settings['custom_prompt'], $settings['default_prompt'] );
 
-		$settings['slug_translation'] = Utils::get_slug_translation( $settings );
+		$settings['enabled_providers'] = $enabled_providers;
+		$settings['slug_translation']  = Utils::get_slug_translation( $settings );
 
 		$settings['post_status'] = ( isset( $settings['post_status'] ) && in_array( sanitize_key( (string) $settings['post_status'] ), array( 'publish', 'draft' ), true ) )
 			? sanitize_key( (string) $settings['post_status'] )
 			: 'draft';
+
+		$settings['enable_string_translation']   = array_key_exists( 'enable_string_translation', $raw_settings ) ? ! empty( $raw_settings['enable_string_translation'] ) : true;
+		$settings['admin_string_translation']    = ! empty( $raw_settings['admin_string_translation'] );
+		$settings['frontend_string_translation'] = ! empty( $raw_settings['frontend_string_translation'] );
+		$settings['menu_sync']                   = ! empty( $raw_settings['menu_sync'] );
 
 		$languages = Polylang_Bridge::get_languages();
 
@@ -3265,7 +3459,7 @@ class Rest_Api {
 
 		$response_settings = $settings;
 
-		foreach ( array( 'openai_api_key', 'gemini_api_key' ) as $secret_key ) {
+		foreach ( array( 'openai_api_key', 'gemini_api_key', 'deepseek_api_key' ) as $secret_key ) {
 			$response_settings[ $secret_key ] = self::mask_api_key( ! empty( $settings[ $secret_key ] ) ? (string) $settings[ $secret_key ] : '' );
 		}
 
@@ -3312,10 +3506,8 @@ class Rest_Api {
 			);
 		}
 
-		$current = get_option(
-			'translatesense_settings',
-			array()
-		);
+		$settings_manager = Utils::settings();
+		$current          = $settings_manager->get_settings();
 
 		$updated = self::sanitize_settings( $params, $current );
 
@@ -3326,10 +3518,7 @@ class Rest_Api {
 			return $updated;
 		}
 
-		update_option(
-			'translatesense_settings',
-			$updated
-		);
+		$settings_manager->update_settings( $updated, null, true );
 
 		$bridge = Ai_Connector_Bridge::get_instance();
 
@@ -3349,9 +3538,10 @@ class Rest_Api {
 			);
 		}
 
-		$response_settings = $updated;
+		$response_settings                      = $updated;
+		$response_settings['enabled_providers'] = Utils::get_enabled_providers( $updated );
 
-		foreach ( array( 'openai_api_key', 'gemini_api_key' ) as $secret_key ) {
+		foreach ( array( 'openai_api_key', 'gemini_api_key', 'deepseek_api_key' ) as $secret_key ) {
 			$response_settings[ $secret_key ]          = self::mask_api_key( ! empty( $updated[ $secret_key ] ) ? (string) $updated[ $secret_key ] : '' );
 			$response_settings[ 'has_' . $secret_key ] = ! empty( $updated[ $secret_key ] );
 		}
@@ -3472,7 +3662,7 @@ class Rest_Api {
 
 		$bridge = Ai_Connector_Bridge::get_instance();
 
-		foreach ( array( 'openai_api_key', 'gemini_api_key' ) as $key ) {
+		foreach ( array( 'openai_api_key', 'gemini_api_key', 'deepseek_api_key' ) as $key ) {
 			if ( ! isset( $input[ $key ] ) ) {
 				continue;
 			}
@@ -3533,18 +3723,14 @@ class Rest_Api {
 			}
 		}
 
-		foreach ( array( 'openai_model', 'gemini_model' ) as $key ) {
+		foreach ( array( 'openai_model', 'gemini_model', 'deepseek_model', 'claude_model' ) as $key ) {
 			if ( isset( $input[ $key ] ) ) {
 				$updated[ $key ] = sanitize_text_field( $input[ $key ] );
 			}
 		}
 
 		if ( isset( $input['enabled_providers'] ) && is_array( $input['enabled_providers'] ) ) {
-			$updated['enabled_providers'] = array_values( array_unique( array_filter( array_map( 'sanitize_key', $input['enabled_providers'] ) ) ) );
-		}
-
-		if ( isset( $input['batch_size'] ) ) {
-			$updated['batch_size'] = max( 1, min( 500, absint( $input['batch_size'] ) ) );
+			$updated['enabled_providers'] = Utils::format_enabled_providers_map( $input['enabled_providers'] );
 		}
 
 		if ( isset( $input['response_timeout'] ) ) {
@@ -3552,7 +3738,7 @@ class Rest_Api {
 		}
 
 		if ( isset( $input['max_tokens'] ) ) {
-			$updated['max_tokens'] = max( 1, min( 100000, absint( $input['max_tokens'] ) ) );
+			$updated['max_tokens'] = max( 1, min( 10000, absint( $input['max_tokens'] ) ) );
 		}
 
 		if ( isset( $input['temperature'] ) ) {
@@ -3573,6 +3759,22 @@ class Rest_Api {
 			$allowed_post_status    = array( 'publish', 'draft' );
 			$val                    = sanitize_key( (string) $input['post_status'] );
 			$updated['post_status'] = in_array( $val, $allowed_post_status, true ) ? $val : 'draft';
+		}
+
+		if ( isset( $input['enable_string_translation'] ) ) {
+			$updated['enable_string_translation'] = (bool) rest_sanitize_boolean( $input['enable_string_translation'] );
+		}
+
+		if ( isset( $input['admin_string_translation'] ) ) {
+			$updated['admin_string_translation'] = (bool) rest_sanitize_boolean( $input['admin_string_translation'] );
+		}
+
+		if ( isset( $input['frontend_string_translation'] ) ) {
+			$updated['frontend_string_translation'] = (bool) rest_sanitize_boolean( $input['frontend_string_translation'] );
+		}
+
+		if ( isset( $input['menu_sync'] ) ) {
+			$updated['menu_sync'] = (bool) rest_sanitize_boolean( $input['menu_sync'] );
 		}
 
 		return $updated;
@@ -3947,12 +4149,6 @@ class Rest_Api {
 			}
 		}
 
-		$in_memory_translations = isset(
-			$params['in_memory_translations']
-		)
-			? $params['in_memory_translations']
-			: array();
-
 		if ( ! $post_id || empty( $target_lang ) ) {
 			return new WP_Error(
 				'invalid_params',
@@ -3973,6 +4169,8 @@ class Rest_Api {
 				array( 'status' => 400 )
 			);
 		}
+
+		$in_memory_translations = isset( $params['in_memory_translations'] ) ? $params['in_memory_translations'] : array();
 
 		$normalized_translations = self::parse_translation_payload( $in_memory_translations, true );
 		if ( is_wp_error( $normalized_translations ) ) {
@@ -4015,6 +4213,9 @@ class Rest_Api {
 				);
 			}
 		}
+
+		// sync_warnings is kept in Base_Builder::translate_post() for the background.
+		unset( $result['sync_warnings'] );
 
 		return rest_ensure_response( $result );
 	}
@@ -4399,6 +4600,25 @@ class Rest_Api {
 					Block_Processor::mark_process_pending( $target_post_id );
 				}
 			}
+		}
+
+		if ( isset( $job->batch_id ) && isset( $clean_data['status'], $clean_data['progress_status'] ) && 'cancelled' === $clean_data['status'] && 'Cancelled by user' === $clean_data['progress_status'] ) {
+			$update_status = Bulk_Process::update_batch_status(
+				$job->batch_id,
+				$clean_data['status'],
+				$clean_data['progress_status']
+			);
+
+			if ( is_wp_error( $update_status ) ) {
+				return $update_status;
+			}
+
+			return rest_ensure_response(
+				array(
+					'success' => (bool) $update_status,
+					'job_id'  => $job_id,
+				)
+			);
 		}
 
 		$updated = Bulk_Process::update_job(
@@ -5252,5 +5472,206 @@ class Rest_Api {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Permission: POST /pll-strings/retrieve and POST /pll-strings/save.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return true|WP_Error
+	 */
+	public static function permission_pll_strings_access( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by callback signature.
+		if ( ! is_user_logged_in() || ! Polylang_Bridge::is_polylang_active() || ! current_user_can( 'manage_options' ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to access Polylang strings.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		if ( empty( Polylang_Strings::get_allowed_translator_language_slugs() ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to translate Polylang strings.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Retrieve registered Polylang strings and existing translations by scope.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function pll_strings_retrieve( WP_REST_Request $request ) {
+		$params           = $request->get_json_params();
+		$scope            = sanitize_key( (string) $request->get_param( 'scope' ) );
+		$target_languages = ( is_array( $params ) && isset( $params['target_languages'] ) && is_array( $params['target_languages'] ) )
+			? $params['target_languages']
+			: (array) $request->get_param( 'target_languages' );
+
+		$result = Polylang_Strings::retrieve_strings( $scope, $target_languages );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Permission: POST /pll-strings/translate.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return true|WP_Error
+	 */
+	public static function permission_pll_strings_translate( WP_REST_Request $request ) {
+		if ( ! is_user_logged_in() || ! Polylang_Bridge::is_polylang_active() || ! current_user_can( 'manage_options' ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to translate Polylang strings.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		$target_lang   = sanitize_key( (string) $request->get_param( 'target_lang' ) );
+		$allowed_slugs = Polylang_Strings::get_allowed_translator_language_slugs();
+		if ( '' === $target_lang || ! in_array( $target_lang, $allowed_slugs, true ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to translate strings into this language.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * Translate registered Polylang strings by key.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function pll_strings_translate( WP_REST_Request $request ) {
+		$keys        = (array) $request->get_param( 'keys' );
+		$target_lang = sanitize_key( (string) $request->get_param( 'target_lang' ) );
+		$source_lang = sanitize_key( (string) $request->get_param( 'source_lang' ) );
+		$provider    = sanitize_key( (string) $request->get_param( 'provider' ) );
+
+		if ( '' === $source_lang ) {
+			$source_lang = sanitize_key( (string) Polylang_Bridge::get_default_language() );
+		}
+
+		$result = Polylang_Strings::translate_strings( $keys, $source_lang, $target_lang, $provider );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Save edited Polylang string translations via Polylang's PLL_MO API.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function pll_strings_save( WP_REST_Request $request ) {
+		$params       = $request->get_json_params();
+		$translations = ( is_array( $params ) && isset( $params['translations'] ) && is_array( $params['translations'] ) )
+			? $params['translations']
+			: array();
+
+		$result = Polylang_Strings::save_translations( $translations );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Permission: /pll-strings/discover/* routes.
+	 *
+	 * Requires an authenticated administrator with Polylang active and translator access.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return true|WP_Error
+	 */
+	public static function permission_pll_strings_discover( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by callback signature.
+		if ( ! is_user_logged_in() || ! Polylang_Bridge::is_polylang_active() || ! current_user_can( 'manage_options' ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to discover or register Polylang strings.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		if ( is_multisite() && ! is_super_admin() ) {
+			return self::permission_error(
+				__( 'Only network administrators can scan plugin and theme source files.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		if ( empty( Polylang_Strings::get_allowed_translator_language_slugs() ) ) {
+			return self::permission_error(
+				__( 'You are not allowed to manage Polylang strings.', 'translatesense' ),
+				'rest_forbidden',
+				403
+			);
+		}
+
+		return true;
+	}
+
+	/**
+	 * List installed plugins and themes eligible for string discovery.
+	 *
+	 * @return \WP_REST_Response
+	 */
+	public static function pll_strings_discover_sources() {
+		return rest_ensure_response( Polylang_String_Discovery::get_sources() );
+	}
+
+	/**
+	 * Scan a single server-validated plugin or theme source.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function pll_strings_discover_scan( WP_REST_Request $request ) {
+		$source_id = (string) $request->get_param( 'source_id' );
+
+		$result = Polylang_String_Discovery::scan_source( $source_id );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
+	}
+
+	/**
+	 * Register selected HMAC-verified candidate items with Polylang.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public static function pll_strings_discover_register( WP_REST_Request $request ) {
+		$params = $request->get_json_params();
+		$items  = ( is_array( $params ) && isset( $params['items'] ) && is_array( $params['items'] ) )
+			? $params['items']
+			: array();
+
+		$result = Polylang_String_Discovery::register_selected( $items );
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response( $result );
 	}
 }

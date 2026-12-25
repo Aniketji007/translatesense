@@ -243,8 +243,8 @@
 
 .ts-circle-spinner,
 .ts-spinner-circle {
-  width: 18.2px;
-  height: 18.2px;
+  width: 14.2px;
+  height: 14.2px;
   border: 2px solid rgba(0, 0, 0, 0.15);
   border-top-color: currentColor;
   border-radius: 50%;
@@ -503,7 +503,7 @@
     transform 0.22s cubic-bezier(0.16, 1, 0.3, 1) 0.04s,
     visibility 0.22s;
 
-  > .ts-modal-container {
+  >.ts-modal-container {
     pointer-events: auto;
   }
 
@@ -514,7 +514,7 @@
     pointer-events: none;
     transition-delay: 0s;
 
-    > .ts-modal-container {
+    >.ts-modal-container {
       pointer-events: none;
     }
   }
@@ -639,7 +639,7 @@
   }
 }
 
-.ts-modal-overlay > .ts-alert-popup {
+.ts-modal-overlay>.ts-alert-popup {
   position: absolute;
   top: 50%;
   left: 50%;
@@ -673,7 +673,7 @@
     }
   }
 
-  .ts-modal-overlay > .ts-alert-popup {
+  .ts-modal-overlay>.ts-alert-popup {
     width: calc(100% - 32px);
   }
 }

@@ -9,6 +9,8 @@
 
 namespace TranslateSense\Includes\Admin\Feedback;
 
+use TranslateSense\Includes\Helper\Utils;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -360,7 +362,7 @@ if ( ! class_exists( __NAMESPACE__ . '\Feedback_Form' ) ) {
 											?>
 
 											<a
-												href="<?php echo esc_url( 'https://dragwyb.com/privacy-policy/' ); ?>"
+												href="<?php echo esc_url( Utils::add_utm( ( defined( 'TRANSLATESENSE_SITE_URL' ) ? TRANSLATESENSE_SITE_URL : 'https://dragwyb.com/' ) . 'privacy-policy/', 'translatesense', 'feedback_modal', 'privacy_policy' ) ); ?>"
 												target="_blank"
 												rel="noopener noreferrer"
 											>

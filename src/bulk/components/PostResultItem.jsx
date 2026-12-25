@@ -32,6 +32,7 @@ export function PostResultItem({
   let compCount = 0;
   let failCount = 0;
   let runCount = 0;
+  let retryCount = 0;
   let pendCount = 0;
   let skipCount = 0;
 
@@ -43,6 +44,8 @@ export function PostResultItem({
       failCount++;
     } else if (t.status === 'skipped') {
       skipCount++;
+    } else if (t.isRetrying) {
+      retryCount++;
     } else if (t.status === 'running' || t.status === 'processing' || t.status === 'cancelling') {
       runCount++;
     } else {
@@ -50,10 +53,10 @@ export function PostResultItem({
     }
   });
 
-  // Skip button strictly visible in background monitor mode for OpenAI/Gemini with pending/running items
+  // Skip button strictly visible in background monitor mode for OpenAI/Gemini with pending/running/retrying items
   // AND only when progress session context allows skip (existing_queue sessions)
-  const isEligibleProvider = provider === 'openai' || provider === 'gemini';
-  const hasActiveJobs = runCount > 0 || pendCount > 0;
+  const isEligibleProvider = ['openai', 'gemini', 'deepseek', 'claude'].includes(provider);
+  const hasActiveJobs = runCount > 0 || pendCount > 0 || retryCount > 0;
   const showSkipBtn = Boolean(canSkip) && isBackgroundMode && isEligibleProvider && hasActiveJobs;
 
   const handleSkipClick = (e) => {
@@ -83,17 +86,27 @@ export function PostResultItem({
               type="button"
               className="ts-post-skip-btn button button-small"
               onClick={handleSkipClick}
-              title={sprintf( /* translators: %s: Item singular. */ __( 'Skip remaining translations for this %s', 'translatesense' ), itemSingular )}
+              title={sprintf( /* translators: %s: Item singular. */ __('Skip remaining translations for this %s', 'translatesense'), itemSingular)}
             >
-              { __( 'Skip Translations', 'translatesense' ) }
+              {__('Skip Translations', 'translatesense')}
             </button>
+          )}
+
+          {retryCount > 0 && (
+            <span className="ts-post-status-pill retrying">
+              {sprintf(
+                /* translators: %s: Number of retrying translations. */
+                __('Retrying (%s)', 'translatesense'),
+                retryCount
+              )}
+            </span>
           )}
 
           {failCount > 0 && (
             <span className="ts-post-status-pill failed">
               {sprintf(
                 /* translators: %s: Number of failed translations. */
-                __( 'Failed (%s)', 'translatesense' ),
+                __('Failed (%s)', 'translatesense'),
                 failCount
               )}
             </span>
@@ -115,8 +128,8 @@ export function PostResultItem({
                   translations[k]?.error === 'no_language' ||
                   translations[k]?.progressStatus === 'No Language'
               )
-                ? __( 'No Language', 'translatesense' )
-                : __( 'Skipped', 'translatesense' )}
+                ? __('No Language', 'translatesense')
+                : __('Skipped', 'translatesense')}
             </span>
           )}
 
@@ -139,7 +152,9 @@ export function PostResultItem({
             const isFail = trans.status === 'failed';
             const isSkipped = trans.status === 'skipped';
             const isCancelling = trans.status === 'cancelling';
-            const isRunning = trans.status === 'running' || trans.status === 'processing';
+            const isRetrying = Boolean(trans.isRetrying);
+            const isRetryRunning = isRetrying && trans.retryState === 'running';
+            const isRunning = !isRetrying && (trans.status === 'running' || trans.status === 'processing');
 
             const editUrl = trans.editUrl && '' !== trans.editUrl ? trans.editUrl : '';
             const viewUrl = trans.viewUrl && '' !== trans.viewUrl ? trans.viewUrl : ''
@@ -147,10 +162,10 @@ export function PostResultItem({
             const isUnsupported =
               trans.error &&
               trans.error.toLowerCase().includes('not supported');
-            const failText = isUnsupported ? __( 'Language not supported', 'translatesense' ) : __( 'Failed', 'translatesense' );
+            const failText = isUnsupported ? __('Language not supported', 'translatesense') : __('Failed', 'translatesense');
 
             return (
-              <div key={langSlug} className={`ts-translation-item ${trans.status}`}>
+              <div key={langSlug} className={`ts-translation-item ${isRetrying ? 'retrying' : trans.status}`}>
                 <div className="ts-trans-lang-col">
                   {flagInfo.hasFlag ? (
                     <img src={flagInfo.flagUrl} alt="" className="ts-lang-flag-img" />
@@ -173,25 +188,25 @@ export function PostResultItem({
                         onClick={() =>
                           onErrorDetail &&
                           onErrorDetail({
-                            title: sprintf( /* translators: %1$s: Name, %2$s: Code. */ __( '%1$s (%2$s) — Already Exists', 'translatesense' ), flagInfo.name, flagInfo.code ),
+                            title: sprintf( /* translators: %1$s: Name, %2$s: Code. */ __('%1$s (%2$s) — Already Exists', 'translatesense'), flagInfo.name, flagInfo.code),
                             message: trans.error,
                             icon: flagInfo.hasFlag ? (
                               <img src={flagInfo.flagUrl} alt="" className="ts-lang-flag-img" />
                             ) : null
                           })
                         }
-                        title={ __( 'Click to view details', 'translatesense' ) }
+                        title={__('Click to view details', 'translatesense')}
                       >
-                        <span className="dashicons dashicons-warning" /> { __( 'Already exist In Trash', 'translatesense' ) }
+                        <span className="dashicons dashicons-warning" /> {__('Already exist In Trash', 'translatesense')}
                       </button>
                     ) : (
                       <span className="ts-row-status already-exists">
-                        <span className="dashicons dashicons-yes-alt" /> { __( 'Already exist', 'translatesense' ) }
+                        <span className="dashicons dashicons-yes-alt" /> {__('Already exist', 'translatesense')}
                       </span>
                     )
                   ) : trans.status === 'completed' ? (
                     <span className="ts-row-status completed">
-                      <span className="dashicons dashicons-yes-alt" /> { __( 'Completed', 'translatesense' ) }
+                      <span className="dashicons dashicons-yes-alt" /> {__('Completed', 'translatesense')}
                     </span>
                   ) : isSkipped ? (
                     trans.error === 'no_language' || trans.progressStatus === 'No Language' ? (
@@ -205,29 +220,29 @@ export function PostResultItem({
                           if (onErrorDetail) {
                             onErrorDetail({
                               type: 'no_language',
-                              title: __( 'Language Not Assigned', 'translatesense' ),
+                              title: __('Language Not Assigned', 'translatesense'),
                               subtitle: `${flagInfo.name} (${flagInfo.code}) — ${displayTitle || postTitle}`,
-                              heading: sprintf( /* translators: 1: Target label, 2: Plugin brand name. */ __( 'This %1$s doesn\'t have a language assigned in %2$s.', 'translatesense' ), targetLabel, 'Polylang' ),
-                              message: __( 'Assign a language before translating it. Open the editor to select the default language or choose another language.', 'translatesense' ),
-                              stepTip: __( 'After assigning a language, click Translate Again in the progress modal to translate only failed items.', 'translatesense' ),
+                              heading: sprintf( /* translators: 1: Target label, 2: Plugin brand name. */ __('This %1$s doesn\'t have a language assigned in %2$s.', 'translatesense'), targetLabel, 'Polylang'),
+                              message: __('Assign a language before translating it. Open the editor to select the default language or choose another language.', 'translatesense'),
+                              stepTip: __('After assigning a language, click Translate Again in the progress modal to translate only failed items.', 'translatesense'),
                               actionUrl: sourceUrl,
-                              actionLabel: sprintf( /* translators: %s: Capitalized target. */ __( 'Edit %s', 'translatesense' ), capitalizedTarget ),
+                              actionLabel: sprintf( /* translators: %s: Capitalized target. */ __('Edit %s', 'translatesense'), capitalizedTarget),
                               icon: 'dashicons-warning',
                             });
                           }
                         }}
-                        title={ __( 'Click to view details and assign a language', 'translatesense' ) }
+                        title={__('Click to view details and assign a language', 'translatesense')}
                       >
-                        <span className="dashicons dashicons-warning" /> { __( 'No Language', 'translatesense' ) }
+                        <span className="dashicons dashicons-warning" /> {__('No Language', 'translatesense')}
                       </button>
                     ) : (
                       <span className="ts-row-status skipped">
-                        { __( 'Skipped', 'translatesense' ) }
+                        {__('Skipped', 'translatesense')}
                       </span>
                     )
                   ) : isCancelling ? (
                     <span className="ts-row-status cancelling">
-                      <span className="ts-spinner-circle" /> { __( 'Cancelling...', 'translatesense' ) }
+                      <span className="ts-spinner-circle" /> {__('Cancelling...', 'translatesense')}
                     </span>
                   ) : isFail ? (
                     <button
@@ -236,19 +251,82 @@ export function PostResultItem({
                       onClick={() =>
                         onErrorDetail &&
                         onErrorDetail({
-                          title: sprintf( /* translators: %1$s: Name, %2$s: Code. */ __( '%1$s (%2$s) Error', 'translatesense' ), flagInfo.name, flagInfo.code ),
-                          message: trans.error || __( 'Translation failed.', 'translatesense' ),
+                          title: sprintf( /* translators: %1$s: Name, %2$s: Code. */ __('%1$s (%2$s) Error', 'translatesense'), flagInfo.name, flagInfo.code),
+                          message: trans.error || __('Translation failed.', 'translatesense'),
                           errorObj: trans.errorObj,
                         })
                       }
-                      title={ __( 'Click to view error details', 'translatesense' ) }
+                      title={__('Click to view error details', 'translatesense')}
                     >
                       <span className="dashicons dashicons-dismiss" /> {failText}
                     </button>
+                  ) : isRetrying ? (
+                    <span className="ts-retry-status-wrap">
+                      <span
+                        className={`ts-row-status retrying ${isRetryRunning ? 'is-running' : 'is-scheduled'}`}
+                        title={
+                          trans.progressStatus ||
+                          (isRetryRunning
+                            ? __('Retry attempt in progress...', 'translatesense')
+                            : __('Request failed. Retrying...', 'translatesense'))
+                        }
+                      >
+                        <span className="ts-spinner-circle" />
+                        <span className="ts-translating-label">
+                          {trans.retryMax > 0
+                            ? sprintf(
+                              /* translators: 1: Current retry attempt, 2: Maximum retry attempts. */
+                              __('Retrying %1$d/%2$d', 'translatesense'),
+                              trans.retryAttempt || 1,
+                              trans.retryMax
+                            )
+                            : __('Retrying', 'translatesense')}
+                        </span>
+                      </span>
+                      <button
+                        type="button"
+                        className="ts-row-status warning"
+                        onClick={() =>
+                          onErrorDetail &&
+                          onErrorDetail({
+                            type: 'error',
+                            title: sprintf(
+                              /* translators: %1$s: Language name, %2$s: Language code. */
+                              __('%1$s (%2$s) — Retry Reason', 'translatesense'),
+                              flagInfo.name,
+                              flagInfo.code
+                            ),
+                            subtitle: displayTitle || postTitle,
+                            heading: trans.retryMax > 0
+                              ? sprintf(
+                                /* translators: 1: Current retry attempt, 2: Maximum retry attempts, 3: Retry status message. */
+                                __('Attempt %1$d of %2$d — %3$s', 'translatesense'),
+                                trans.retryAttempt || 1,
+                                trans.retryMax,
+                                trans.progressStatus ||
+                                (isRetryRunning
+                                  ? __('Retry attempt in progress...', 'translatesense')
+                                  : __('Request failed. Retrying...', 'translatesense'))
+                              )
+                              : (trans.progressStatus ||
+                                (isRetryRunning
+                                  ? __('Retry attempt in progress...', 'translatesense')
+                                  : __('Request failed. Retrying...', 'translatesense'))),
+                            message:
+                              trans.error ||
+                              __('The previous translation request failed and has been scheduled for automatic retry.', 'translatesense'),
+                            icon: 'dashicons-update',
+                          })
+                        }
+                        title={__('Click to view why this job is retrying', 'translatesense')}
+                      >
+                        <span className="dashicons dashicons-info-outline" /> {__('View Retry Reason', 'translatesense')}
+                      </button>
+                    </span>
                   ) : isRunning ? (
                     <span className="ts-row-status translating">
                       <span className="ts-spinner-circle" />
-                      <span className="ts-translating-label">{ __( 'Translating', 'translatesense' ) }</span>
+                      <span className="ts-translating-label">{__('Translating', 'translatesense')}</span>
                       <span className="ts-ellipsis-dots">
                         <span className="ts-dot" />
                         <span className="ts-dot" />
@@ -257,7 +335,7 @@ export function PostResultItem({
                     </span>
                   ) : (
                     <span className="ts-row-status pending">
-                      <span className="dashicons dashicons-clock" /> { __( 'Pending...', 'translatesense' ) }
+                      <span className="dashicons dashicons-clock" /> {__('Pending...', 'translatesense')}
                     </span>
                   )}
                 </div>
@@ -271,9 +349,9 @@ export function PostResultItem({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="ts-row-action-btn view"
-                          title={sprintf( /* translators: %s: Item singular. */ __( 'View translated %s on site', 'translatesense' ), itemSingular )}
+                          title={sprintf( /* translators: %s: Item singular. */ __('View translated %s on site', 'translatesense'), itemSingular)}
                         >
-                          <span className="dashicons dashicons-visibility" /> { __( 'View', 'translatesense' ) }
+                          <span className="dashicons dashicons-visibility" /> {__('View', 'translatesense')}
                         </a>
                       )}
                       {editUrl && editUrl !== '#' && (
@@ -282,9 +360,9 @@ export function PostResultItem({
                           target="_blank"
                           rel="noopener noreferrer"
                           className="ts-row-action-btn edit"
-                          title={sprintf( /* translators: %s: Item singular. */ __( 'Edit translated %s', 'translatesense' ), itemSingular )}
+                          title={sprintf( /* translators: %s: Item singular. */ __('Edit translated %s', 'translatesense'), itemSingular)}
                         >
-                          <span className="dashicons dashicons-edit" /> { __( 'Edit', 'translatesense' ) }
+                          <span className="dashicons dashicons-edit" /> {__('Edit', 'translatesense')}
                         </a>
                       )}
                     </>
@@ -295,18 +373,18 @@ export function PostResultItem({
                         target="_blank"
                         rel="noopener noreferrer"
                         className="ts-row-action-btn edit"
-                        title={sprintf( /* translators: %s: Item singular. */ __( 'Edit source %s to assign language', 'translatesense' ), itemSingular )}
+                        title={sprintf( /* translators: %s: Item singular. */ __('Edit source %s to assign language', 'translatesense'), itemSingular)}
                       >
-                        <span className="dashicons dashicons-edit" /> { __( 'Edit', 'translatesense' ) }
+                        <span className="dashicons dashicons-edit" /> {__('Edit', 'translatesense')}
                       </a>
                     ) : null
                   ) : !isFail && !isSkipped ? (
                     <>
                       <span className="ts-row-action-btn view disabled">
-                        <span className="dashicons dashicons-visibility" /> { __( 'View', 'translatesense' ) }
+                        <span className="dashicons dashicons-visibility" /> {__('View', 'translatesense')}
                       </span>
                       <span className="ts-row-action-btn edit disabled">
-                        <span className="dashicons dashicons-edit" /> { __( 'Edit', 'translatesense' ) }
+                        <span className="dashicons dashicons-edit" /> {__('Edit', 'translatesense')}
                       </span>
                     </>
                   ) : null}

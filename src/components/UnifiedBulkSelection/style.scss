@@ -1,0 +1,55 @@
+.ts-pll-mode-options {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+}
+
+.ts-pll-mode-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  cursor: pointer;
+  margin: 0;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    border-color: #94a3b8;
+  }
+
+  &.is-selected {
+    border-color: #3858e9;
+    background: #eff6ff;
+  }
+
+  input[type='radio'] {
+    margin: 3px 0 0;
+    flex-shrink: 0;
+  }
+}
+
+.ts-pll-mode-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  strong {
+    font-size: 13px;
+    color: #0f172a;
+  }
+
+  small {
+    font-size: 12px;
+    color: #64748b;
+    line-height: 1.35;
+  }
+}
+
+@media (max-width: 640px) {
+  .ts-pll-mode-options {
+    grid-template-columns: 1fr;
+  }
+}

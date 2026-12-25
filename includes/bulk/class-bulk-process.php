@@ -42,7 +42,7 @@ class Bulk_Process {
 	const WATCHDOG_HOOK              = 'translatesense_bulk_watchdog';
 	const WATCHDOG_INTERVAL          = 'translatesense_bulk_watchdog_interval';
 	const RUNNING_JOB_TIMEOUT        = 10 * MINUTE_IN_SECONDS;
-	const MAX_RETRY_ATTEMPTS         = 3;
+	const MAX_RETRY_ATTEMPTS         = 5;
 	const RETRY_META_OPTION          = 'translatesense_bulk_retry_meta';
 	const DIAGNOSTICS_OPTION         = 'translatesense_bulk_diagnostics';
 	const TAXONOMY_JOB_TIMEOUT       = 30 * MINUTE_IN_SECONDS;
@@ -281,6 +281,15 @@ class Bulk_Process {
 		$cutoff_mysql     = gmdate( 'Y-m-d H:i:s', $cutoff );
 		$target_languages = array_values( array_unique( $target_languages ) );
 
+		$unused_job_response_keys = array(
+			'batch_id'     => true,
+			'item_type'    => true,
+			'created_by'   => true,
+			'sent_data'    => true,
+			'receive_data' => true,
+			'updated_at'   => true,
+		);
+
 		foreach ( $post_ids as $p_id ) {
 			$item_id          = (int) $p_id;
 			$source_term      = $is_term ? get_term( $item_id, $subtype ) : null;
@@ -333,7 +342,7 @@ class Bulk_Process {
 					// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 					$pending_job_id = $wpdb->get_var(
 						$wpdb->prepare(
-							"SELECT id FROM {$table} WHERE post_id = %d AND item_type = %s AND target_language = %s AND status IN ('pending', 'running') AND created_at >= %s AND provider IN ('openai', 'gemini') ORDER BY id DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+							"SELECT id FROM {$table} WHERE post_id = %d AND item_type = %s AND target_language = %s AND status IN ('pending', 'running') AND created_at >= %s AND provider IN ('openai', 'gemini', 'deepseek', 'claude') ORDER BY id DESC LIMIT 1", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 							$item_id,
 							$item_type,
 							$target_lang,
@@ -455,7 +464,7 @@ class Bulk_Process {
 				// queue jobs because there is no work left for the batch to process.
 
 				if ( 'already_exists' === $job_status ) {
-					$created_jobs[] = array_merge( $insert_data, $temp_data );
+					$created_jobs[] = array_diff_key( array_merge( $insert_data, $temp_data ), $unused_job_response_keys );
 					continue;
 				}
 
@@ -474,12 +483,10 @@ class Bulk_Process {
 				}
 
 				$insert_data['id']              = $job_id;
-				$insert_data['subtype']         = $item_subtype;
 				$insert_data['source_edit_url'] = $source_edit_url;
 				$insert_data['created_at']      = str_replace( ' ', 'T', $now_utc ) . 'Z';
-				$insert_data['updated_at']      = str_replace( ' ', 'T', $now_utc ) . 'Z';
 
-				$created_jobs[] = array_merge( $insert_data, $temp_data );
+				$created_jobs[] = array_diff_key( array_merge( $insert_data, $temp_data ), $unused_job_response_keys );
 			}
 		}
 
@@ -490,15 +497,8 @@ class Bulk_Process {
 		}
 
 		return array(
-			'batch_id'   => $batch_id,
-			'type'       => $type,
-			'subtype'    => $subtype,
-			'total_jobs' => count( $created_jobs ),
-			'notice'     => empty( $created_jobs ) ? __( 'No new translation jobs were added. The selected items may already be translated or could not be queued.', 'translatesense' ) : '',
-			'jobs'       => $created_jobs,
-			'post_ids'   => $post_ids,
-			'is_backend' => $is_backend,
-			'provider'   => $provider,
+			'batch_id' => $batch_id,
+			'jobs'     => $created_jobs,
 		);
 	}
 
@@ -799,7 +799,7 @@ class Bulk_Process {
 			);
 
 			// Taxonomy and media jobs are executed by the browser, so claim their retry atomically
-			// to prevent two browser sessions from processing the same job.
+			// to prevent two browser from processing the same job.
 			$is_client_driven   = $is_term || $is_media;
 			$retry_where        = $is_client_driven
 				? array(
@@ -1033,7 +1033,7 @@ class Bulk_Process {
 		$table = self::get_table_name();
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$count = (int) $wpdb->get_var(
-			"SELECT COUNT(id) FROM {$table} WHERE status IN ('pending', 'running', 'cancelling') AND item_type = 'post' AND provider IN ('openai', 'gemini')" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"SELECT COUNT(id) FROM {$table} WHERE status IN ('pending', 'running', 'cancelling') AND item_type = 'post' AND provider IN ('openai', 'gemini', 'deepseek', 'claude')" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		return $count > 0;
@@ -1050,7 +1050,7 @@ class Bulk_Process {
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$batch_ids = $wpdb->get_col(
-			"SELECT DISTINCT batch_id FROM {$table} WHERE status IN ('pending', 'running', 'cancelling') AND item_type = 'post' AND provider IN ('openai', 'gemini') ORDER BY id DESC" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			"SELECT DISTINCT batch_id FROM {$table} WHERE status IN ('pending', 'running', 'cancelling') AND item_type = 'post' AND provider IN ('openai', 'gemini', 'deepseek', 'claude') ORDER BY id DESC" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		);
 
 		if ( empty( $batch_ids ) ) {
@@ -1202,35 +1202,38 @@ class Bulk_Process {
 
 		if ( empty( $rows ) ) {
 			return array(
-				'success'             => true,
-				'batch_id'            => $batch_id,
-				'overall_status'      => 'completed',
-				'progress_percent'    => 100,
-				'current_status'      => __( 'All selected translations already exist.', 'translatesense' ),
-				'total_jobs'          => 0,
-				'completed_jobs'      => 0,
-				'already_exists_jobs' => 0,
-				'failed_jobs'         => 0,
-				'running_jobs'        => 0,
-				'pending_jobs'        => 0,
-				'skipped_jobs'        => 0,
-				'total_strings'       => 0,
-				'completed_strings'   => 0,
-				'pending_strings'     => 0,
-				'items'               => array(),
+				'batch_id'             => $batch_id,
+				'overall_status'       => 'completed',
+				'progress_percent'     => 100,
+				'current_status'       => __( 'All selected translations already exist.', 'translatesense' ),
+				'total_jobs'           => 0,
+				'completed_jobs'       => 0,
+				'already_exists_jobs'  => 0,
+				'retrying_jobs'        => 0,
+				'total_retry_requests' => 0,
+				'skipped_jobs'         => 0,
+				'items'                => array(),
 			);
 		}
 
-		$total_jobs          = count( $rows );
-		$completed_jobs      = 0;
-		$already_exists_jobs = 0;
-		$failed_jobs         = 0;
-		$running_jobs        = 0;
-		$pending_jobs        = 0;
-		$skipped_jobs        = 0;
+		$total_jobs           = count( $rows );
+		$completed_jobs       = 0;
+		$already_exists_jobs  = 0;
+		$failed_jobs          = 0;
+		$running_jobs         = 0;
+		$retrying_jobs        = 0;
+		$skipped_jobs         = 0;
+		$active_retry_running = 0;
 
-		$total_strings     = 0;
-		$completed_strings = 0;
+		$retry_meta_map       = self::get_retry_meta_map();
+		$diag                 = self::get_diagnostics();
+		$batch_retry_job_ids  = ( ! empty( $batch_id ) && isset( $diag['retry_job_ids_by_batch'][ $batch_id ] ) && is_array( $diag['retry_job_ids_by_batch'][ $batch_id ] ) )
+			? $diag['retry_job_ids_by_batch'][ $batch_id ]
+			: array();
+		$unique_retry_job_ids = array();
+		foreach ( $batch_retry_job_ids as $r_jid => $unused_flag ) {
+			$unique_retry_job_ids[ (int) $r_jid ] = true;
+		}
 
 		$items = array();
 
@@ -1245,26 +1248,39 @@ class Bulk_Process {
 				continue;
 			}
 
-			$status = $row['status'];
+			$job_id         = (int) $row['id'];
+			$retry_entry    = isset( $retry_meta_map[ $job_id ] ) && is_array( $retry_meta_map[ $job_id ] ) ? $retry_meta_map[ $job_id ] : array();
+			$retry_attempts = (int) ( $retry_entry['attempts'] ?? 0 );
+			$rl_failures    = (int) ( $retry_entry['rate_limit_failures'] ?? 0 );
+			$has_retry_meta = ! empty( $retry_entry ) && ( $retry_attempts > 0 || $rl_failures > 0 );
+			$status         = $row['status'];
+			$is_scheduled_r = ( 'pending' === $status && $has_retry_meta );
+			$is_active_r    = ( 'running' === $status && $has_retry_meta );
+			$is_retrying    = ( $is_scheduled_r || $is_active_r );
+
+			if ( $has_retry_meta ) {
+				$unique_retry_job_ids[ $job_id ] = true;
+			}
+
 			if ( 'completed' === $status ) {
 				++$completed_jobs;
 			} elseif ( 'already_exists' === $status ) {
 				++$already_exists_jobs;
 			} elseif ( 'failed' === $status ) {
 				++$failed_jobs;
+			} elseif ( $is_retrying ) {
+				++$retrying_jobs;
+				if ( $is_active_r ) {
+					++$active_retry_running;
+				}
 			} elseif ( 'running' === $status || 'cancelling' === $status ) {
 				++$running_jobs;
 			} elseif ( 'skipped' === $status ) {
 				++$skipped_jobs;
-			} else {
-				++$pending_jobs;
 			}
 
 			$t_str = (int) $row['total_strings'];
 			$c_str = (int) $row['completed_strings'];
-
-			$total_strings     += $t_str;
-			$completed_strings += $c_str;
 
 			$target_post_id = (int) $row['target_post_id'];
 			if ( $is_taxonomy ) {
@@ -1331,20 +1347,22 @@ class Bulk_Process {
 
 			$items[] = array(
 				'id'                   => (int) $row['id'],
-				'batch_id'             => $row['batch_id'],
-				'item_type'            => $row_type,
-				'subtype'              => $is_taxonomy ? ( $term_taxonomy ?? '' ) : ( $post ? $post->post_type : '' ),
 				'post_id'              => $post_id,
 				'post_title'           => $post_title,
 				'target_language'      => $row['target_language'],
 				'provider'             => $row['provider'],
 				'editor_type'          => $editor_type,
 				'status'               => $status,
+				'is_retrying'          => $is_retrying,
+				'retry_state'          => $is_scheduled_r ? 'scheduled' : ( $is_active_r ? 'running' : '' ),
+				'retry_attempt'        => max( $retry_attempts, $rl_failures ),
+				'retry_max'            => self::get_max_retry_attempts(),
+				'next_retry_at'        => $is_scheduled_r ? (int) ( $retry_entry['next_retry_at'] ?? 0 ) : 0,
+				'retry_error_category' => $is_retrying ? sanitize_key( (string) ( $retry_entry['last_error_code'] ?? '' ) ) : '',
 				'progress_status'      => $row['progress_status'],
 				'progress_percent'     => $item_progress,
 				'total_strings'        => $t_str,
 				'completed_strings'    => $c_str,
-				'pending_strings'      => max( 0, $t_str - $c_str ),
 				'total_characters'     => $t_chars,
 				'completed_characters' => $c_chars,
 				'target_post_id'       => $target_post_id,
@@ -1353,17 +1371,13 @@ class Bulk_Process {
 				'source_edit_url'      => $source_edit_url,
 				'view_url'             => $view_url,
 				'error_message'        => $row['error_message'],
-				'sent_data'            => ! empty( $row['sent_data'] ) ? json_decode( $row['sent_data'], true ) : null,
-				'receive_data'         => ! empty( $row['receive_data'] ) ? json_decode( $row['receive_data'], true ) : null,
 				'created_at'           => ! empty( $row['created_at'] ) ? str_replace( ' ', 'T', (string) $row['created_at'] ) . 'Z' : '',
-				'updated_at'           => ! empty( $row['updated_at'] ) ? str_replace( ' ', 'T', (string) $row['updated_at'] ) . 'Z' : '',
 			);
 
 		}
 
-		$total_jobs = count( $items );
-
-		$pending_strings = max( 0, $total_strings - $completed_strings );
+		$total_jobs           = count( $items );
+		$total_retry_requests = count( $unique_retry_job_ids );
 
 		// Calculate overall batch progress percentage (post-weighted: each post contributes equally).
 		$overall_progress = 0;
@@ -1394,7 +1408,7 @@ class Bulk_Process {
 			} else {
 				$overall_status = 'completed';
 			}
-		} elseif ( $running_jobs > 0 || $completed_jobs > 0 ) {
+		} elseif ( $running_jobs > 0 || $retrying_jobs > 0 || $completed_jobs > 0 ) {
 			$overall_status = 'running';
 		}
 
@@ -1421,28 +1435,131 @@ class Bulk_Process {
 			$current_status = __( 'Batch translations skipped.', 'translatesense' );
 		} elseif ( 'failed' === $overall_status ) {
 			$current_status = __( 'Batch translation failed.', 'translatesense' );
+		} elseif ( $retrying_jobs > 0 && $active_retry_running > 0 ) {
+			/* translators: 1: Active retrying requests count, 2: Total retry requests in batch */
+			$current_status = sprintf( __( 'Retry attempt in progress (%1$d/%2$d retry requests)...', 'translatesense' ), $retrying_jobs, $total_retry_requests );
+		} elseif ( $retrying_jobs > 0 && 0 === $running_jobs ) {
+			/* translators: 1: Active retrying requests count, 2: Total retry requests in batch */
+			$current_status = sprintf( __( 'Request failed. Retrying (%1$d/%2$d retry requests)...', 'translatesense' ), $retrying_jobs, $total_retry_requests );
 		} elseif ( $running_jobs > 0 ) {
 			/* translators: 1: Completed jobs count, 2: Total jobs count */
 			$current_status = sprintf( __( 'Processing (%1$d/%2$d jobs)...', 'translatesense' ), $completed_jobs + $already_exists_jobs + $skipped_jobs + 1, $total_jobs );
 		}
 
 		return array(
-			'success'             => true,
-			'batch_id'            => $batch_id,
-			'overall_status'      => $overall_status,
-			'progress_percent'    => $overall_progress,
-			'current_status'      => $current_status,
-			'total_jobs'          => $total_jobs,
-			'completed_jobs'      => $completed_jobs,
-			'already_exists_jobs' => $already_exists_jobs,
-			'failed_jobs'         => $failed_jobs,
-			'running_jobs'        => $running_jobs,
-			'pending_jobs'        => $pending_jobs,
-			'skipped_jobs'        => $skipped_jobs,
-			'total_strings'       => $total_strings,
-			'completed_strings'   => $completed_strings,
-			'pending_strings'     => $pending_strings,
-			'items'               => $items,
+			'batch_id'             => $batch_id,
+			'overall_status'       => $overall_status,
+			'progress_percent'     => $overall_progress,
+			'current_status'       => $current_status,
+			'total_jobs'           => $total_jobs,
+			'completed_jobs'       => $completed_jobs,
+			'already_exists_jobs'  => $already_exists_jobs,
+			'retrying_jobs'        => $retrying_jobs,
+			'total_retry_requests' => $total_retry_requests,
+			'skipped_jobs'         => $skipped_jobs,
+			'items'                => $items,
+		);
+	}
+
+
+	/**
+	 * Stop or update all pending and running jobs for a batch.
+	 *
+	 * @param string $batch_id       Batch ID.
+	 * @param string $status         New job status.
+	 * @param string $status_message Status message.
+	 * @return array|WP_Error
+	 */
+	public static function update_batch_status(
+		string $batch_id,
+		$status = 'cancelled',
+		$status_message = ''
+	) {
+		global $wpdb;
+
+		$table = self::get_table_name();
+
+		// Validate batch ID.
+		$batch_id = sanitize_text_field( $batch_id );
+
+		if ( '' === $batch_id ) {
+			return new WP_Error(
+				'invalid_parameters',
+				__( 'Invalid batch ID provided.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		// Validate status.
+		$valid_job_status = array(
+			'pending',
+			'running',
+			'retrying',
+			'waiting',
+			'completed',
+			'failed',
+			'skipped',
+			'cancelled',
+		);
+
+		$status = sanitize_key( $status );
+
+		if ( ! in_array( $status, $valid_job_status, true ) ) {
+			return new WP_Error(
+				'invalid_status',
+				__( 'Invalid job status provided.', 'translatesense' ),
+				array( 'status' => 400 )
+			);
+		}
+
+		$status_message = sanitize_text_field( $status_message );
+		$now            = current_time( 'mysql', true );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$update_count = $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET status = %s, progress_status = %s, updated_at = %s WHERE batch_id = %s AND status != %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$status,
+				$status_message,
+				$now,
+				$batch_id,
+				$status
+			)
+		);
+
+		if ( false === $update_count ) {
+			return new WP_Error(
+				'database_update_failed',
+				__( 'Unable to update batch status.', 'translatesense' ),
+				array( 'status' => 500 )
+			);
+		}
+
+		// Check whether the batch exists if no rows were updated.
+		if ( 0 === (int) $update_count ) {
+			$batch_exists = $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT id FROM {$table} WHERE batch_id = %s LIMIT 1", // // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					$batch_id
+				)
+			);
+
+			if ( null === $batch_exists ) {
+				return new WP_Error(
+					'batch_not_found',
+					__( 'Batch not found.', 'translatesense' ),
+					array( 'status' => 404 )
+				);
+			}
+		}
+
+		return array(
+			'success'        => true,
+			'message'        => __( 'Batch status updated successfully.', 'translatesense' ),
+			'batch_id'       => $batch_id,
+			'status'         => $status,
+			'status_message' => $status_message,
+			'update_count'   => (int) $update_count,
 		);
 	}
 
@@ -1503,13 +1620,13 @@ class Bulk_Process {
 			);
 		}
 
-		// Validate provider: MUST be OpenAI or Gemini server-side background provider.
+		// Validate provider: MUST be a server-side background provider.
 		foreach ( $jobs as $j ) {
 			$prov = strtolower( (string) $j['provider'] );
-			if ( ! in_array( $prov, array( 'openai', 'gemini' ), true ) ) {
+			if ( ! in_array( $prov, array( 'openai', 'gemini', 'deepseek', 'claude' ), true ) ) {
 				return new WP_Error(
 					'unsupported_provider',
-					__( 'Skip functionality is only available for OpenAI and Google Gemini background translations.', 'translatesense' ),
+					__( 'Skip functionality is only available for server-side background AI translations.', 'translatesense' ),
 					array( 'status' => 400 )
 				);
 			}
@@ -1538,7 +1655,7 @@ class Bulk_Process {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$skipped_count = (int) $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE batch_id = %s AND post_id = %d AND status = 'pending' AND provider IN ('openai', 'gemini')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"UPDATE {$table} SET status = 'skipped', progress_status = %s, updated_at = %s WHERE batch_id = %s AND post_id = %d AND status = 'pending' AND provider IN ('openai', 'gemini', 'deepseek', 'claude')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				__( 'Skipped by user', 'translatesense' ),
 				$now,
 				$batch_id,
@@ -1550,7 +1667,7 @@ class Bulk_Process {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
 		$cancelling_count = (int) $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$table} SET status = 'cancelling', progress_status = %s, updated_at = %s WHERE batch_id = %s AND post_id = %d AND status = 'running' AND provider IN ('openai', 'gemini')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"UPDATE {$table} SET status = 'cancelling', progress_status = %s, updated_at = %s WHERE batch_id = %s AND post_id = %d AND status = 'running' AND provider IN ('openai', 'gemini', 'deepseek', 'claude')", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 				__( 'Cancellation requested...', 'translatesense' ),
 				$now,
 				$batch_id,

@@ -9,6 +9,7 @@ declare(strict_types=1);
 
 namespace TranslateSense\Includes\Translation\Builders;
 
+use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Translation\Translate;
 use TranslateSense\Includes\Translation\Custom_Fields\Custom_Field_Translator;
 use TranslateSense\Includes\Translation\InternalLinks\Internal_Link_Translator;
@@ -122,8 +123,7 @@ abstract class Base_Builder {
 		$is_existing      = $existing_post_id > 0 && $existing_post_id !== $post_id;
 		Polylang_Synchronizer::reset_media_tracking();
 
-		$settings         = get_option( 'translatesense_settings', array() );
-		$raw_post_status  = ! empty( $settings['post_status'] ) ? sanitize_key( (string) $settings['post_status'] ) : 'draft';
+		$raw_post_status  = sanitize_key( (string) Utils::settings()->get_setting( 'post_status', 'draft' ) );
 		$bulk_post_status = in_array( $raw_post_status, array( 'publish', 'draft' ), true ) ? $raw_post_status : 'draft';
 
 		if ( function_exists( 'pll_get_post_language' ) && empty( pll_get_post_language( $post_id, 'slug' ) ) ) {
@@ -368,24 +368,14 @@ abstract class Base_Builder {
 		 */
 		do_action( 'translatesense_after_translate_post', $post_id, $created_post_id, $target_lang, $is_existing );
 
-		$editor_type = Editor_Integration::get_post_editor_type( $created_post_id );
-		$edit_url    = Editor_Integration::get_post_edit_link( $created_post_id );
+		$edit_url = Editor_Integration::get_post_edit_link( $created_post_id );
 
 		return array(
-			'success'           => true,
-			'source_post_id'    => $post_id,
-			'source_post_title' => $source_post->post_title,
-			'target_post_id'    => $created_post_id,
-			'target_language'   => $target_lang,
-			'translated_title'  => $translated_title,
-			'target_post_title' => $translated_title,
-			'is_retranslation'  => $is_existing,
-			'sync_status'       => get_post_meta( $created_post_id, '_translatesense_sync_status', true ),
-			'sync_warnings'     => get_post_meta( $created_post_id, '_translatesense_sync_warnings', true ),
-			'builder'           => $this->get_builder_slug(),
-			'editor_type'       => $editor_type,
-			'edit_url'          => $edit_url,
-			'view_url'          => get_permalink( $created_post_id ),
+			'target_post_id'   => $created_post_id,
+			'translated_title' => $translated_title,
+			'sync_warnings'    => get_post_meta( $created_post_id, '_translatesense_sync_warnings', true ),
+			'edit_url'         => $edit_url,
+			'view_url'         => get_permalink( $created_post_id ),
 		);
 	}
 

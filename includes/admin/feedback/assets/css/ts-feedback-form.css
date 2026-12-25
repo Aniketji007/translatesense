@@ -674,3 +674,12 @@ body.ts-feedback-open .ts-deactivate-feedback-form-wrapper {
     transition: none !important;
   }
 }
+
+/* =========================================================
+ * Plugin Action Links
+ * ========================================================= */
+
+.translatense-gopro {
+  color: #93003f;
+  font-weight: bold;
+}

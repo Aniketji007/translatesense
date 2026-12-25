@@ -21,7 +21,12 @@ use TranslateSense\Includes\Admin\Editor_Integration;
 use TranslateSense\Includes\Content\Parser\Content_Parser;
 use TranslateSense\Includes\Cron\Cron;
 use TranslateSense\Includes\Admin\Feedback\Feedback_Form;
+use TranslateSense\Includes\Helper\Utils;
+use TranslateSense\Includes\Integrations\Menu_Sync\Menu_Sync;
 use TranslateSense\Includes\Integrations\WC\WC_Integration;
+use TranslateSense\Includes\Integrations\Polylang\Polylang_Strings;
+use TranslateSense\Includes\Integrations\Polylang\Polylang_String_Discovery;
+use TranslateSense\Includes\Integrations\Polylang\Polylang_Gettext_Translator;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -75,6 +80,16 @@ class Plugin {
 		Content_Parser::init();
 		Cron::init();
 		WC_Integration::init();
+
+		if ( Utils::is_string_translation_enabled() ) {
+			Polylang_Strings::init();
+			Polylang_String_Discovery::init();
+			Polylang_Gettext_Translator::init();
+		}
+
+		if ( Utils::is_menu_sync_enabled() ) {
+			Menu_Sync::init();
+		}
 
 		if ( is_admin() ) {
 			Activator::maybe_upgrade_db();

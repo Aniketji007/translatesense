@@ -19,6 +19,7 @@ import * as dashboardService from './services/dashboardService';
 import { apiRequest } from '../services/api/apiClient';
 import { ENDPOINTS } from '../services/api/endpoints';
 import { ReviewNotice } from '../components/ReviewNotice';
+import { addUtm } from '../utils/url';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function DashboardApp() {
@@ -57,6 +58,7 @@ export function DashboardApp() {
   const [isCreatingSandbox, setIsCreatingSandbox] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isRefreshingCache, setIsRefreshingCache] = useState(false);
+  const [apiKeyErrors, setApiKeyErrors] = useState({});
 
   const localizedData =
     (typeof window !== 'undefined' && window.TranslateSenseData) || {};
@@ -66,23 +68,40 @@ export function DashboardApp() {
     !localizedData.hideReviewNotice
   );
 
+  const clearApiKeyError = useCallback((providerId) => {
+    setApiKeyErrors((prev) => {
+      if (!prev[providerId]) return prev;
+      const next = { ...prev };
+      delete next[providerId];
+      return next;
+    });
+  }, []);
+
   const handleSaveSettings = useCallback(async (newSettings) => {
     setIsSavingSettings(true);
+    setApiKeyErrors({});
     try {
       const payload = newSettings && newSettings.enabled_providers ? newSettings : settings;
       const res = await dashboardService.saveSettings(payload);
       if (res && res.success !== false) {
-        showNotice(res.message || __( 'Settings saved successfully!', 'translatesense' ));
+        showNotice(res.message || __('Settings saved successfully!', 'translatesense'));
         if (res.settings || res.active_providers || res.provider_models) {
           applySettingsResponse(res);
         } else {
           await refreshCurrentTab('settings');
         }
       } else {
-        showNotice((res && res.message) || __( 'Failed to save settings', 'translatesense' ), 'error');
+        showNotice((res && res.message) || __('Failed to save settings', 'translatesense'), 'error');
       }
     } catch (err) {
-      showNotice(sprintf( /* translators: %s: Error message. */ __( 'Error saving settings: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
+      const errCode = err && err.data && err.data.code;
+      const errMsg = (err && err.message) || __('Unknown error', 'translatesense');
+      const keyErrorMatch = typeof errMsg === 'string' && errMsg.match(/^(openai|gemini|deepseek):\s*(.+)$/i);
+      if (errCode === 'api_key_validation_failed' && keyErrorMatch) {
+        const providerId = keyErrorMatch[1].toLowerCase();
+        setApiKeyErrors({ [providerId]: keyErrorMatch[2].trim() });
+      }
+      showNotice(sprintf( /* translators: %s: Error message. */ __('Error saving settings: %s', 'translatesense'), errMsg), 'error');
     } finally {
       setIsSavingSettings(false);
     }
@@ -128,13 +147,13 @@ export function DashboardApp() {
     try {
       const widgetId = xmlModal.widget?.id || '';
       const res = await dashboardService.saveXmlConfig(xmlModal.builder, newXml, widgetId);
-      showNotice(res.message || sprintf( /* translators: %s: XML text. */ __( '%s configuration saved successfully!', 'translatesense' ), 'XML' ) );
+      showNotice(res.message || sprintf( /* translators: %s: XML text. */ __('%s configuration saved successfully!', 'translatesense'), 'XML'));
       handleCloseXmlModal();
       refreshWidgets().catch((err) => {
         console.warn('[TranslateSense] Could not refresh widgets after XML save:', err);
       });
     } catch (err) {
-      showNotice(sprintf( /* translators: %1$s: XML text, %2$s: Error message. */ __( 'Error saving %1$s: %2$s', 'translatesense' ), 'XML', err.message || __( 'Validation error', 'translatesense' ) ), 'error');
+      showNotice(sprintf( /* translators: %1$s: XML text, %2$s: Error message. */ __('Error saving %1$s: %2$s', 'translatesense'), 'XML', err.message || __('Validation error', 'translatesense')), 'error');
     }
   };
 
@@ -146,13 +165,13 @@ export function DashboardApp() {
         data: { builder, widget_slug: widgetSlug },
       });
       if (res && res.editor_url) {
-        showNotice(sprintf( /* translators: %s: Page builder name. */ __( 'Opening %s Editor sandbox... Add widget with placeholder \'Translate This Content\'.', 'translatesense' ), builder.toUpperCase() ));
+        showNotice(sprintf( /* translators: %s: Page builder name. */ __('Opening %s Editor sandbox... Add widget with placeholder \'Translate This Content\'.', 'translatesense'), builder.toUpperCase()));
         window.open(res.editor_url, '_blank');
       } else {
-        showNotice(__( 'Sandbox generated, but no editor URL was returned.', 'translatesense' ), 'info');
+        showNotice(__('Sandbox generated, but no editor URL was returned.', 'translatesense'), 'info');
       }
     } catch (err) {
-      showNotice(sprintf( /* translators: %s: Error message. */ __( 'Failed to open mapping sandbox: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
+      showNotice(sprintf( /* translators: %s: Error message. */ __('Failed to open mapping sandbox: %s', 'translatesense'), err.message || __('Unknown error', 'translatesense')), 'error');
     } finally {
       setIsCreatingSandbox(false);
     }
@@ -162,9 +181,9 @@ export function DashboardApp() {
     setIsRefreshingCache(true);
     try {
       await refreshCacheStats();
-      showNotice(__( 'Cache statistics refreshed successfully!', 'translatesense' ));
+      showNotice(__('Cache statistics refreshed successfully!', 'translatesense'));
     } catch (err) {
-      showNotice(sprintf( /* translators: %s: Error message. */ __( 'Failed to refresh cache stats: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
+      showNotice(sprintf( /* translators: %s: Error message. */ __('Failed to refresh cache stats: %s', 'translatesense'), err.message || __('Unknown error', 'translatesense')), 'error');
     } finally {
       setIsRefreshingCache(false);
     }
@@ -178,9 +197,9 @@ export function DashboardApp() {
       } else {
         await refreshCurrentTab('cache');
       }
-      showNotice(res.message || __( 'Cache cleared successfully!', 'translatesense' ));
+      showNotice(res.message || __('Cache cleared successfully!', 'translatesense'));
     } catch (err) {
-      showNotice(sprintf( /* translators: %s: Error message. */ __( 'Failed to clear cache: %s', 'translatesense' ), err.message || __( 'Unknown error', 'translatesense' ) ), 'error');
+      showNotice(sprintf( /* translators: %s: Error message. */ __('Failed to clear cache: %s', 'translatesense'), err.message || __('Unknown error', 'translatesense')), 'error');
     }
   };
 
@@ -191,17 +210,32 @@ export function DashboardApp() {
         ? widgetsLoading
         : settingsLoading;
 
+  const docsBaseUrl = localizedData.docsUrl || 'https://docs.dragwyb.com/';
+  const siteBaseUrl = localizedData.siteUrl || 'https://dragwyb.com/';
+  const headerDocsUrl = addUtm(
+    `${docsBaseUrl}ai-automatic-translation-addon-for-polylang/`,
+    'translatesense',
+    'dashboard_header',
+    'documentation'
+  );
+  const headerSupportUrl = addUtm(
+    `${siteBaseUrl}contact/`,
+    'translatesense',
+    'dashboard_header',
+    'support'
+  );
+
   if (isActiveTabLoading) {
     return (
       <div className="translatesense-dashboard">
         <TopHeader
-          docsUrl={localizedData.docsUrl}
-          supportUrl="https://dragwyb.com/support/"
+          docsUrl={headerDocsUrl}
+          supportUrl={headerSupportUrl}
           pluginUrl={localizedData.pluginUrl}
         />
         <div className="ts-loading-placeholder">
           <div className="ts-spinner" />
-          <p>{ sprintf( /* translators: %s: plugin name. */ __( 'Loading %s Dashboard...', 'translatesense' ), 'TranslateSense' ) }</p>
+          <p>{sprintf( /* translators: %s: plugin name. */ __('Loading %s Dashboard...', 'translatesense'), 'TranslateSense')}</p>
         </div>
       </div>
     );
@@ -217,8 +251,8 @@ export function DashboardApp() {
     <div className="translatesense-dashboard">
       {/* 1. Top Header Bar */}
       <TopHeader
-        docsUrl={localizedData.docsUrl}
-        supportUrl="https://dragwyb.com/support/"
+        docsUrl={headerDocsUrl}
+        supportUrl={headerSupportUrl}
         pluginUrl={localizedData.pluginUrl}
       />
 
@@ -243,7 +277,7 @@ export function DashboardApp() {
             type="button"
             className="ts-notice-close"
             onClick={dismissNotice}
-            aria-label={ __( 'Close', 'translatesense' ) }
+            aria-label={__('Close', 'translatesense')}
           >
             {DashboardIcons.close({ size: 14 })}
           </button>
@@ -255,7 +289,7 @@ export function DashboardApp() {
         {/* Left Main Column */}
         <main className="ts-main-column">
           {/* Tabs Card */}
-          <nav className="ts-tabs-card" aria-label={ __( 'Dashboard Tabs', 'translatesense' ) }>
+          <nav className="ts-tabs-card" aria-label={__('Dashboard Tabs', 'translatesense')}>
             <button
               type="button"
               className={`ts-tab-btn ${activeTab === 'home' ? 'active' : ''}`}
@@ -264,7 +298,7 @@ export function DashboardApp() {
               <span className="ts-tab-icon" style={{ display: 'inline-flex', marginRight: '6px' }}>
                 {DashboardIcons.home({ size: 14 })}
               </span>
-              { __( 'Home', 'translatesense' ) }
+              {__('Home', 'translatesense')}
             </button>
 
             <button
@@ -273,7 +307,7 @@ export function DashboardApp() {
               aria-busy={settingsLoading || undefined}
               onClick={() => changeTab('settings')}
             >
-              { __( 'General Settings', 'translatesense' ) }
+              {__('General Settings', 'translatesense')}
               {settingsLoading && <span className="ts-tab-loading-spinner" aria-hidden="true" />}
             </button>
 
@@ -284,7 +318,7 @@ export function DashboardApp() {
                 aria-busy={widgetsLoading || undefined}
                 onClick={() => changeTab('gutenberg')}
               >
-                { sprintf( /* translators: %s: Editor brand name. */ __( '%s Blocks', 'translatesense' ), 'Gutenberg' ) }
+                {sprintf( /* translators: %s: Editor brand name. */ __('%s Blocks', 'translatesense'), 'Gutenberg')}
                 <span className={`ts-tab-count ${widgetsLoading ? 'is-skeleton' : ''}`}>
                   {widgetsLoading ? '' : (widgetsData.gutenberg ? widgetsData.gutenberg.length : 0)}
                 </span>
@@ -298,7 +332,7 @@ export function DashboardApp() {
                 aria-busy={widgetsLoading || undefined}
                 onClick={() => changeTab('elementor')}
               >
-                { sprintf( /* translators: %s: Page builder brand name. */ __( '%s Widgets', 'translatesense' ), 'Elementor' ) }
+                {sprintf( /* translators: %s: Page builder brand name. */ __('%s Widgets', 'translatesense'), 'Elementor')}
                 <span className={`ts-tab-count ${widgetsLoading ? 'is-skeleton' : ''}`}>
                   {widgetsLoading ? '' : (widgetsData.elementor ? widgetsData.elementor.length : 0)}
                 </span>
@@ -314,7 +348,7 @@ export function DashboardApp() {
               <span className="ts-tab-icon" style={{ display: 'inline-flex', marginRight: '6px' }}>
                 {DashboardIcons.database({ size: 14 })}
               </span>
-              { __( 'Cache', 'translatesense' ) }
+              {__('Cache', 'translatesense')}
               <span className={`ts-tab-count ${settingsLoading ? 'is-skeleton' : ''}`}>
                 {settingsLoading ? '' : totalCacheRecords.toLocaleString()}
               </span>
@@ -344,6 +378,8 @@ export function DashboardApp() {
               activeProviders={activeProviders}
               connectorsUrl={connectorsUrl}
               providerModels={providerModels}
+              apiKeyErrors={apiKeyErrors}
+              onClearApiKeyError={clearApiKeyError}
             />
           )}
 
@@ -371,7 +407,9 @@ export function DashboardApp() {
         {/* Right Sidebar */}
         <RightSidebar
           stats={stats}
+          loading={settingsLoading}
           docsUrl={localizedData.docsUrl}
+          siteUrl={siteBaseUrl}
         />
       </div>
 

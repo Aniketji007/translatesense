@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback, useRef } from '@wordpress/element';
 import { BulkWizard } from './components/BulkWizard';
 import { useBulkTranslation } from './hooks/useBulkTranslation';
 import { getActiveBatches } from './services/batchService';
+import { getCoreInstance } from '../services/core/coreService';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function BulkApp() {
@@ -103,12 +104,12 @@ export function BulkApp() {
       const icon = document.createElement('span');
       icon.className = 'dashicons dashicons-translation';
 
-      const labelText = document.createTextNode(` ${__( 'Bulk Translate', 'translatesense' )} `);
+      const labelText = document.createTextNode(` ${__('Bulk Translate', 'translatesense')} `);
 
       const pulseDot = document.createElement('span');
       pulseDot.className = 'ts-active-pulse-dot';
       pulseDot.style.display = 'none';
-      pulseDot.title = __( 'Background translations running', 'translatesense' );
+      pulseDot.title = __('Background translations running', 'translatesense');
 
       btn.appendChild(icon);
       btn.appendChild(labelText);
@@ -224,7 +225,7 @@ export function BulkApp() {
           return;
         }
 
-        alert(sprintf( /* translators: %s: Item plural. */ __( 'Please select %s first.', 'translatesense' ), itemPlural ));
+        alert(sprintf( /* translators: %s: Item plural. */ __('Please select %s first.', 'translatesense'), itemPlural));
         return;
       }
 
@@ -271,6 +272,10 @@ export function BulkApp() {
         setIsPrevRunningMode(false);
         if (translationState.stopPolling) {
           translationState.stopPolling();
+        }
+        const core = getCoreInstance();
+        if (core && typeof core.destroy === 'function') {
+          core.destroy();
         }
         if (!isStandaloneRuntime) {
           // When modal is closed: perform one fresh check.

@@ -1,11 +1,12 @@
 import { __, sprintf } from '@wordpress/i18n';
+import { addUtm } from '../../utils/url';
 /**
  * TopHeader Component - Modern SaaS Header Bar
  */
 
 export function TopHeader({
-  docsUrl = 'https://docs.dragwyb.com/',
-  supportUrl = 'https://dragwyb.com/support/',
+  docsUrl = addUtm('https://docs.dragwyb.com/', 'translatesense', 'dashboard_header', 'documentation'),
+  supportUrl = addUtm('https://dragwyb.com/contact/', 'translatesense', 'dashboard_header', 'support'),
   pluginUrl = '',
 }) {
   const logoSrc = pluginUrl ? `${pluginUrl}assets/img/logo.png` : 'assets/img/logo.png';
@@ -16,7 +17,7 @@ export function TopHeader({
         <div className="ts-brand-logo-wrap">
           <img
             src={logoSrc}
-            alt={ sprintf( /* translators: %s: plugin name. */ __( '%s Logo', 'translatesense' ), 'TranslateSense') }
+            alt={sprintf( /* translators: %s: plugin name. */ __('%s Logo', 'translatesense'), 'TranslateSense')}
             onError={(e) => {
               e.target.style.display = 'none';
             }}
@@ -31,7 +32,7 @@ export function TopHeader({
           rel="noopener noreferrer"
           className="ts-header-action-btn"
         >
-          <span className="ts-header-btn-text">{ __( 'Documentation', 'translatesense' ) }</span>
+          <span className="ts-header-btn-text">{__('Documentation', 'translatesense')}</span>
           <span className="ts-external-arrow">↗</span>
         </a>
         <a
@@ -40,7 +41,7 @@ export function TopHeader({
           rel="noopener noreferrer"
           className="ts-header-action-btn"
         >
-          <span className="ts-header-btn-text">{ __( 'Support', 'translatesense' ) }</span>
+          <span className="ts-header-btn-text">{__('Support', 'translatesense')}</span>
           <span className="ts-external-arrow">↗</span>
         </a>
       </div>

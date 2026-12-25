@@ -26,9 +26,15 @@ export function useDashboardData() {
     openai_model: 'gpt-4o-mini',
     gemini_api_key: '',
     gemini_model: 'gemini-2.0-flash',
-    enabled_providers: ['chrome_ai', 'openai', 'gemini'],
-    batch_size: 5,
+    deepseek_api_key: '',
+    deepseek_model: 'deepseek-chat',
+    claude_model: '',
+    enabled_providers: ['chrome_ai', 'google_translate', 'openai', 'gemini', 'deepseek', 'claude'],
     translation_context: '',
+    enable_string_translation: true,
+    admin_string_translation: false,
+    frontend_string_translation: false,
+    menu_sync: false,
   });
   const [languages, setLanguages] = useState(localizedData.languages || {});
   const [stats, setStats] = useState({});

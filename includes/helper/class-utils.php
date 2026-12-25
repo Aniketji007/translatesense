@@ -27,14 +27,28 @@ class Utils {
 	 *
 	 * @var string[]
 	 */
-	const SERVER_PROVIDERS = array( 'openai', 'gemini' );
+	const SERVER_PROVIDERS = array( 'openai', 'gemini', 'deepseek', 'claude' );
 
 	/**
 	 * Browser-side AI provider identifiers.
 	 *
 	 * @var string[]
 	 */
-	const BROWSER_PROVIDERS = array( 'chrome_ai', 'edge_ai' );
+	const BROWSER_PROVIDERS = array( 'chrome_ai', 'edge_ai', 'google_translate' );
+
+	/**
+	 * Toggleable provider identifiers in canonical order.
+	 *
+	 * @var string[]
+	 */
+	const ALL_PROVIDERS = array( 'chrome_ai', 'google_translate', 'openai', 'gemini', 'deepseek', 'claude' );
+
+	/**
+	 * Legacy provider identifiers present prior to key-value storage migration.
+	 *
+	 * @var string[]
+	 */
+	const LEGACY_PROVIDERS = array( 'chrome_ai', 'openai', 'gemini' );
 
 	/**
 	 * Supported slug translation modes.
@@ -51,7 +65,74 @@ class Utils {
 	const DEFAULT_SLUG_TRANSLATION = 'slug_translate';
 
 	/**
-	 * Normalize a provider slug (maps legacy `google` alias to `gemini`).
+	 * Check whether the master String Translation (Themes & Plugins) feature is enabled.
+	 * Defaults to true when not yet persisted.
+	 *
+	 * @return bool
+	 */
+	public static function is_string_translation_enabled(): bool {
+		$settings = self::settings()->get_settings( array( 'enable_string_translation' ) );
+		return array_key_exists( 'enable_string_translation', $settings )
+			? ! empty( $settings['enable_string_translation'] )
+			: true;
+	}
+
+	/**
+	 * Check whether Polylang navigation menu synchronization is enabled.
+	 * Defaults to false when not yet persisted.
+	 *
+	 * @return bool
+	 */
+	public static function is_menu_sync_enabled(): bool {
+		$settings = self::settings()->get_settings( array( 'menu_sync' ) );
+		return array_key_exists( 'menu_sync', $settings )
+			? (bool) filter_var( $settings['menu_sync'], FILTER_VALIDATE_BOOLEAN )
+			: false;
+	}
+
+	/**
+	 * Append UTM tracking query parameters to a URL.
+	 *
+	 * @param string $url      Base URL.
+	 * @param string $source   UTM source (`utm_source`).
+	 * @param string $medium   UTM medium (`utm_medium`).
+	 * @param string $campaign UTM campaign (`utm_campaign`).
+	 * @return string
+	 */
+	public static function add_utm(
+		string $url,
+		string $source = 'translatesense',
+		string $medium = 'plugin',
+		string $campaign = 'general'
+	): string {
+		$url = trim( $url );
+		if ( '' === $url ) {
+			return '';
+		}
+
+		$args = array_filter(
+			array(
+				'utm_source'   => sanitize_key( $source ),
+				'utm_medium'   => sanitize_key( $medium ),
+				'utm_campaign' => sanitize_key( $campaign ),
+			),
+			static function ( string $value ): bool {
+				return '' !== $value;
+			}
+		);
+
+		return esc_url_raw( empty( $args ) ? $url : add_query_arg( $args, $url ) );
+	}
+
+	/**
+	 * Return setting instance.
+	 */
+	public static function settings(): Settings {
+		return Settings::get_instance();
+	}
+
+	/**
+	 * Normalize a provider slug (maps legacy `google` alias to `gemini`, `anthropic` to `claude`).
 	 *
 	 * @param string $provider Provider slug.
 	 * @return string
@@ -61,32 +142,100 @@ class Utils {
 		if ( 'google' === $provider ) {
 			return 'gemini';
 		}
+		if ( 'anthropic' === $provider ) {
+			return 'claude';
+		}
 
 		return $provider;
 	}
 
 	/**
-	 * Retrieve the list of enabled provider slugs from plugin settings.
+	 * Return the default key-value map for all toggleable providers.
 	 *
-	 * Honors an explicitly saved array (including an empty array when all
-	 * providers are disabled) and falls back to default providers only when
-	 * the setting key has never been stored.
-	 *
-	 * @return string[]
+	 * @return array<string, bool>
 	 */
-	public static function get_enabled_providers(): array {
-		$settings = get_option( 'translatesense_settings', array() );
-		if ( is_array( $settings ) && array_key_exists( 'enabled_providers', $settings ) && is_array( $settings['enabled_providers'] ) ) {
-			return array_values(
-				array_unique(
-					array_filter(
-						array_map( array( __CLASS__, 'normalize_provider' ), $settings['enabled_providers'] )
-					)
-				)
-			);
+	public static function get_default_enabled_providers_map(): array {
+		return array_fill_keys( self::ALL_PROVIDERS, true );
+	}
+
+	/**
+	 * Check whether an `enabled_providers` value is stored as an associative `provider_id => bool` map.
+	 *
+	 * @param array $enabled_providers Stored or submitted `enabled_providers` value.
+	 * @return bool
+	 */
+	private static function is_associative_provider_map( array $enabled_providers ): bool {
+		if ( empty( $enabled_providers ) ) {
+			return false;
 		}
 
-		return array( 'chrome_ai', 'openai', 'gemini' );
+		foreach ( $enabled_providers as $key => $value ) {
+			if ( ! is_string( $key ) || is_numeric( $key ) || ! is_bool( $value ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Convert a submitted provider list or map into a normalized `provider_id => bool` storage map.
+	 *
+	 * @param array $enabled_providers Submitted provider list or associative map.
+	 * @return array<string, bool>
+	 */
+	public static function format_enabled_providers_map( array $enabled_providers ): array {
+		$enabled_lookup = array();
+
+		if ( self::is_associative_provider_map( $enabled_providers ) ) {
+			foreach ( $enabled_providers as $provider_id => $is_enabled ) {
+				$normalized = self::normalize_provider( (string) $provider_id );
+				if ( '' !== $normalized ) {
+					$enabled_lookup[ $normalized ] = (bool) $is_enabled;
+				}
+			}
+		} else {
+			foreach ( $enabled_providers as $provider_id ) {
+				if ( is_string( $provider_id ) || is_numeric( $provider_id ) ) {
+					$normalized = self::normalize_provider( (string) $provider_id );
+					if ( '' !== $normalized ) {
+						$enabled_lookup[ $normalized ] = true;
+					}
+				}
+			}
+		}
+
+		$map = array();
+		foreach ( self::ALL_PROVIDERS as $provider_id ) {
+			$map[ $provider_id ] = ! empty( $enabled_lookup[ $provider_id ] );
+		}
+
+		return $map;
+	}
+
+	/**
+	 * Retrieve the list of enabled provider slugs from plugin settings.
+	 *
+	 * Stores enabled providers as a `provider_id => bool` map in `translatesense_settings`.
+	 *
+	 * @param array|null $settings Optional pre-fetched `translatesense_settings` array.
+	 * @return string[]
+	 */
+	public static function get_enabled_providers( $settings = null ): array {
+		if ( null === $settings ) {
+			$settings = self::settings()->get_settings();
+		}
+		if ( ! is_array( $settings ) ) {
+			$settings = array();
+		}
+
+		if ( ! isset( $settings['enabled_providers'] ) || ! is_array( $settings['enabled_providers'] ) ) {
+			return self::ALL_PROVIDERS;
+		}
+
+		$provider_map = self::format_enabled_providers_map( $settings['enabled_providers'] );
+
+		return array_map( 'strval', array_keys( array_filter( $provider_map ) ) );
 	}
 
 	/**
@@ -144,10 +293,7 @@ class Utils {
 			return $provider;
 		}
 
-		$settings = get_option( 'translatesense_settings', array() );
-		$saved    = is_array( $settings ) && ! empty( $settings['provider'] )
-			? sanitize_key( (string) $settings['provider'] )
-			: '';
+		$saved = sanitize_key( (string) self::settings()->get_setting( 'provider', '' ) );
 
 		return '' !== $saved ? $saved : 'openai';
 	}
@@ -160,8 +306,7 @@ class Utils {
 	 */
 	public static function get_slug_translation( array $settings = array() ): string {
 		if ( empty( $settings ) ) {
-			$saved    = get_option( 'translatesense_settings', array() );
-			$settings = is_array( $saved ) ? $saved : array();
+			$settings = self::settings()->get_settings();
 		}
 
 		$raw = isset( $settings['slug_translation'] ) && ! empty( $settings['slug_translation'] )

@@ -37,6 +37,12 @@ export function getStatusBadgeInfo(status) {
         icon: "dashicons-dismiss",
         label: __("Failed", "translatesense"),
       };
+    case "retrying":
+      return {
+        className: "retrying",
+        icon: "dashicons-update",
+        label: __("Retrying", "translatesense"),
+      };
     case "running":
     case "processing":
     case "translating":
@@ -116,6 +122,12 @@ export function getDisplayTitle(
   if (trans.targetTitle) return trans.targetTitle;
   if (trans.status === "already_exists" || trans.status === "completed") {
     return postTitle || sprintf(/* translators: 1: Item type label, 2: Item ID. */ __("%1$s #%2$s", "translatesense"), prefix, postId);
+  }
+  if (trans.isRetrying) {
+    if (trans.progressStatus) return trans.progressStatus;
+    return trans.retryState === "running"
+      ? __("Retry attempt in progress...", "translatesense")
+      : __("Request failed. Retrying...", "translatesense");
   }
   if (trans.status === "failed") return sprintf(/* translators: 1: Item type label, 2: Item ID. */ __("%1$s #%2$s", "translatesense"), prefix, postId);
   if (trans.status === "running" || trans.status === "processing")
