@@ -74,7 +74,7 @@ class Re_Translate_Manifest_Collector {
 	private $loaded_manifest;
 
 	/**
-	 * SHA-256 signature of the loaded manifest.
+	 * MD5 signature of the loaded manifest.
 	 *
 	 * @var string
 	 */
@@ -95,7 +95,7 @@ class Re_Translate_Manifest_Collector {
 	private $source_fingerprint = '';
 
 	/**
-	 * Running duplicate occurrence counts keyed by base source SHA-256 hash.
+	 * Running duplicate occurrence counts keyed by base source MD5 hash.
 	 *
 	 * @var array<string, int>
 	 */
@@ -243,7 +243,7 @@ class Re_Translate_Manifest_Collector {
 	/**
 	 * Stage a source-to-target hash pair directly from `Translate::translate_string()`.
 	 *
-	 * Generates SHA-256 hashes from normalized content only (never including suffixes
+	 * Generates MD5 hashes from normalized content only (never including suffixes
 	 * or array indexes), then applies `_0`, `_1`, ... suffixes for duplicate sources.
 	 *
 	 * @param string $raw_source      Raw source string passed to translate_string().
@@ -299,8 +299,8 @@ class Re_Translate_Manifest_Collector {
 	/**
 	 * Stage a pre-computed `source_hash => target_hash` pair in memory without DB calls.
 	 *
-	 * @param string $source_hash Normalized SHA-256 source content hash (no suffix).
-	 * @param string $target_hash Normalized SHA-256 target content hash (empty if unresolved).
+	 * @param string $source_hash Normalized MD5 source content hash (no suffix).
+	 * @param string $target_hash Normalized MD5 target content hash (empty if unresolved).
 	 * @param bool   $resolved    True when target content was successfully translated/resolved.
 	 * @param string $batch_key   Checkpoint batch identifier.
 	 */
@@ -344,8 +344,8 @@ class Re_Translate_Manifest_Collector {
 	/**
 	 * Stage the post title `source_hash => target_hash` pair in memory.
 	 *
-	 * @param string $source_hash Normalized SHA-256 source title hash.
-	 * @param string $target_hash Normalized SHA-256 target title hash.
+	 * @param string $source_hash Normalized MD5 source title hash.
+	 * @param string $target_hash Normalized MD5 target title hash.
 	 * @param bool   $resolved    True when target title exists/resolved.
 	 * @param string $batch_key   Checkpoint batch identifier.
 	 */
@@ -374,8 +374,8 @@ class Re_Translate_Manifest_Collector {
 	 * Stage a translatable meta field `meta_path => [source_hash => target_hash]` pair in memory.
 	 *
 	 * @param string $meta_path   Custom field meta key or ACF field path.
-	 * @param string $source_hash Normalized SHA-256 source field value hash.
-	 * @param string $target_hash Normalized SHA-256 target field value hash.
+	 * @param string $source_hash Normalized MD5 source field value hash.
+	 * @param string $target_hash Normalized MD5 target field value hash.
 	 * @param bool   $resolved    True when target value exists/resolved.
 	 * @param string $batch_key   Checkpoint batch identifier.
 	 */
@@ -682,7 +682,7 @@ class Re_Translate_Manifest_Collector {
 	}
 
 	/**
-	 * Compute an order-independent SHA-256 signature of a manifest.
+	 * Compute an order-independent MD5 signature of a manifest.
 	 *
 	 * @param array $data Manifest array to hash.
 	 * @return string
@@ -708,6 +708,6 @@ class Re_Translate_Manifest_Collector {
 			? wp_json_encode( $data )
 			: json_encode( $data ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
 
-		return hash( 'sha256', is_string( $encoded ) ? $encoded : '' );
+		return md5( is_string( $encoded ) ? $encoded : '' );
 	}
 }

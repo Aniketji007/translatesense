@@ -23,16 +23,16 @@ if ( ! defined( 'ABSPATH' ) ) {
  *     array(
  *         'version'     => 1,
  *         'title'       => array(
- *             '<sha256_source_title>' => '<sha256_target_title>',
+ *             '<md5_source_title>' => '<md5_target_title>',
  *         ),
  *         'meta_fields' => array(
  *             '<meta_key_or_path>' => array(
- *                 '<sha256_source_value>' => '<sha256_target_value>',
+ *                 '<md5_source_value>' => '<md5_target_value>',
  *             ),
  *         ),
  *         'content'     => array(
- *             '<sha256_source>'   => '<sha256_target>',
- *             '<sha256_source>_0' => '<sha256_target>',
+ *             '<md5_source>'   => '<md5_target>',
+ *             '<md5_source>_0' => '<md5_target>',
  *         ),
  *     )
  */
@@ -63,20 +63,20 @@ class Re_Translate_Manifest {
 	}
 
 	/**
-	 * Compute the canonical SHA-256 hash for normalized content (without any suffix).
+	 * Compute the canonical MD5 hash for normalized content (without any suffix).
 	 *
 	 * @param string $value Raw or filtered content string.
-	 * @return string 64-char lowercase SHA-256 hex digest.
+	 * @return string 32-char lowercase MD5 hex digest.
 	 */
 	public static function hash_content( string $value ): string {
-		return hash( 'sha256', trim( str_replace( array( "\r\n", "\r" ), "\n", $value ) ) );
+		return md5( trim( str_replace( array( "\r\n", "\r" ), "\n", $value ) ) );
 	}
 
 	/**
 	 * Assign the next unique associative key for a base source hash using the
 	 * `_0`, `_1`, ... duplicate suffix convention.
 	 *
-	 * @param string             $base_hash Base SHA-256 hash (no suffix).
+	 * @param string             $base_hash Base MD5 hash (no suffix).
 	 * @param array<string, int> $counts    Running occurrence counts keyed by base hash.
 	 * @return string
 	 */
@@ -91,7 +91,7 @@ class Re_Translate_Manifest {
 	 * Strip any duplicate suffix (`_0`, `_1`, ...) from a source hash key.
 	 *
 	 * @param string $hash_key Associative source hash key.
-	 * @return string Base SHA-256 hash.
+	 * @return string Base MD5 hash.
 	 */
 	public static function strip_hash_suffix( string $hash_key ): string {
 		$pos = strpos( $hash_key, '_' );
@@ -194,23 +194,23 @@ class Re_Translate_Manifest {
 	}
 
 	/**
-	 * Validate a source hash associative key (`<sha256>` or `<sha256>_<n>`).
+	 * Validate a source hash associative key (`<md5>` or `<md5>_<n>`).
 	 *
 	 * @param mixed $key Candidate key.
 	 * @return bool
 	 */
 	public function is_valid_hash_key( $key ): bool {
-		return is_string( $key ) && 1 === preg_match( '/^[a-f0-9]{64}(?:_[0-9]+)?$/i', $key );
+		return is_string( $key ) && 1 === preg_match( '/^[a-f0-9]{32}(?:_[0-9]+)?$/i', $key );
 	}
 
 	/**
-	 * Validate a plain SHA-256 hex digest (no suffix).
+	 * Validate a plain MD5 hex digest (no suffix).
 	 *
 	 * @param mixed $hash Candidate hash string.
 	 * @return bool
 	 */
 	public function is_valid_hash( $hash ): bool {
-		return is_string( $hash ) && 1 === preg_match( '/^[a-f0-9]{64}$/i', $hash );
+		return is_string( $hash ) && 1 === preg_match( '/^[a-f0-9]{32}$/i', $hash );
 	}
 
 	/**

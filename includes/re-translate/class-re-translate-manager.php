@@ -1,6 +1,6 @@
 <?php
 /**
- * Tracks source changes via compact source-to-target SHA-256 mappings and
+ * Tracks source changes via compact source-to-target MD5 mappings and
  * dispatches incremental re-translation through Bulk_Process.
  *
  * @package TranslateSense
@@ -228,10 +228,10 @@ class Re_Translate_Manager {
 	}
 
 	/**
-	 * Extract normalized SHA-256 hash for a post's title.
+	 * Extract normalized MD5 hash for a post's title.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return string SHA-256 digest or empty string when blank/missing.
+	 * @return string MD5 digest or empty string when blank/missing.
 	 */
 	public function extract_title_hash( int $post_id ): string {
 		if ( $post_id <= 0 ) {
@@ -248,11 +248,11 @@ class Re_Translate_Manager {
 	}
 
 	/**
-	 * Extract normalized SHA-256 hashes for translation-supported custom fields
+	 * Extract normalized MD5 hashes for translation-supported custom fields
 	 * using the existing Custom_Field_Parser and XML rule resolver.
 	 *
 	 * @param int $post_id Post ID.
-	 * @return array<string, string> Map of `meta_path => sha256_hash`.
+	 * @return array<string, string> Map of `meta_path => md5_hash`.
 	 */
 	public function extract_meta_fields( int $post_id ): array {
 		if (
@@ -299,7 +299,7 @@ class Re_Translate_Manager {
 	 * Check whether the source title hash changed compared against the saved baseline.
 	 *
 	 * @param array<string, string> $baseline_title Saved `source_hash => target_hash` title map.
-	 * @param string                $current_hash   Current source title SHA-256 hash.
+	 * @param string                $current_hash   Current source title MD5 hash.
 	 * @return bool
 	 */
 	private function has_title_changed( array $baseline_title, string $current_hash ): bool {
@@ -407,7 +407,7 @@ class Re_Translate_Manager {
 	 * @param int         $source_post_id Source post ID.
 	 * @param string|null $editor         Optional pre-detected editor type.
 	 * @param mixed       $content        Optional pre-loaded content or Elementor data.
-	 * @return string SHA-256 fingerprint or empty string if post is unavailable.
+	 * @return string MD5 fingerprint or empty string if post is unavailable.
 	 */
 	public function capture_source_fingerprint( int $source_post_id, ?string $editor = null, $content = null ): string {
 		if ( $source_post_id <= 0 ) {
@@ -437,7 +437,7 @@ class Re_Translate_Manager {
 		$normalized = trim( str_replace( array( "\r\n", "\r" ), "\n", $content ) );
 		$modified   = isset( $post->post_modified_gmt ) ? (string) $post->post_modified_gmt : '';
 
-		return hash( 'sha256', $modified . '|' . $editor_type . '|' . $normalized );
+		return md5( $modified . '|' . $editor_type . '|' . $normalized );
 	}
 
 	/**
@@ -495,7 +495,7 @@ class Re_Translate_Manager {
 	 * Verify a target post's current translated value against its saved baseline target hash.
 	 *
 	 * @param int                        $target_post_id       Target post ID.
-	 * @param string                     $source_hash_key      Associative source hash key (`<sha256>` or `<sha256>_<n>`).
+	 * @param string                     $source_hash_key      Associative source hash key (`<md5>` or `<md5>_<n>`).
 	 * @param string                     $current_target_value Current translated string content.
 	 * @param array<string, string>|null $hashes               Optional pre-loaded hashes map.
 	 * @return array{status: string, expected_hash: ?string, actual_hash: string}
@@ -1210,7 +1210,7 @@ class Re_Translate_Manager {
 	}
 
 	/**
-	 * Compute the canonical SHA-256 hash consistent across extraction and diffing.
+	 * Compute the canonical MD5 hash consistent across extraction and diffing.
 	 *
 	 * @param string $value Raw or filtered string value.
 	 * @return string

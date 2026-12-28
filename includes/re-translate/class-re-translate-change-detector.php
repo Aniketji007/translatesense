@@ -165,7 +165,7 @@ class Re_Translate_Change_Detector {
 	/**
 	 * Verify current translated content against the saved target hash using hash_equals().
 	 *
-	 * @param string|null $expected_hash        Expected SHA-256 target hash from baseline manifest.
+	 * @param string|null $expected_hash        Expected MD5 target hash from baseline manifest.
 	 * @param string      $current_target_value Current translated block/widget string value.
 	 * @return array{status: string, expected_hash: ?string, actual_hash: string}
 	 */
