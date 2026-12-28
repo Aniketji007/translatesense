@@ -12,6 +12,8 @@ namespace TranslateSense\Includes\Re_Translate;
 
 use TranslateSense\Includes\Content\Parser\Content_Parser;
 use TranslateSense\Includes\Content\Parser\Custom_Fields\Custom_Field_Parser;
+use TranslateSense\Includes\Content\Parser\Media\Media_Parser;
+use TranslateSense\Includes\Content\Parser\Taxonomy\Taxonomy_Parser;
 use TranslateSense\Includes\Database\Hashing_Db;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
 use TranslateSense\Includes\XML\Custom_Field_Rule_Resolver;
@@ -178,39 +180,67 @@ class Re_Translate_Manager {
 		} elseif ( array_key_exists( 'post_content', $source_override ) ) {
 			$override_content = $source_override['post_content'];
 		}
-		$override_title   = array_key_exists( 'post_title', $source_override ) ? (string) $source_override['post_title'] : null;
-		$override_excerpt = array_key_exists( 'post_excerpt', $source_override ) ? (string) $source_override['post_excerpt'] : null;
+		$override_title     = array_key_exists( 'post_title', $source_override ) ? (string) $source_override['post_title'] : null;
+		$override_excerpt   = array_key_exists( 'post_excerpt', $source_override ) ? (string) $source_override['post_excerpt'] : null;
+		$override_post_name = array_key_exists( 'post_name', $source_override ) ? (string) $source_override['post_name'] : null;
 
-		$source_items   = $this->extract_occurrences( $source_post_id, false, $override_content );
-		$target_items   = $this->extract_occurrences( $target_post_id );
-		$source_title   = null !== $override_title
+		$source_items     = $this->extract_occurrences( $source_post_id, false, $override_content );
+		$target_items     = $this->extract_occurrences( $target_post_id );
+		$source_title     = null !== $override_title
 			? ( '' === trim( $override_title ) ? '' : $this->hash_value( $override_title ) )
 			: $this->extract_title_hash( $source_post_id );
-		$target_title   = $this->extract_title_hash( $target_post_id );
-		$source_excerpt = null !== $override_excerpt
+		$source_excerpt   = null !== $override_excerpt
 			? ( '' === trim( $override_excerpt ) ? '' : $this->hash_value( $override_excerpt ) )
 			: $this->extract_excerpt_hash( $source_post_id );
-		$target_excerpt = $this->extract_excerpt_hash( $target_post_id );
-		$source_meta    = $this->extract_meta_fields( $source_post_id );
-		$target_meta    = ! empty( $source_meta ) ? $this->extract_meta_fields( $target_post_id ) : array();
+		$source_post_name = null !== $override_post_name
+			? ( '' === trim( $override_post_name ) ? '' : $this->hash_value( $override_post_name ) )
+			: $this->extract_post_name_hash( $source_post_id );
+		$source_meta      = $this->extract_meta_fields( $source_post_id );
+		$source_taxonomy  = $this->extract_taxonomy_ids( $source_post_id );
+		$source_featured  = $this->extract_featured_image_id( $source_post_id );
+		$source_gallery   = $this->extract_product_gallery_ids( $source_post_id );
 
-		if ( empty( $source_items ) && '' === $source_title && '' === $source_excerpt && empty( $source_meta ) ) {
+		if (
+			empty( $source_items )
+			&& '' === $source_title
+			&& '' === $source_excerpt
+			&& '' === $source_post_name
+			&& empty( $source_meta )
+			&& empty( $source_taxonomy )
+			&& 0 === $source_featured
+			&& empty( $source_gallery )
+		) {
 			return false;
 		}
 
 		$collector->reset_batch( 'default' );
 
 		if ( '' !== $source_title ) {
-			$collector->record_title( $source_title, $target_title, '' !== $target_title );
+			$collector->record_title( $source_title );
 		}
 
 		if ( '' !== $source_excerpt ) {
-			$collector->record_excerpt( $source_excerpt, $target_excerpt, '' !== $target_excerpt );
+			$collector->record_excerpt( $source_excerpt );
+		}
+
+		if ( '' !== $source_post_name ) {
+			$collector->record_post_name( $source_post_name );
 		}
 
 		foreach ( $source_meta as $meta_path => $src_hash ) {
-			$tgt_hash = $target_meta[ $meta_path ] ?? '';
-			$collector->record_meta_field( $meta_path, $src_hash, $tgt_hash, '' !== $tgt_hash );
+			$collector->record_meta_field( $meta_path, $src_hash );
+		}
+
+		if ( ! empty( $source_taxonomy ) ) {
+			$collector->record_taxonomy( $source_taxonomy );
+		}
+
+		if ( $source_featured > 0 ) {
+			$collector->record_featured_image( $source_featured );
+		}
+
+		if ( ! empty( $source_gallery ) ) {
+			$collector->record_product_gallery( $source_gallery );
 		}
 
 		if ( ! empty( $source_items ) && ! empty( $target_items ) ) {
@@ -266,7 +296,96 @@ class Re_Translate_Manager {
 		}
 
 		$excerpt = (string) $post->post_excerpt;
+
 		return '' === trim( $excerpt ) ? '' : $this->hash_value( $excerpt );
+	}
+
+	/**
+	 * Extract normalized MD5 hash for a post's slug (`post_name`).
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string MD5 digest or empty string when blank/missing.
+	 */
+	public function extract_post_name_hash( int $post_id ): string {
+		if ( $post_id <= 0 ) {
+			return '';
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post || ! isset( $post->post_name ) ) {
+			return '';
+		}
+
+		$post_name = (string) $post->post_name;
+
+		return '' === trim( $post_name ) ? '' : $this->hash_value( $post_name );
+	}
+
+	/**
+	 * Extract assigned source taxonomy term IDs grouped by taxonomy slug,
+	 * reusing Taxonomy_Parser (excludes internal Polylang taxonomies).
+	 *
+	 * @param int $post_id Source post ID.
+	 * @return array<string, int[]>
+	 */
+	public function extract_taxonomy_ids( int $post_id ): array {
+		if ( $post_id <= 0 || ! class_exists( Taxonomy_Parser::class ) ) {
+			return array();
+		}
+
+		$taxonomy_ids = array();
+
+		$term_tree = Taxonomy_Parser::get_post_term_tree( $post_id );
+		foreach ( $term_tree as $taxonomy => $terms ) {
+			$ids = array();
+			foreach ( (array) $terms as $term ) {
+				if ( is_object( $term ) && isset( $term->term_id ) ) {
+					$ids[] = absint( $term->term_id );
+				}
+			}
+			$ids = $this->manifest->sanitize_id_list( $ids );
+			if ( ! empty( $ids ) ) {
+				$taxonomy_ids[ sanitize_key( (string) $taxonomy ) ] = $ids;
+			}
+		}
+
+		$non_translatable = Taxonomy_Parser::get_post_non_translatable_terms( $post_id );
+		foreach ( $non_translatable as $taxonomy => $term_ids ) {
+			$ids = $this->manifest->sanitize_id_list( (array) $term_ids );
+			if ( ! empty( $ids ) ) {
+				$taxonomy_ids[ sanitize_key( (string) $taxonomy ) ] = $ids;
+			}
+		}
+
+		return $this->manifest->sanitize_taxonomy_map( $taxonomy_ids );
+	}
+
+	/**
+	 * Extract the source post's featured image attachment ID.
+	 *
+	 * @param int $post_id Source post ID.
+	 * @return int Attachment ID or 0 when none is set.
+	 */
+	public function extract_featured_image_id( int $post_id ): int {
+		if ( $post_id <= 0 || ! function_exists( 'get_post_thumbnail_id' ) ) {
+			return 0;
+		}
+
+		return absint( get_post_thumbnail_id( $post_id ) );
+	}
+
+	/**
+	 * Extract WooCommerce product gallery attachment IDs, reusing Media_Parser.
+	 *
+	 * @param int $post_id Source product post ID.
+	 * @return int[]
+	 */
+	public function extract_product_gallery_ids( int $post_id ): array {
+		if ( $post_id <= 0 || ! class_exists( Media_Parser::class ) ) {
+			return array();
+		}
+
+		return $this->manifest->sanitize_id_list( Media_Parser::get_product_gallery_image_ids( $post_id ) );
 	}
 
 	/**
@@ -318,28 +437,26 @@ class Re_Translate_Manager {
 	}
 
 	/**
-	 * Check whether the source title hash changed compared against the saved baseline.
+	 * Check whether a single source-only hash field (title, excerpt, post_name) changed
+	 * compared against the saved source baseline hash.
 	 *
-	 * @param array<string, string> $baseline_title Saved `source_hash => target_hash` title map.
-	 * @param string                $current_hash   Current source title MD5 hash.
+	 * @param string $baseline_hash Saved source MD5 hash.
+	 * @param string $current_hash  Current source MD5 hash.
 	 * @return bool
 	 */
-	private function has_title_changed( array $baseline_title, string $current_hash ): bool {
-		if ( empty( $baseline_title ) ) {
-			return false;
-		}
-		if ( '' === $current_hash ) {
+	private function has_source_hash_changed( string $baseline_hash, string $current_hash ): bool {
+		if ( '' === $baseline_hash || '' === $current_hash ) {
 			return false;
 		}
 
-		return ! array_key_exists( $current_hash, $baseline_title );
+		return ! hash_equals( strtolower( $baseline_hash ), strtolower( $current_hash ) );
 	}
 
 	/**
 	 * Check whether any translatable meta field was added, modified, or removed.
 	 *
-	 * @param array<string, array<string, string>> $baseline_meta Saved `meta_path => [source_hash => target_hash]` map.
-	 * @param array<string, string>                $current_meta  Current `meta_path => source_hash` map.
+	 * @param array<string, string> $baseline_meta Saved `meta_path => source_hash` map.
+	 * @param array<string, string> $current_meta  Current `meta_path => source_hash` map.
 	 * @return bool
 	 */
 	private function has_meta_fields_changed( array $baseline_meta, array $current_meta ): bool {
@@ -352,7 +469,7 @@ class Re_Translate_Manager {
 		}
 
 		foreach ( $current_meta as $path => $cur_hash ) {
-			if ( ! isset( $baseline_meta[ $path ] ) || ! array_key_exists( $cur_hash, $baseline_meta[ $path ] ) ) {
+			if ( ! isset( $baseline_meta[ $path ] ) || ! hash_equals( strtolower( $baseline_meta[ $path ] ), strtolower( $cur_hash ) ) ) {
 				return true;
 			}
 		}
@@ -563,7 +680,7 @@ class Re_Translate_Manager {
 		$manifest = $this->manifest->read( $target_post_id );
 		if (
 			is_wp_error( $manifest )
-			|| ( empty( $manifest['content'] ) && empty( $manifest['title'] ) && empty( $manifest['excerpt'] ) && empty( $manifest['meta_fields'] ) )
+			|| ( empty( $manifest['content'] ) && '' === $manifest['title'] && '' === $manifest['excerpt'] && '' === $manifest['post_name'] && empty( $manifest['meta_fields'] ) )
 		) {
 			return array(
 				'strings'      => $strings,
@@ -571,12 +688,12 @@ class Re_Translate_Manager {
 			);
 		}
 
-		$baseline_hashes  = $manifest['content'];
-		$baseline_title   = $manifest['title'];
-		$baseline_excerpt = $manifest['excerpt'];
-		$baseline_meta    = $manifest['meta_fields'];
-		$target_meta      = null; // Lazily loaded only if needed for custom field target verification.
-		$lang             = '' !== $target_lang ? $target_lang : (string) Polylang_Bridge::get_post_language( $target_post_id );
+		$baseline_hashes    = $manifest['content'];
+		$baseline_title     = $manifest['title'];
+		$baseline_excerpt   = $manifest['excerpt'];
+		$baseline_post_name = $manifest['post_name'];
+		$baseline_meta      = $manifest['meta_fields'];
+		$lang               = '' !== $target_lang ? $target_lang : (string) Polylang_Bridge::get_post_language( $target_post_id );
 		if ( $source_post_id <= 0 ) {
 			$source_post_id = absint( get_post_meta( $target_post_id, '_translatesense_source_id', true ) );
 		}
@@ -658,27 +775,28 @@ class Re_Translate_Manager {
 
 			$name  = isset( $item['name'] ) ? (string) $item['name'] : '';
 			$value = isset( $item['value'] ) ? (string) $item['value'] : '';
-			if ( '' === trim( $value ) || 'post_name' === $name ) {
+			if ( '' === trim( $value ) ) {
+				continue;
+			}
+
+			if ( 'post_name' === $name ) {
+				if ( '' !== $baseline_post_name ) {
+					$cur_hash = $this->hash_value( $value );
+					if ( ! hash_equals( strtolower( $baseline_post_name ), $cur_hash ) ) {
+						$item['change_type']  = 'update';
+						$item['source_hash']  = $cur_hash;
+						$changed_meta[ $idx ] = $item;
+					}
+				}
 				continue;
 			}
 
 			if ( 'post_title' === $name ) {
 				$cur_hash = $this->hash_value( $value );
-				if ( ! empty( $baseline_title ) ) {
-					if ( ! array_key_exists( $cur_hash, $baseline_title ) ) {
-						$expected_t          = (string) reset( $baseline_title );
-						$actual_t            = $this->extract_title_hash( $target_post_id );
-						$item['change_type'] = 'update';
-						$item['source_hash'] = $cur_hash;
-						if ( '' !== $expected_t && '' !== $actual_t ) {
-							$matched                     = hash_equals( strtolower( $expected_t ), $actual_t );
-							$item['target_verification'] = $matched ? 'match' : 'conflict';
-							if ( ! $matched ) {
-								$item['target_conflict'] = true;
-							}
-						} else {
-							$item['target_verification'] = 'unverified';
-						}
+				if ( '' !== $baseline_title ) {
+					if ( ! hash_equals( strtolower( $baseline_title ), $cur_hash ) ) {
+						$item['change_type']  = 'update';
+						$item['source_hash']  = $cur_hash;
 						$changed_meta[ $idx ] = $item;
 					}
 					continue;
@@ -699,23 +817,9 @@ class Re_Translate_Manager {
 				$cur_hash = $this->hash_value( $value );
 				if ( ! empty( $baseline_meta ) && '' !== $meta_key ) {
 					if ( isset( $baseline_meta[ $meta_key ] ) ) {
-						if ( ! array_key_exists( $cur_hash, $baseline_meta[ $meta_key ] ) ) {
-							if ( null === $target_meta ) {
-								$target_meta = $this->extract_meta_fields( $target_post_id );
-							}
-							$expected_t          = (string) reset( $baseline_meta[ $meta_key ] );
-							$actual_t            = $target_meta[ $meta_key ] ?? '';
-							$item['change_type'] = 'update';
-							$item['source_hash'] = $cur_hash;
-							if ( '' !== $expected_t && '' !== $actual_t ) {
-								$matched                     = hash_equals( strtolower( $expected_t ), $actual_t );
-								$item['target_verification'] = $matched ? 'match' : 'conflict';
-								if ( ! $matched ) {
-									$item['target_conflict'] = true;
-								}
-							} else {
-								$item['target_verification'] = 'unverified';
-							}
+						if ( ! hash_equals( strtolower( $baseline_meta[ $meta_key ] ), $cur_hash ) ) {
+							$item['change_type']  = 'update';
+							$item['source_hash']  = $cur_hash;
 							$changed_meta[ $idx ] = $item;
 						}
 					} else {
@@ -738,21 +842,10 @@ class Re_Translate_Manager {
 
 			if ( 'post_excerpt' === $name ) {
 				$cur_hash = $this->hash_value( $value );
-				if ( ! empty( $baseline_excerpt ) ) {
-					if ( ! array_key_exists( $cur_hash, $baseline_excerpt ) ) {
-						$expected_t          = (string) reset( $baseline_excerpt );
-						$actual_t            = $this->extract_excerpt_hash( $target_post_id );
-						$item['change_type'] = 'update';
-						$item['source_hash'] = $cur_hash;
-						if ( '' !== $expected_t && '' !== $actual_t ) {
-							$matched                     = hash_equals( strtolower( $expected_t ), $actual_t );
-							$item['target_verification'] = $matched ? 'match' : 'conflict';
-							if ( ! $matched ) {
-								$item['target_conflict'] = true;
-							}
-						} else {
-							$item['target_verification'] = 'unverified';
-						}
+				if ( '' !== $baseline_excerpt ) {
+					if ( ! hash_equals( strtolower( $baseline_excerpt ), $cur_hash ) ) {
+						$item['change_type']  = 'update';
+						$item['source_hash']  = $cur_hash;
 						$changed_meta[ $idx ] = $item;
 					}
 					continue;
@@ -1199,7 +1292,7 @@ class Re_Translate_Manager {
 		$manifest = $this->manifest->read( $target_post_id );
 		if (
 			is_wp_error( $manifest )
-			|| ( empty( $manifest['content'] ) && empty( $manifest['title'] ) && empty( $manifest['excerpt'] ) && empty( $manifest['meta_fields'] ) )
+			|| ( empty( $manifest['content'] ) && '' === $manifest['title'] && '' === $manifest['excerpt'] && '' === $manifest['post_name'] && empty( $manifest['meta_fields'] ) )
 		) {
 			return false;
 		}
@@ -1227,11 +1320,15 @@ class Re_Translate_Manager {
 			return true;
 		}
 
-		if ( $this->has_title_changed( $manifest['title'], $this->extract_title_hash( $source_post_id ) ) ) {
+		if ( $this->has_source_hash_changed( $manifest['title'], $this->extract_title_hash( $source_post_id ) ) ) {
 			return true;
 		}
 
-		if ( $this->has_title_changed( $manifest['excerpt'], $this->extract_excerpt_hash( $source_post_id ) ) ) {
+		if ( $this->has_source_hash_changed( $manifest['excerpt'], $this->extract_excerpt_hash( $source_post_id ) ) ) {
+			return true;
+		}
+
+		if ( $this->has_source_hash_changed( $manifest['post_name'], $this->extract_post_name_hash( $source_post_id ) ) ) {
 			return true;
 		}
 

@@ -22,21 +22,22 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  *     array(
  *         'version'     => 1,
- *         'title'       => array(
- *             '<md5_source_title>' => '<md5_target_title>',
- *         ),
- *         'excerpt'     => array(
- *             '<md5_source_excerpt>' => '<md5_target_excerpt>',
- *         ),
+ *         'title'       => '<md5_source_title>',
+ *         'excerpt'     => '<md5_source_excerpt>',
+ *         'post_name'   => '<md5_source_post_name>',
  *         'meta_fields' => array(
- *             '<meta_key_or_path>' => array(
- *                 '<md5_source_value>' => '<md5_target_value>',
- *             ),
+ *             '<meta_key_or_path>' => '<md5_source_value>',
  *         ),
  *         'content'     => array(
  *             '<md5_source>'   => '<md5_target>',
  *             '<md5_source>_0' => '<md5_target>',
  *         ),
+ *         // Optional source asset IDs (stored only when present):
+ *         'taxonomy'        => array(
+ *             'category' => array( 5, 12 ),
+ *         ),
+ *         'featured_image'  => 104,
+ *         'product_gallery' => array( 105, 106 ),
  *     )
  */
 class Re_Translate_Manifest {
@@ -54,13 +55,14 @@ class Re_Translate_Manifest {
 	/**
 	 * Return an empty valid manifest structure.
 	 *
-	 * @return array{version: int, title: array<string, string>, excerpt: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
+	 * @return array{version: int, title: string, excerpt: string, post_name: string, meta_fields: array<string, string>, content: array<string, string>}
 	 */
 	public function empty_manifest(): array {
 		return array(
 			'version'     => self::SCHEMA_VERSION,
-			'title'       => array(),
-			'excerpt'     => array(),
+			'title'       => '',
+			'excerpt'     => '',
+			'post_name'   => '',
 			'meta_fields' => array(),
 			'content'     => array(),
 		);
@@ -106,7 +108,7 @@ class Re_Translate_Manifest {
 	 * Read and validate the manifest stored on a target post.
 	 *
 	 * @param int $target_post_id Translated post ID.
-	 * @return array{version: int, title: array<string, string>, excerpt: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}|WP_Error
+	 * @return array{version: int, title: string, excerpt: string, post_name: string, meta_fields: array<string, string>, content: array<string, string>}|WP_Error
 	 */
 	public function read( int $target_post_id ) {
 		if ( $target_post_id <= 0 ) {
@@ -137,22 +139,28 @@ class Re_Translate_Manifest {
 			return new WP_Error( 'missing_content_key', __( 'Translation manifest is missing its content map.', 'translatesense' ) );
 		}
 
-		$valid_title   = $this->sanitize_hash_map( isset( $raw['title'] ) && is_array( $raw['title'] ) ? $raw['title'] : array(), $target_post_id );
-		$valid_excerpt = $this->sanitize_hash_map( isset( $raw['excerpt'] ) && is_array( $raw['excerpt'] ) ? $raw['excerpt'] : array(), $target_post_id );
-		$valid_meta    = $this->sanitize_meta_fields_map( isset( $raw['meta_fields'] ) && is_array( $raw['meta_fields'] ) ? $raw['meta_fields'] : array(), $target_post_id );
-		$valid_body    = $this->sanitize_hash_map( $raw['content'], $target_post_id );
+		$valid_title     = $this->sanitize_single_hash( $raw['title'] ?? '', $target_post_id );
+		$valid_excerpt   = $this->sanitize_single_hash( $raw['excerpt'] ?? '', $target_post_id );
+		$valid_post_name = $this->sanitize_single_hash( $raw['post_name'] ?? '', $target_post_id );
+		$valid_meta      = $this->sanitize_meta_fields_map( isset( $raw['meta_fields'] ) && is_array( $raw['meta_fields'] ) ? $raw['meta_fields'] : array(), $target_post_id );
+		$valid_body      = $this->sanitize_hash_map( $raw['content'], $target_post_id );
 
-		return array(
+		$result = array(
 			'version'     => self::SCHEMA_VERSION,
 			'title'       => $valid_title,
 			'excerpt'     => $valid_excerpt,
+			'post_name'   => $valid_post_name,
 			'meta_fields' => $valid_meta,
 			'content'     => $valid_body,
 		);
+
+		$this->append_optional_assets( $result, $raw );
+
+		return $result;
 	}
 
 	/**
-	 * Persist a validated manifest (`title`, `excerpt`, `meta_fields`, `content`) to target post meta.
+	 * Persist a validated manifest (`title`, `excerpt`, `post_name`, `meta_fields`, `content`) to target post meta.
 	 *
 	 * @param int   $target_post_id      Translated post ID.
 	 * @param array $manifest            Manifest array to persist.
@@ -175,11 +183,14 @@ class Re_Translate_Manifest {
 
 		$sanitized = array(
 			'version'     => self::SCHEMA_VERSION,
-			'title'       => $this->sanitize_hash_map( isset( $manifest['title'] ) && is_array( $manifest['title'] ) ? $manifest['title'] : array() ),
-			'excerpt'     => $this->sanitize_hash_map( isset( $manifest['excerpt'] ) && is_array( $manifest['excerpt'] ) ? $manifest['excerpt'] : array() ),
+			'title'       => $this->sanitize_single_hash( $manifest['title'] ?? '' ),
+			'excerpt'     => $this->sanitize_single_hash( $manifest['excerpt'] ?? '' ),
+			'post_name'   => $this->sanitize_single_hash( $manifest['post_name'] ?? '' ),
 			'meta_fields' => $this->sanitize_meta_fields_map( isset( $manifest['meta_fields'] ) && is_array( $manifest['meta_fields'] ) ? $manifest['meta_fields'] : array() ),
 			'content'     => $this->sanitize_hash_map( $manifest['content'] ),
 		);
+
+		$this->append_optional_assets( $sanitized, $manifest );
 
 		if ( ! $skip_existing_check ) {
 			$existing = get_post_meta( $target_post_id, self::META_KEY, true );
@@ -198,6 +209,70 @@ class Re_Translate_Manifest {
 		}
 
 		return true;
+	}
+
+	/**
+	 * Append optional `taxonomy`, `featured_image`, and `product_gallery` keys
+	 * only when they contain valid non-empty data.
+	 *
+	 * @param array $target Normalized manifest array (passed by reference).
+	 * @param array $source Raw manifest array.
+	 */
+	public function append_optional_assets( array &$target, array $source ): void {
+		if ( isset( $source['taxonomy'] ) && is_array( $source['taxonomy'] ) ) {
+			$taxonomy = $this->sanitize_taxonomy_map( $source['taxonomy'] );
+			if ( ! empty( $taxonomy ) ) {
+				$target['taxonomy'] = $taxonomy;
+			}
+		}
+
+		if ( isset( $source['featured_image'] ) ) {
+			$featured_id = absint( $source['featured_image'] );
+			if ( $featured_id > 0 ) {
+				$target['featured_image'] = $featured_id;
+			}
+		}
+
+		if ( isset( $source['product_gallery'] ) && is_array( $source['product_gallery'] ) ) {
+			$gallery_ids = $this->sanitize_id_list( $source['product_gallery'] );
+			if ( ! empty( $gallery_ids ) ) {
+				$target['product_gallery'] = $gallery_ids;
+			}
+		}
+	}
+
+	/**
+	 * Sanitize a `taxonomy_slug => int[]` map.
+	 *
+	 * @param array $taxonomy_map Raw taxonomy map.
+	 * @return array<string, int[]>
+	 */
+	public function sanitize_taxonomy_map( array $taxonomy_map ): array {
+		$clean = array();
+		foreach ( $taxonomy_map as $taxonomy => $term_ids ) {
+			$slug = sanitize_key( (string) $taxonomy );
+			if ( '' === $slug || ! is_array( $term_ids ) ) {
+				continue;
+			}
+			$ids = $this->sanitize_id_list( $term_ids );
+			if ( ! empty( $ids ) ) {
+				sort( $ids, SORT_NUMERIC );
+				$clean[ $slug ] = $ids;
+			}
+		}
+		ksort( $clean );
+
+		return $clean;
+	}
+
+	/**
+	 * Sanitize a list of positive integer IDs preserving order and uniqueness.
+	 *
+	 * @param array $raw_ids Raw ID list.
+	 * @return int[]
+	 */
+	public function sanitize_id_list( array $raw_ids ): array {
+		return array_values( array_unique( array_filter( array_map( 'absint', $raw_ids ) ) ) );
 	}
 
 	/**
@@ -253,25 +328,43 @@ class Re_Translate_Manifest {
 	}
 
 	/**
-	 * Sanitize a `meta_path => [source_hash => target_hash]` map.
+	 * Sanitize a single source-only MD5 hash string.
+	 *
+	 * @param mixed $hash           Candidate hash value.
+	 * @param int   $target_post_id Optional post ID for issue logging.
+	 * @return string Lowercase 32-char MD5 hex digest or empty string.
+	 */
+	private function sanitize_single_hash( $hash, int $target_post_id = 0 ): string {
+		if ( '' === $hash || null === $hash ) {
+			return '';
+		}
+		if ( ! $this->is_valid_hash( $hash ) ) {
+			if ( $target_post_id > 0 ) {
+				$this->log_issue( $target_post_id, 'invalid_hash_entry' );
+			}
+			return '';
+		}
+
+		return strtolower( $hash );
+	}
+
+	/**
+	 * Sanitize a `meta_path => source_md5_hash` map.
 	 *
 	 * @param array $meta_map       Raw meta_fields map.
 	 * @param int   $target_post_id Optional post ID for issue logging.
-	 * @return array<string, array<string, string>>
+	 * @return array<string, string>
 	 */
 	private function sanitize_meta_fields_map( array $meta_map, int $target_post_id = 0 ): array {
 		$clean = array();
-		foreach ( $meta_map as $meta_path => $pairs ) {
-			if ( ! $this->is_valid_meta_key( $meta_path ) || ! is_array( $pairs ) ) {
+		foreach ( $meta_map as $meta_path => $source_hash ) {
+			if ( ! $this->is_valid_meta_key( $meta_path ) || ! $this->is_valid_hash( $source_hash ) ) {
 				if ( $target_post_id > 0 ) {
 					$this->log_issue( $target_post_id, 'invalid_meta_entry' );
 				}
 				continue;
 			}
-			$sanitized_pairs = $this->sanitize_hash_map( $pairs, $target_post_id );
-			if ( ! empty( $sanitized_pairs ) ) {
-				$clean[ (string) $meta_path ] = $sanitized_pairs;
-			}
+			$clean[ (string) $meta_path ] = strtolower( $source_hash );
 		}
 
 		return $clean;

@@ -62,14 +62,14 @@ class Re_Translate_Manifest_Collector {
 	/**
 	 * Working copy of the target manifest.
 	 *
-	 * @var array{version: int, title: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
+	 * @var array{version: int, title: string, excerpt: string, post_name: string, meta_fields: array<string, string>, content: array<string, string>}
 	 */
 	private $manifest;
 
 	/**
 	 * Originally loaded manifest for optimistic concurrency merge.
 	 *
-	 * @var array{version: int, title: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
+	 * @var array{version: int, title: string, excerpt: string, post_name: string, meta_fields: array<string, string>, content: array<string, string>}
 	 */
 	private $loaded_manifest;
 
@@ -109,25 +109,53 @@ class Re_Translate_Manifest_Collector {
 	private $staged = array();
 
 	/**
-	 * Staged (uncommitted) title hash entries keyed by batch key.
+	 * Staged (uncommitted) source title hash keyed by batch key.
 	 *
-	 * @var array<string, array{source_hash: string, target_hash: string, resolved: bool}>
+	 * @var array<string, string>
 	 */
 	private $staged_title = array();
 
 	/**
-	 * Staged (uncommitted) excerpt hash entries keyed by batch key.
+	 * Staged (uncommitted) source excerpt hash keyed by batch key.
 	 *
-	 * @var array<string, array{source_hash: string, target_hash: string, resolved: bool}>
+	 * @var array<string, string>
 	 */
 	private $staged_excerpt = array();
 
 	/**
-	 * Staged (uncommitted) meta field hash entries keyed by batch key then meta path.
+	 * Staged (uncommitted) source post_name (slug) hash keyed by batch key.
 	 *
-	 * @var array<string, array<string, array{source_hash: string, target_hash: string, resolved: bool}>>
+	 * @var array<string, string>
+	 */
+	private $staged_post_name = array();
+
+	/**
+	 * Staged (uncommitted) meta field source hashes keyed by batch key then meta path.
+	 *
+	 * @var array<string, array<string, string>>
 	 */
 	private $staged_meta = array();
+
+	/**
+	 * Staged (uncommitted) source taxonomy term IDs keyed by batch key.
+	 *
+	 * @var array<string, array<string, int[]>>
+	 */
+	private $staged_taxonomy = array();
+
+	/**
+	 * Staged (uncommitted) source featured image attachment ID keyed by batch key.
+	 *
+	 * @var array<string, int>
+	 */
+	private $staged_featured_image = array();
+
+	/**
+	 * Staged (uncommitted) source WooCommerce gallery image IDs keyed by batch key.
+	 *
+	 * @var array<string, int[]>
+	 */
+	private $staged_product_gallery = array();
 
 	/**
 	 * Telemetry counters.
@@ -349,92 +377,110 @@ class Re_Translate_Manifest_Collector {
 	}
 
 	/**
-	 * Stage the post title `source_hash => target_hash` pair in memory.
+	 * Stage the source post title MD5 hash in memory (no target hash stored).
 	 *
 	 * @param string $source_hash Normalized MD5 source title hash.
-	 * @param string $target_hash Normalized MD5 target title hash.
-	 * @param bool   $resolved    True when target title exists/resolved.
 	 * @param string $batch_key   Checkpoint batch identifier.
 	 */
-	public function record_title(
-		string $source_hash,
-		string $target_hash,
-		bool $resolved = true,
-		string $batch_key = 'default'
-	): void {
+	public function record_title( string $source_hash, string $batch_key = 'default' ): void {
 		$source_hash = strtolower( $source_hash );
 		if ( ! $this->manifest_store->is_valid_hash( $source_hash ) ) {
 			return;
 		}
 
-		$is_resolved = $resolved && $this->manifest_store->is_valid_hash( $target_hash );
-		$batch_key   = '' !== $batch_key ? $batch_key : 'default';
-
-		$this->staged_title[ $batch_key ] = array(
-			'source_hash' => $source_hash,
-			'target_hash' => $is_resolved ? strtolower( $target_hash ) : '',
-			'resolved'    => $is_resolved,
-		);
+		$batch_key                        = '' !== $batch_key ? $batch_key : 'default';
+		$this->staged_title[ $batch_key ] = $source_hash;
 	}
 
 	/**
-	 * Stage the post excerpt `source_hash => target_hash` pair in memory.
+	 * Stage the source post excerpt MD5 hash in memory (no target hash stored).
 	 *
 	 * @param string $source_hash Normalized MD5 source excerpt hash.
-	 * @param string $target_hash Normalized MD5 target excerpt hash.
-	 * @param bool   $resolved    True when target excerpt exists/resolved.
 	 * @param string $batch_key   Checkpoint batch identifier.
 	 */
-	public function record_excerpt(
-		string $source_hash,
-		string $target_hash,
-		bool $resolved = true,
-		string $batch_key = 'default'
-	): void {
+	public function record_excerpt( string $source_hash, string $batch_key = 'default' ): void {
 		$source_hash = strtolower( $source_hash );
 		if ( ! $this->manifest_store->is_valid_hash( $source_hash ) ) {
 			return;
 		}
 
-		$is_resolved = $resolved && $this->manifest_store->is_valid_hash( $target_hash );
-		$batch_key   = '' !== $batch_key ? $batch_key : 'default';
-
-		$this->staged_excerpt[ $batch_key ] = array(
-			'source_hash' => $source_hash,
-			'target_hash' => $is_resolved ? strtolower( $target_hash ) : '',
-			'resolved'    => $is_resolved,
-		);
+		$batch_key                          = '' !== $batch_key ? $batch_key : 'default';
+		$this->staged_excerpt[ $batch_key ] = $source_hash;
 	}
 
 	/**
-	 * Stage a translatable meta field `meta_path => [source_hash => target_hash]` pair in memory.
+	 * Stage the source post_name (slug) MD5 hash in memory (no target hash stored).
+	 *
+	 * @param string $source_hash Normalized MD5 source post_name hash.
+	 * @param string $batch_key   Checkpoint batch identifier.
+	 */
+	public function record_post_name( string $source_hash, string $batch_key = 'default' ): void {
+		$source_hash = strtolower( $source_hash );
+		if ( ! $this->manifest_store->is_valid_hash( $source_hash ) ) {
+			return;
+		}
+
+		$batch_key                            = '' !== $batch_key ? $batch_key : 'default';
+		$this->staged_post_name[ $batch_key ] = $source_hash;
+	}
+
+	/**
+	 * Stage a translatable meta field `meta_path => source_hash` entry in memory (no target hash stored).
 	 *
 	 * @param string $meta_path   Custom field meta key or ACF field path.
 	 * @param string $source_hash Normalized MD5 source field value hash.
-	 * @param string $target_hash Normalized MD5 target field value hash.
-	 * @param bool   $resolved    True when target value exists/resolved.
 	 * @param string $batch_key   Checkpoint batch identifier.
 	 */
-	public function record_meta_field(
-		string $meta_path,
-		string $source_hash,
-		string $target_hash,
-		bool $resolved = true,
-		string $batch_key = 'default'
-	): void {
+	public function record_meta_field( string $meta_path, string $source_hash, string $batch_key = 'default' ): void {
 		$source_hash = strtolower( $source_hash );
 		if ( ! $this->manifest_store->is_valid_meta_key( $meta_path ) || ! $this->manifest_store->is_valid_hash( $source_hash ) ) {
 			return;
 		}
 
-		$is_resolved = $resolved && $this->manifest_store->is_valid_hash( $target_hash );
-		$batch_key   = '' !== $batch_key ? $batch_key : 'default';
+		$batch_key                                     = '' !== $batch_key ? $batch_key : 'default';
+		$this->staged_meta[ $batch_key ][ $meta_path ] = $source_hash;
+	}
 
-		$this->staged_meta[ $batch_key ][ $meta_path ] = array(
-			'source_hash' => $source_hash,
-			'target_hash' => $is_resolved ? strtolower( $target_hash ) : '',
-			'resolved'    => $is_resolved,
-		);
+	/**
+	 * Stage source taxonomy term IDs in memory.
+	 *
+	 * @param array  $taxonomy_ids Map of `taxonomy_slug => int[]`.
+	 * @param string $batch_key    Checkpoint batch identifier.
+	 */
+	public function record_taxonomy( array $taxonomy_ids, string $batch_key = 'default' ): void {
+		$batch_key = '' !== $batch_key ? $batch_key : 'default';
+		$clean     = $this->manifest_store->sanitize_taxonomy_map( $taxonomy_ids );
+		if ( ! empty( $clean ) ) {
+			$this->staged_taxonomy[ $batch_key ] = $clean;
+		}
+	}
+
+	/**
+	 * Stage the source featured image attachment ID in memory.
+	 *
+	 * @param int    $attachment_id Source thumbnail attachment ID.
+	 * @param string $batch_key     Checkpoint batch identifier.
+	 */
+	public function record_featured_image( int $attachment_id, string $batch_key = 'default' ): void {
+		$batch_key     = '' !== $batch_key ? $batch_key : 'default';
+		$attachment_id = absint( $attachment_id );
+		if ( $attachment_id > 0 ) {
+			$this->staged_featured_image[ $batch_key ] = $attachment_id;
+		}
+	}
+
+	/**
+	 * Stage source WooCommerce product gallery attachment IDs in memory.
+	 *
+	 * @param array  $gallery_ids Ordered list of source gallery attachment IDs.
+	 * @param string $batch_key   Checkpoint batch identifier.
+	 */
+	public function record_product_gallery( array $gallery_ids, string $batch_key = 'default' ): void {
+		$batch_key = '' !== $batch_key ? $batch_key : 'default';
+		$clean     = $this->manifest_store->sanitize_id_list( $gallery_ids );
+		if ( ! empty( $clean ) ) {
+			$this->staged_product_gallery[ $batch_key ] = $clean;
+		}
 	}
 
 	/**
@@ -444,7 +490,16 @@ class Re_Translate_Manifest_Collector {
 	 */
 	public function reset_batch( string $batch_key = 'default' ): void {
 		$batch_key = '' !== $batch_key ? $batch_key : 'default';
-		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_excerpt[ $batch_key ], $this->staged_meta[ $batch_key ] );
+		unset(
+			$this->staged[ $batch_key ],
+			$this->staged_title[ $batch_key ],
+			$this->staged_excerpt[ $batch_key ],
+			$this->staged_post_name[ $batch_key ],
+			$this->staged_meta[ $batch_key ],
+			$this->staged_taxonomy[ $batch_key ],
+			$this->staged_featured_image[ $batch_key ],
+			$this->staged_product_gallery[ $batch_key ]
+		);
 		$this->source_counts = array();
 	}
 
@@ -454,7 +509,16 @@ class Re_Translate_Manifest_Collector {
 	 * @param string $batch_key Checkpoint batch identifier.
 	 */
 	public function rollback_batch( string $batch_key = 'default' ): void {
-		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_excerpt[ $batch_key ], $this->staged_meta[ $batch_key ] );
+		unset(
+			$this->staged[ $batch_key ],
+			$this->staged_title[ $batch_key ],
+			$this->staged_excerpt[ $batch_key ],
+			$this->staged_post_name[ $batch_key ],
+			$this->staged_meta[ $batch_key ],
+			$this->staged_taxonomy[ $batch_key ],
+			$this->staged_featured_image[ $batch_key ],
+			$this->staged_product_gallery[ $batch_key ]
+		);
 	}
 
 	/**
@@ -467,7 +531,11 @@ class Re_Translate_Manifest_Collector {
 		return ! empty( $this->staged[ $batch_key ] )
 			|| ! empty( $this->staged_title[ $batch_key ] )
 			|| ! empty( $this->staged_excerpt[ $batch_key ] )
-			|| ! empty( $this->staged_meta[ $batch_key ] );
+			|| ! empty( $this->staged_post_name[ $batch_key ] )
+			|| ! empty( $this->staged_meta[ $batch_key ] )
+			|| ! empty( $this->staged_taxonomy[ $batch_key ] )
+			|| ! empty( $this->staged_featured_image[ $batch_key ] )
+			|| ! empty( $this->staged_product_gallery[ $batch_key ] );
 	}
 
 	/**
@@ -495,11 +563,25 @@ class Re_Translate_Manifest_Collector {
 		$is_full_commit = ! array_key_exists( 'is_full_commit', $options ) || ! empty( $options['is_full_commit'] );
 		$check_source   = ! array_key_exists( 'check_source', $options ) || ! empty( $options['check_source'] );
 
-		$staged_items   = $this->staged[ $batch_key ] ?? array();
-		$staged_title   = $this->staged_title[ $batch_key ] ?? null;
-		$staged_excerpt = $this->staged_excerpt[ $batch_key ] ?? null;
-		$staged_meta    = $this->staged_meta[ $batch_key ] ?? array();
-		if ( empty( $staged_items ) && null === $staged_title && null === $staged_excerpt && empty( $staged_meta ) && ! $is_full_commit ) {
+		$staged_items     = $this->staged[ $batch_key ] ?? array();
+		$staged_title     = $this->staged_title[ $batch_key ] ?? null;
+		$staged_excerpt   = $this->staged_excerpt[ $batch_key ] ?? null;
+		$staged_post_name = $this->staged_post_name[ $batch_key ] ?? null;
+		$staged_meta      = $this->staged_meta[ $batch_key ] ?? array();
+		$staged_taxonomy  = $this->staged_taxonomy[ $batch_key ] ?? null;
+		$staged_featured  = $this->staged_featured_image[ $batch_key ] ?? null;
+		$staged_gallery   = $this->staged_product_gallery[ $batch_key ] ?? null;
+		if (
+			empty( $staged_items )
+			&& null === $staged_title
+			&& null === $staged_excerpt
+			&& null === $staged_post_name
+			&& empty( $staged_meta )
+			&& null === $staged_taxonomy
+			&& null === $staged_featured
+			&& null === $staged_gallery
+			&& ! $is_full_commit
+		) {
 			return true;
 		}
 
@@ -507,7 +589,7 @@ class Re_Translate_Manifest_Collector {
 		if ( $check_source && $this->source_post_id > 0 && '' !== $this->source_fingerprint ) {
 			$current_fp = $this->manager->capture_source_fingerprint( $this->source_post_id );
 			if ( '' !== $current_fp && ! hash_equals( $this->source_fingerprint, $current_fp ) ) {
-				unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_excerpt[ $batch_key ], $this->staged_meta[ $batch_key ] );
+				$this->rollback_batch( $batch_key );
 				return new WP_Error( 'stale_source_post', __( 'Source post changed during translation; skipping stale manifest commit.', 'translatesense' ) );
 			}
 		}
@@ -528,43 +610,77 @@ class Re_Translate_Manifest_Collector {
 		}
 
 		$touched_title = false;
-		$next_title    = $this->manifest['title'];
+		$next_title    = $is_full_commit ? '' : $this->manifest['title'];
 		if ( null !== $staged_title ) {
 			$touched_title = true;
-			if ( $staged_title['resolved'] ) {
-				$next_title = array( $staged_title['source_hash'] => $staged_title['target_hash'] );
-			}
+			$next_title    = $staged_title;
+		} elseif ( $is_full_commit && '' !== $this->manifest['title'] ) {
+			$touched_title = true;
 		}
 
 		$touched_excerpt = false;
-		$next_excerpt    = $this->manifest['excerpt'];
+		$next_excerpt    = $is_full_commit ? '' : $this->manifest['excerpt'];
 		if ( null !== $staged_excerpt ) {
 			$touched_excerpt = true;
-			if ( $staged_excerpt['resolved'] ) {
-				$next_excerpt = array( $staged_excerpt['source_hash'] => $staged_excerpt['target_hash'] );
-			}
+			$next_excerpt    = $staged_excerpt;
+		} elseif ( $is_full_commit && '' !== $this->manifest['excerpt'] ) {
+			$touched_excerpt = true;
+		}
+
+		$touched_post_name = false;
+		$next_post_name    = $is_full_commit ? '' : $this->manifest['post_name'];
+		if ( null !== $staged_post_name ) {
+			$touched_post_name = true;
+			$next_post_name    = $staged_post_name;
+		} elseif ( $is_full_commit && '' !== $this->manifest['post_name'] ) {
+			$touched_post_name = true;
 		}
 
 		$touched_meta = array();
 		$next_meta    = $is_full_commit ? array() : $this->manifest['meta_fields'];
-		foreach ( $staged_meta as $meta_path => $entry ) {
+		foreach ( $staged_meta as $meta_path => $source_hash ) {
 			$touched_meta[ $meta_path ] = true;
-			if ( $entry['resolved'] ) {
-				$next_meta[ $meta_path ] = array( $entry['source_hash'] => $entry['target_hash'] );
-			} elseif ( isset( $this->manifest['meta_fields'][ $meta_path ] ) ) {
-				$next_meta[ $meta_path ] = $this->manifest['meta_fields'][ $meta_path ];
-			}
+			$next_meta[ $meta_path ]    = $source_hash;
 		}
 
-		$next_manifest = $this->normalize_manifest_array(
-			array(
-				'version'     => Re_Translate_Manifest::SCHEMA_VERSION,
-				'title'       => $next_title,
-				'excerpt'     => $next_excerpt,
-				'meta_fields' => $next_meta,
-				'content'     => $next_content,
-			)
+		$touched_assets = array();
+		$proposed_data  = array(
+			'version'     => Re_Translate_Manifest::SCHEMA_VERSION,
+			'title'       => $next_title,
+			'excerpt'     => $next_excerpt,
+			'post_name'   => $next_post_name,
+			'meta_fields' => $next_meta,
+			'content'     => $next_content,
 		);
+
+		if ( null !== $staged_taxonomy ) {
+			$touched_assets['taxonomy'] = true;
+			$proposed_data['taxonomy']  = $staged_taxonomy;
+		} elseif ( ! $is_full_commit && isset( $this->manifest['taxonomy'] ) ) {
+			$proposed_data['taxonomy'] = $this->manifest['taxonomy'];
+		} elseif ( $is_full_commit && isset( $this->manifest['taxonomy'] ) ) {
+			$touched_assets['taxonomy'] = true;
+		}
+
+		if ( null !== $staged_featured ) {
+			$touched_assets['featured_image'] = true;
+			$proposed_data['featured_image']  = $staged_featured;
+		} elseif ( ! $is_full_commit && isset( $this->manifest['featured_image'] ) ) {
+			$proposed_data['featured_image'] = $this->manifest['featured_image'];
+		} elseif ( $is_full_commit && isset( $this->manifest['featured_image'] ) ) {
+			$touched_assets['featured_image'] = true;
+		}
+
+		if ( null !== $staged_gallery ) {
+			$touched_assets['product_gallery'] = true;
+			$proposed_data['product_gallery']  = $staged_gallery;
+		} elseif ( ! $is_full_commit && isset( $this->manifest['product_gallery'] ) ) {
+			$proposed_data['product_gallery'] = $this->manifest['product_gallery'];
+		} elseif ( $is_full_commit && isset( $this->manifest['product_gallery'] ) ) {
+			$touched_assets['product_gallery'] = true;
+		}
+
+		$next_manifest = $this->normalize_manifest_array( $proposed_data );
 
 		// Optimistic concurrency check for existing target posts.
 		$current_db_hash = $this->loaded_hash;
@@ -586,7 +702,9 @@ class Re_Translate_Manifest_Collector {
 					$touched_content,
 					$touched_title,
 					$touched_excerpt,
-					$touched_meta
+					$touched_post_name,
+					$touched_meta,
+					$touched_assets
 				);
 				$next_manifest = $this->normalize_manifest_array( $next_manifest );
 			}
@@ -606,7 +724,7 @@ class Re_Translate_Manifest_Collector {
 		$this->manifest        = $next_manifest;
 		$this->loaded_manifest = $next_manifest;
 		$this->loaded_hash     = $next_hash;
-		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_excerpt[ $batch_key ], $this->staged_meta[ $batch_key ] );
+		$this->rollback_batch( $batch_key );
 
 		return true;
 	}
@@ -633,9 +751,11 @@ class Re_Translate_Manifest_Collector {
 	 * @param array $db              Current manifest read from DB.
 	 * @param array $proposed        Proposed manifest computed by this collector.
 	 * @param array $touched_content Source hash keys touched in `content`.
-	 * @param bool  $touched_title   Whether `title` was updated by this commit.
-	 * @param bool  $touched_excerpt Whether `excerpt` was updated by this commit.
-	 * @param array $touched_meta    Meta field paths touched in `meta_fields`.
+	 * @param bool  $touched_title     Whether `title` was updated by this commit.
+	 * @param bool  $touched_excerpt   Whether `excerpt` was updated by this commit.
+	 * @param bool  $touched_post_name Whether `post_name` was updated by this commit.
+	 * @param array $touched_meta      Meta field paths touched in `meta_fields`.
+	 * @param array $touched_assets    Optional asset keys touched (`taxonomy`, `featured_image`, `product_gallery`).
 	 * @return array
 	 */
 	private function merge_concurrent_manifest(
@@ -645,7 +765,9 @@ class Re_Translate_Manifest_Collector {
 		array $touched_content,
 		bool $touched_title,
 		bool $touched_excerpt,
-		array $touched_meta
+		bool $touched_post_name,
+		array $touched_meta,
+		array $touched_assets = array()
 	): array {
 		$merged_content = $db['content'];
 		foreach ( $touched_content as $key => $unused ) {
@@ -671,6 +793,11 @@ class Re_Translate_Manifest_Collector {
 			$merged_excerpt = $proposed['excerpt'];
 		}
 
+		$merged_post_name = $db['post_name'];
+		if ( $touched_post_name && $loaded['post_name'] === $db['post_name'] ) {
+			$merged_post_name = $proposed['post_name'];
+		}
+
 		$merged_meta = $db['meta_fields'];
 		foreach ( $touched_meta as $meta_path => $unused ) {
 			$loaded_val = $loaded['meta_fields'][ $meta_path ] ?? null;
@@ -685,20 +812,33 @@ class Re_Translate_Manifest_Collector {
 			}
 		}
 
-		return array(
+		$merged = array(
 			'version'     => Re_Translate_Manifest::SCHEMA_VERSION,
 			'title'       => $merged_title,
 			'excerpt'     => $merged_excerpt,
+			'post_name'   => $merged_post_name,
 			'meta_fields' => $merged_meta,
 			'content'     => $merged_content,
 		);
+
+		foreach ( array( 'taxonomy', 'featured_image', 'product_gallery' ) as $asset_key ) {
+			if ( ! empty( $touched_assets[ $asset_key ] ) && ( $loaded[ $asset_key ] ?? null ) === ( $db[ $asset_key ] ?? null ) ) {
+				if ( isset( $proposed[ $asset_key ] ) ) {
+					$merged[ $asset_key ] = $proposed[ $asset_key ];
+				}
+			} elseif ( isset( $db[ $asset_key ] ) ) {
+				$merged[ $asset_key ] = $db[ $asset_key ];
+			}
+		}
+
+		return $merged;
 	}
 
 	/**
 	 * Normalize a manifest preserving insertion/document order.
 	 *
 	 * @param array $manifest Manifest array.
-	 * @return array{version: int, title: array<string, string>, excerpt: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
+	 * @return array{version: int, title: string, excerpt: string, post_name: string, meta_fields: array<string, string>, content: array<string, string>}
 	 */
 	private function normalize_manifest_array( array $manifest ): array {
 		$clean_content = array();
@@ -709,42 +849,30 @@ class Re_Translate_Manifest_Collector {
 			}
 		}
 
-		$clean_title = array();
-		$title       = isset( $manifest['title'] ) && is_array( $manifest['title'] ) ? $manifest['title'] : array();
-		foreach ( $title as $key => $val ) {
-			if ( $this->manifest_store->is_valid_hash_key( $key ) && $this->manifest_store->is_valid_hash( $val ) ) {
-				$clean_title[ (string) $key ] = strtolower( $val );
-			}
-		}
-
-		$clean_excerpt = array();
-		$excerpt       = isset( $manifest['excerpt'] ) && is_array( $manifest['excerpt'] ) ? $manifest['excerpt'] : array();
-		foreach ( $excerpt as $key => $val ) {
-			if ( $this->manifest_store->is_valid_hash_key( $key ) && $this->manifest_store->is_valid_hash( $val ) ) {
-				$clean_excerpt[ (string) $key ] = strtolower( $val );
-			}
-		}
+		$clean_title     = isset( $manifest['title'] ) && $this->manifest_store->is_valid_hash( $manifest['title'] ) ? strtolower( $manifest['title'] ) : '';
+		$clean_excerpt   = isset( $manifest['excerpt'] ) && $this->manifest_store->is_valid_hash( $manifest['excerpt'] ) ? strtolower( $manifest['excerpt'] ) : '';
+		$clean_post_name = isset( $manifest['post_name'] ) && $this->manifest_store->is_valid_hash( $manifest['post_name'] ) ? strtolower( $manifest['post_name'] ) : '';
 
 		$clean_meta = array();
 		$meta       = isset( $manifest['meta_fields'] ) && is_array( $manifest['meta_fields'] ) ? $manifest['meta_fields'] : array();
-		foreach ( $meta as $meta_path => $pairs ) {
-			if ( ! $this->manifest_store->is_valid_meta_key( $meta_path ) || ! is_array( $pairs ) ) {
-				continue;
-			}
-			foreach ( $pairs as $key => $val ) {
-				if ( $this->manifest_store->is_valid_hash_key( $key ) && $this->manifest_store->is_valid_hash( $val ) ) {
-					$clean_meta[ (string) $meta_path ][ (string) $key ] = strtolower( $val );
-				}
+		foreach ( $meta as $meta_path => $val ) {
+			if ( $this->manifest_store->is_valid_meta_key( $meta_path ) && $this->manifest_store->is_valid_hash( $val ) ) {
+				$clean_meta[ (string) $meta_path ] = strtolower( $val );
 			}
 		}
 
-		return array(
+		$normalized = array(
 			'version'     => Re_Translate_Manifest::SCHEMA_VERSION,
 			'title'       => $clean_title,
 			'excerpt'     => $clean_excerpt,
+			'post_name'   => $clean_post_name,
 			'meta_fields' => $clean_meta,
 			'content'     => $clean_content,
 		);
+
+		$this->manifest_store->append_optional_assets( $normalized, $manifest );
+
+		return $normalized;
 	}
 
 	/**
@@ -754,23 +882,20 @@ class Re_Translate_Manifest_Collector {
 	 * @return string
 	 */
 	private function hash_structure( array $data ): string {
-		if ( isset( $data['title'] ) && is_array( $data['title'] ) ) {
-			ksort( $data['title'] );
-		}
-		if ( isset( $data['excerpt'] ) && is_array( $data['excerpt'] ) ) {
-			ksort( $data['excerpt'] );
-		}
 		if ( isset( $data['meta_fields'] ) && is_array( $data['meta_fields'] ) ) {
 			ksort( $data['meta_fields'] );
-			foreach ( $data['meta_fields'] as &$pairs ) {
-				if ( is_array( $pairs ) ) {
-					ksort( $pairs );
-				}
-			}
-			unset( $pairs );
 		}
 		if ( isset( $data['content'] ) && is_array( $data['content'] ) ) {
 			ksort( $data['content'] );
+		}
+		if ( isset( $data['taxonomy'] ) && is_array( $data['taxonomy'] ) ) {
+			ksort( $data['taxonomy'] );
+			foreach ( $data['taxonomy'] as &$term_ids ) {
+				if ( is_array( $term_ids ) ) {
+					sort( $term_ids, SORT_NUMERIC );
+				}
+			}
+			unset( $term_ids );
 		}
 
 		$encoded = function_exists( 'wp_json_encode' )

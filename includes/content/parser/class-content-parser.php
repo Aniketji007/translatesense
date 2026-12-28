@@ -53,9 +53,9 @@ class Content_Parser {
 	private static $existing_post_content = array();
 
 	/**
-	 * Temporary in-memory cache of pre-update post title and excerpt snapshots.
+	 * Temporary in-memory cache of pre-update post content, title, excerpt, and slug snapshots.
 	 *
-	 * @var array<int, array{post_content: string, post_title: string, post_excerpt: string}>
+	 * @var array<int, array{post_content: string, post_title: string, post_excerpt: string, post_name: string}>
 	 */
 	private static $existing_post_before = array();
 
@@ -105,6 +105,7 @@ class Content_Parser {
 			'post_content' => (string) $post_before->post_content,
 			'post_title'   => (string) $post_before->post_title,
 			'post_excerpt' => (string) $post_before->post_excerpt,
+			'post_name'    => (string) $post_before->post_name,
 		);
 	}
 
@@ -401,6 +402,7 @@ class Content_Parser {
 					'elementor_data' => $existing_raw,
 					'post_title'     => $existing_post instanceof \WP_Post ? (string) $existing_post->post_title : '',
 					'post_excerpt'   => $existing_post instanceof \WP_Post ? (string) $existing_post->post_excerpt : '',
+					'post_name'      => $existing_post instanceof \WP_Post ? (string) $existing_post->post_name : '',
 				)
 			);
 		}
