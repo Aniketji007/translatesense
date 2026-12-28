@@ -18,6 +18,7 @@ use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
 use TranslateSense\Includes\Database\Hashing_Db;
 use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Integrations\WC\Product_Attribute_Translator;
+use TranslateSense\Includes\Re_Translate\Re_Translate;
 use TranslateSense\Includes\Translation\Translate;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -511,8 +512,14 @@ class Content_Parser {
 			return self::clean_pending_meta_key( false, $post_id );
 		}
 
-		// Identify the source and target posts.
-		$source_id   = absint( get_post_meta( $post_id, '_translatesense_source_id', true ) );
+		// Identify the source and target posts (fallback to Polylang link for pre-existing translations).
+		$source_id = absint( get_post_meta( $post_id, '_translatesense_source_id', true ) );
+		if ( $source_id <= 0 && class_exists( Editor_Integration::class ) ) {
+			$source_id = Editor_Integration::get_source_post_id( $post_id );
+			if ( $source_id > 0 && $source_id !== $post_id ) {
+				update_post_meta( $post_id, '_translatesense_source_id', $source_id );
+			}
+		}
 		$source_post = $source_id > 0 ? get_post( $source_id ) : null;
 		$target_lang = Polylang_Bridge::get_post_language( $post_id );
 
@@ -540,6 +547,11 @@ class Content_Parser {
 		if ( $post_id === (int) $stored_translated ) {
 			$status                            = self::clean_pending_meta_key( true, $post_id );
 			self::$finalized_posts[ $post_id ] = $status;
+
+			if ( $status && $source_id > 0 && $source_post instanceof \WP_Post ) {
+				Re_Translate::handle_after_translate_post( $source_id, $post_id );
+			}
+
 			return $status;
 		}
 

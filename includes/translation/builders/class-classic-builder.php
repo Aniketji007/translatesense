@@ -70,12 +70,15 @@ class Classic_Builder extends Base_Builder {
 				continue;
 			}
 
+			$unit_opts                 = $custom_opts;
+			$unit_opts['manifest_key'] = isset( $unit['key'] ) ? (string) $unit['key'] : '';
+
 			$res = Translate::translate_string(
 				$orig_val,
 				$source_lang,
 				$target_lang,
 				$unit['name'],
-				$custom_opts
+				$unit_opts
 			);
 
 			$translated = isset( $res['translated'] ) && is_string( $res['translated'] )

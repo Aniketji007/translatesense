@@ -148,11 +148,21 @@ class Translate {
 	 * @return array array( 'translated' => string, 'cached' => bool, 'hash' => string )
 	 */
 	public static function translate_string( $source_string, $source_lang, $target_lang, $widget_id = 'generic', $custom_options = array() ) {
-		if ( empty( trim( (string) $source_string ) ) || $source_lang === $target_lang || self::is_email_or_url( (string) $source_string ) ) {
+		$on_string_translated = ( isset( $custom_options['on_string_translated'] ) && is_callable( $custom_options['on_string_translated'] ) )
+			? $custom_options['on_string_translated']
+			: null;
+		$manifest_key         = isset( $custom_options['manifest_key'] ) ? (string) $custom_options['manifest_key'] : '';
+		$source_str           = (string) $source_string;
+
+		if ( empty( trim( $source_str ) ) || $source_lang === $target_lang || self::is_email_or_url( $source_str ) ) {
+			if ( null !== $on_string_translated && $source_lang === $target_lang ) {
+				$filtered = Dom_Filter::filter_dom_content( $source_str );
+				$on_string_translated( $source_str, is_string( $filtered ) ? $filtered : $source_str, is_string( $filtered ) ? $filtered : $source_str, (string) $widget_id, $manifest_key, true );
+			}
 			return array(
 				'translated' => $source_string,
 				'cached'     => true,
-				'hash'       => md5( (string) $widget_id . '_' . (string) $source_string ),
+				'hash'       => md5( (string) $widget_id . '_' . $source_str ),
 			);
 		}
 
@@ -168,14 +178,19 @@ class Translate {
 			if ( isset( $custom_options['in_memory_translations'][ $hash ] ) && '' !== trim( (string) $custom_options['in_memory_translations'][ $hash ] ) ) {
 				$translated_text = self::sanitize_string( $source_string, $custom_options['in_memory_translations'][ $hash ] );
 
+				if ( null !== $on_string_translated ) {
+					$filtered = Dom_Filter::filter_dom_content( $source_str );
+					$on_string_translated( $source_str, is_string( $filtered ) ? $filtered : $source_str, $translated_text, (string) $widget_id, $manifest_key, true );
+				}
+
 				return array(
-					'translated' => self::replace_filtered_content( (string) $source_string, $translated_text, $is_translate_links, $target_lang ),
+					'translated' => self::replace_filtered_content( $source_str, $translated_text, $is_translate_links, $target_lang ),
 					'cached'     => false,
 					'hash'       => $hash,
 				);
 			}
 
-			$filtered_string = Dom_Filter::filter_dom_content( (string) $source_string );
+			$filtered_string = Dom_Filter::filter_dom_content( $source_str );
 
 			if ( ! empty( $filtered_string ) && $filtered_string !== $source_string ) {
 				$filtered_hash = Hashing_Db::generate_hash( (string) $widget_id, (string) $filtered_string );
@@ -183,8 +198,12 @@ class Translate {
 				if ( isset( $custom_options['in_memory_translations'][ $filtered_hash ] ) && '' !== trim( (string) $custom_options['in_memory_translations'][ $filtered_hash ] ) ) {
 					$translated_text = self::sanitize_string( $filtered_string, $custom_options['in_memory_translations'][ $filtered_hash ] );
 
+					if ( null !== $on_string_translated ) {
+						$on_string_translated( $source_str, (string) $filtered_string, $translated_text, (string) $widget_id, $manifest_key, true );
+					}
+
 					return array(
-						'translated' => self::replace_filtered_content( (string) $source_string, $translated_text, $is_translate_links, $target_lang ),
+						'translated' => self::replace_filtered_content( $source_str, $translated_text, $is_translate_links, $target_lang ),
 						'cached'     => false,
 						'hash'       => $filtered_hash,
 					);
@@ -193,17 +212,26 @@ class Translate {
 		}
 
 		if ( $filtered_string === $source_string ) {
-			$filtered_string = Dom_Filter::filter_dom_content( (string) $source_string );
+			$filtered_string = Dom_Filter::filter_dom_content( $source_str );
 			$filtered_hash   = md5( (string) $filtered_string );
 
 			$cached = Hashing_Db::get_cached_translation( $filtered_hash, $target_lang );
 			if ( null !== $cached ) {
+				$sanitized_cached = self::sanitize_string( $filtered_string, $cached );
+				if ( null !== $on_string_translated ) {
+					$on_string_translated( $source_str, (string) $filtered_string, $sanitized_cached, (string) $widget_id, $manifest_key, true );
+				}
 				return array(
-					'translated' => self::replace_filtered_content( (string) $source_string, self::sanitize_string( $filtered_string, $cached ), $is_translate_links, $target_lang ),
+					'translated' => self::replace_filtered_content( $source_str, $sanitized_cached, $is_translate_links, $target_lang ),
 					'cached'     => true,
 					'hash'       => $filtered_hash,
 				);
 			}
+		}
+
+		if ( null !== $on_string_translated ) {
+			$filtered = is_string( $filtered_string ) ? $filtered_string : $source_str;
+			$on_string_translated( $source_str, $filtered, $filtered, (string) $widget_id, $manifest_key, false );
 		}
 
 		return array(

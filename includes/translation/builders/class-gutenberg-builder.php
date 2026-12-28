@@ -109,6 +109,8 @@ class Gutenberg_Builder extends Base_Builder {
 				if ( ! empty( $keys ) ) {
 					foreach ( $keys as $k_name => $k_info ) {
 						if ( isset( $block['attrs'][ $k_name ] ) ) {
+							$attr_opts                 = $custom_opts;
+							$attr_opts['manifest_key'] = (string) $k_name;
 							self::translate_attribute_value_recursive(
 								$block['attrs'][ $k_name ],
 								$k_info,
@@ -116,7 +118,7 @@ class Gutenberg_Builder extends Base_Builder {
 								$found_strings,
 								$source_lang,
 								$target_lang,
-								$custom_opts,
+								$attr_opts,
 								0
 							);
 						}
@@ -336,12 +338,16 @@ class Gutenberg_Builder extends Base_Builder {
 					continue;
 				}
 
+				$label                     = is_array( $xp_entry ) && ! empty( $xp_entry['label'] ) ? (string) $xp_entry['label'] : $query;
+				$node_opts                 = $custom_opts;
+				$node_opts['manifest_key'] = $label;
+
 				$res = Translate::translate_string(
 					$orig_val,
 					$source_lang,
 					$target_lang,
 					$block_name,
-					$custom_opts
+					$node_opts
 				);
 
 				$translated_val = isset( $res['translated'] ) && is_string( $res['translated'] )
@@ -973,6 +979,9 @@ class Gutenberg_Builder extends Base_Builder {
 		if ( ! empty( $effective_children ) && is_array( $effective_children ) ) {
 			foreach ( $effective_children as $child_key => $child_schema ) {
 				if ( isset( $val[ $child_key ] ) ) {
+					$child_opts                 = $custom_opts;
+					$base_key                   = isset( $custom_opts['manifest_key'] ) ? (string) $custom_opts['manifest_key'] : '';
+					$child_opts['manifest_key'] = '' === $base_key ? (string) $child_key : ( $base_key . '>' . $child_key );
 					self::translate_attribute_value_recursive(
 						$val[ $child_key ],
 						$child_schema,
@@ -980,7 +989,7 @@ class Gutenberg_Builder extends Base_Builder {
 						$found_strings,
 						$source_lang,
 						$target_lang,
-						$custom_opts,
+						$child_opts,
 						$depth + 1
 					);
 				}

@@ -397,8 +397,9 @@ class Bulk_Process {
 						? sanitize_text_field( (string) $languages[ $target_lang ]['name'] )
 						: strtoupper( $target_lang );
 
-					$job_status      = $existing_trans_id ? 'already_exists' : 'pending';
-					$progress_status = $is_same_lang
+					$force_retranslate = ! empty( $options['force_retranslate'] );
+					$job_status        = $existing_trans_id ? 'already_exists' : 'pending';
+					$progress_status   = $is_same_lang
 						? 'Source already uses target language'
 						: ( $has_existing_target ? 'Already exists' : 'Queued' );
 
@@ -414,6 +415,9 @@ class Bulk_Process {
 								__( 'This post already has a %s translation in the Trash. Delete the existing translated post first if you want to translate it again.', 'translatesense' ),
 								$target_lang_name
 							);
+						} elseif ( $force_retranslate ) {
+							$job_status      = 'pending';
+							$progress_status = 'Queued to update existing translation';
 						}
 					}
 				}

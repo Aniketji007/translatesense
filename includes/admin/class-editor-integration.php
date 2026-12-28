@@ -13,6 +13,7 @@ use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
 use TranslateSense\Includes\AI\Ai_Connector_Bridge;
 use TranslateSense\Includes\Content\Processor\Block_Processor;
 use TranslateSense\Includes\Helper\Utils;
+use TranslateSense\Includes\Re_Translate\Re_Translate;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -307,9 +308,7 @@ class Editor_Integration {
 			return;
 		}
 
-		if ( self::is_post_already_translated( $post_id ) ) {
-			return;
-		}
+		$is_retranslate = self::is_post_already_translated( $post_id );
 
 		$source_post_id = self::get_source_post_id( $post_id );
 
@@ -511,7 +510,8 @@ class Editor_Integration {
 				'enabledProviders'          => $active_providers,
 				'pluginUrl'                 => TRANSLATESENSE_PLUGIN_URL,
 				'docsUrl'                   => defined( 'TRANSLATESENSE_DOCS_URL' ) ? TRANSLATESENSE_DOCS_URL : 'https://docs.dragwyb.com/',
-				'showInitialPromptModal'    => ( '1' === (string) $show_initial_prompt_modal ),
+				'isRetranslate'             => $is_retranslate,
+				'showInitialPromptModal'    => ( ! $is_retranslate && '1' === (string) $show_initial_prompt_modal ),
 				'settingsUrl'               => esc_url_raw( Admin_Menu::get_dashboard_url( 'settings' ) ),
 				'connectorsUrl'             => esc_url_raw( admin_url( 'options-connectors.php' ) ),
 				'hasOpenAiKey'              => ! empty( $settings['openai_api_key'] ),
@@ -554,10 +554,6 @@ class Editor_Integration {
 		self::maybe_enqueue_block_editor_assets( $post_id );
 
 		if ( ! self::is_translate_current_post() ) {
-			return;
-		}
-
-		if ( self::is_post_already_translated( $post_id ) ) {
 			return;
 		}
 
@@ -652,7 +648,7 @@ class Editor_Integration {
 	public static function enqueue_elementor_editor_assets() {
 		$post_id = (int) get_the_ID();
 
-		if ( ! $post_id || self::is_post_already_translated( $post_id ) ) {
+		if ( ! $post_id ) {
 			return;
 		}
 
@@ -733,15 +729,15 @@ class Editor_Integration {
 
 		$post_id = (int) $post->ID;
 
-		if ( self::is_post_already_translated( $post_id ) ) {
-			return false;
-		}
-
 		$current_lang = Polylang_Bridge::get_post_language( $post_id );
 		$default_lang = Polylang_Bridge::get_default_language( $post_id );
 
 		if ( ! $current_lang || empty( $current_lang ) || $current_lang === $default_lang ) {
 			return false;
+		}
+
+		if ( self::is_post_already_translated( $post_id ) ) {
+			return self::get_source_post_id( $post_id ) > 0;
 		}
 
 		return true;
@@ -808,11 +804,12 @@ class Editor_Integration {
 		if ( ! empty( $polylang_lang[ $source_lang ]['flag'] ) ) {
 			$source_lang_flag = sprintf( '<img src="%s" alt="%s" style="width:15px"/>', esc_url( $polylang_lang[ $source_lang ]['flag'] ), esc_attr( $polylang_lang[ $source_lang ]['name'] ?? '' ) );
 		}
+		$is_retranslate = self::is_post_already_translated( $post_id );
 		?>
 		<div class="translatesense-metabox-content">
 			<button type="button" id="ts-metabox-translate-btn" class="button button-primary widefat ts-open-translate-btn">
 			<span class="dashicons dashicons-translation"></span>	
-			<?php esc_html_e( 'Auto Translate', 'translatesense' ); ?>
+			<?php echo esc_html( $is_retranslate ? __( 'Re-Translate', 'translatesense' ) : __( 'Auto Translate', 'translatesense' ) ); ?>
 			</button>
 			<p style="font-size: 12px; color: #64748b; margin: 10px 0 0 0; font-weight: 500; font-size: 14px">
 				<?php
@@ -845,10 +842,12 @@ class Editor_Integration {
 			return;
 		}
 
+		global $post;
+		$is_retranslate = $post instanceof \WP_Post && self::is_post_already_translated( (int) $post->ID );
 		?>
 		<button type="button" id="ts-media-translate-btn" class="button button-primary ts-open-translate-btn">
 			<span class="dashicons dashicons-translation"></span>
-			<?php esc_html_e( 'Auto Translate', 'translatesense' ); ?>
+			<?php echo esc_html( $is_retranslate ? __( 'Re-Translate', 'translatesense' ) : __( 'Auto Translate', 'translatesense' ) ); ?>
 		</button>
 		<?php
 	}
