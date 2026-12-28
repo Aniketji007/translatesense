@@ -53,6 +53,13 @@ class Content_Parser {
 	private static $existing_post_content = array();
 
 	/**
+	 * Temporary in-memory cache of pre-update post title and excerpt snapshots.
+	 *
+	 * @var array<int, array{post_content: string, post_title: string, post_excerpt: string}>
+	 */
+	private static $existing_post_before = array();
+
+	/**
 	 * In-memory cache of finalized post IDs during the current request.
 	 *
 	 * @var array<int, bool>
@@ -94,6 +101,11 @@ class Content_Parser {
 	 */
 	public static function capture_post_updated( int $post_id, \WP_Post $post_after, \WP_Post $post_before ): void {
 		self::$existing_post_content[ $post_id ] = (string) $post_before->post_content;
+		self::$existing_post_before[ $post_id ]  = array(
+			'post_content' => (string) $post_before->post_content,
+			'post_title'   => (string) $post_before->post_title,
+			'post_excerpt' => (string) $post_before->post_excerpt,
+		);
 	}
 
 	/**
@@ -376,6 +388,23 @@ class Content_Parser {
 			return;
 		}
 
+		// Read existing pre-save _elementor_data once for both manifest backfill and change comparison.
+		$existing_raw = get_post_meta( $post_id, '_elementor_data', true );
+
+		// Initialize missing baseline manifests on linked TranslateSense targets using pre-save source data
+		// so newly inserted widgets are NOT baked into the baseline manifest.
+		if ( class_exists( Re_Translate::class ) ) {
+			$existing_post = get_post( $post_id );
+			Re_Translate::manager()->sync_missing_target_manifests(
+				$post_id,
+				array(
+					'elementor_data' => $existing_raw,
+					'post_title'     => $existing_post instanceof \WP_Post ? (string) $existing_post->post_title : '',
+					'post_excerpt'   => $existing_post instanceof \WP_Post ? (string) $existing_post->post_excerpt : '',
+				)
+			);
+		}
+
 		// Detect source language.
 		$lang = Polylang_Bridge::get_post_language( $post_id );
 
@@ -400,8 +429,7 @@ class Content_Parser {
 
 		$new_data_array = is_string( $new_elements ) ? json_decode( $new_elements, true ) : $new_elements;
 
-		// Get existing saved _elementor_data from post meta.
-		$existing_raw        = get_post_meta( $post_id, '_elementor_data', true );
+		// Reuse pre-save _elementor_data already loaded above.
 		$existing_data_array = is_string( $existing_raw ) && '' !== trim( $existing_raw )
 			? json_decode( $existing_raw, true )
 			: ( is_array( $existing_raw ) ? $existing_raw : null );
@@ -586,7 +614,7 @@ class Content_Parser {
 		self::finalize_pending_translation( $post_id );
 
 		if ( ! self::is_save_package( $post_id ) ) {
-			unset( self::$existing_post_content[ $post_id ] );
+			unset( self::$existing_post_content[ $post_id ], self::$existing_post_before[ $post_id ] );
 			return;
 		}
 
@@ -595,7 +623,7 @@ class Content_Parser {
 		}
 
 		if ( ! $post ) {
-			unset( self::$existing_post_content[ $post_id ] );
+			unset( self::$existing_post_content[ $post_id ], self::$existing_post_before[ $post_id ] );
 			return;
 		}
 
@@ -606,19 +634,28 @@ class Content_Parser {
 		}
 
 		if ( ! $lang ) {
-			unset( self::$existing_post_content[ $post_id ] );
+			unset( self::$existing_post_content[ $post_id ], self::$existing_post_before[ $post_id ] );
 			return;
 		}
 
 		// Detect editor type / builder.
 		$builder = self::detect_builder( $post->post_content, $post_id );
 
-		// Elementor content (_elementor_data) is handled in handle_elementor_save_post.
+		// Elementor content (_elementor_data) and pre-save manifest backfill are handled in handle_elementor_save_post.
 		if ( 'elementor' === $builder ) {
-			unset( self::$existing_post_content[ $post_id ] );
+			unset( self::$existing_post_content[ $post_id ], self::$existing_post_before[ $post_id ] );
 			// If an Elementor post is saved via WP admin, check and delete changed title or slug.
 			self::check_and_delete_changed_metadata_packages( $post_id, $post );
 			return;
+		}
+
+		// Initialize missing baseline manifests using the PRE-SAVE snapshot from post_updated
+		// so newly inserted blocks/title/excerpt edits are detected on Re-Translate instead of
+		// being baked into the baseline manifest.
+		$before_snapshot = self::$existing_post_before[ $post_id ] ?? array();
+		unset( self::$existing_post_before[ $post_id ] );
+		if ( ! empty( $before_snapshot ) && class_exists( Re_Translate::class ) ) {
+			Re_Translate::manager()->sync_missing_target_manifests( $post_id, $before_snapshot );
 		}
 
 		$existing_content = self::$existing_post_content[ $post_id ] ?? null;
@@ -746,6 +783,10 @@ class Content_Parser {
 
 		if ( class_exists( 'TranslateSense\\Includes\\Database\\Hashing_Db' ) ) {
 			Hashing_Db::delete_post_packages( $post_id );
+		}
+
+		if ( class_exists( Re_Translate::class ) ) {
+			Re_Translate::manager()->delete_target_manifests( $post_id );
 		}
 	}
 }

@@ -25,6 +25,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  *         'title'       => array(
  *             '<md5_source_title>' => '<md5_target_title>',
  *         ),
+ *         'excerpt'     => array(
+ *             '<md5_source_excerpt>' => '<md5_target_excerpt>',
+ *         ),
  *         'meta_fields' => array(
  *             '<meta_key_or_path>' => array(
  *                 '<md5_source_value>' => '<md5_target_value>',
@@ -51,12 +54,13 @@ class Re_Translate_Manifest {
 	/**
 	 * Return an empty valid manifest structure.
 	 *
-	 * @return array{version: int, title: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
+	 * @return array{version: int, title: array<string, string>, excerpt: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
 	 */
 	public function empty_manifest(): array {
 		return array(
 			'version'     => self::SCHEMA_VERSION,
 			'title'       => array(),
+			'excerpt'     => array(),
 			'meta_fields' => array(),
 			'content'     => array(),
 		);
@@ -102,7 +106,7 @@ class Re_Translate_Manifest {
 	 * Read and validate the manifest stored on a target post.
 	 *
 	 * @param int $target_post_id Translated post ID.
-	 * @return array{version: int, title: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}|WP_Error
+	 * @return array{version: int, title: array<string, string>, excerpt: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}|WP_Error
 	 */
 	public function read( int $target_post_id ) {
 		if ( $target_post_id <= 0 ) {
@@ -133,20 +137,22 @@ class Re_Translate_Manifest {
 			return new WP_Error( 'missing_content_key', __( 'Translation manifest is missing its content map.', 'translatesense' ) );
 		}
 
-		$valid_title = $this->sanitize_hash_map( isset( $raw['title'] ) && is_array( $raw['title'] ) ? $raw['title'] : array(), $target_post_id );
-		$valid_meta  = $this->sanitize_meta_fields_map( isset( $raw['meta_fields'] ) && is_array( $raw['meta_fields'] ) ? $raw['meta_fields'] : array(), $target_post_id );
-		$valid_body  = $this->sanitize_hash_map( $raw['content'], $target_post_id );
+		$valid_title   = $this->sanitize_hash_map( isset( $raw['title'] ) && is_array( $raw['title'] ) ? $raw['title'] : array(), $target_post_id );
+		$valid_excerpt = $this->sanitize_hash_map( isset( $raw['excerpt'] ) && is_array( $raw['excerpt'] ) ? $raw['excerpt'] : array(), $target_post_id );
+		$valid_meta    = $this->sanitize_meta_fields_map( isset( $raw['meta_fields'] ) && is_array( $raw['meta_fields'] ) ? $raw['meta_fields'] : array(), $target_post_id );
+		$valid_body    = $this->sanitize_hash_map( $raw['content'], $target_post_id );
 
 		return array(
 			'version'     => self::SCHEMA_VERSION,
 			'title'       => $valid_title,
+			'excerpt'     => $valid_excerpt,
 			'meta_fields' => $valid_meta,
 			'content'     => $valid_body,
 		);
 	}
 
 	/**
-	 * Persist a validated manifest (`title`, `meta_fields`, `content`) to target post meta.
+	 * Persist a validated manifest (`title`, `excerpt`, `meta_fields`, `content`) to target post meta.
 	 *
 	 * @param int   $target_post_id      Translated post ID.
 	 * @param array $manifest            Manifest array to persist.
@@ -170,6 +176,7 @@ class Re_Translate_Manifest {
 		$sanitized = array(
 			'version'     => self::SCHEMA_VERSION,
 			'title'       => $this->sanitize_hash_map( isset( $manifest['title'] ) && is_array( $manifest['title'] ) ? $manifest['title'] : array() ),
+			'excerpt'     => $this->sanitize_hash_map( isset( $manifest['excerpt'] ) && is_array( $manifest['excerpt'] ) ? $manifest['excerpt'] : array() ),
 			'meta_fields' => $this->sanitize_meta_fields_map( isset( $manifest['meta_fields'] ) && is_array( $manifest['meta_fields'] ) ? $manifest['meta_fields'] : array() ),
 			'content'     => $this->sanitize_hash_map( $manifest['content'] ),
 		);

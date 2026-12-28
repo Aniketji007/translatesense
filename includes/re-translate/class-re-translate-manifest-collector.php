@@ -116,6 +116,13 @@ class Re_Translate_Manifest_Collector {
 	private $staged_title = array();
 
 	/**
+	 * Staged (uncommitted) excerpt hash entries keyed by batch key.
+	 *
+	 * @var array<string, array{source_hash: string, target_hash: string, resolved: bool}>
+	 */
+	private $staged_excerpt = array();
+
+	/**
 	 * Staged (uncommitted) meta field hash entries keyed by batch key then meta path.
 	 *
 	 * @var array<string, array<string, array{source_hash: string, target_hash: string, resolved: bool}>>
@@ -371,6 +378,35 @@ class Re_Translate_Manifest_Collector {
 	}
 
 	/**
+	 * Stage the post excerpt `source_hash => target_hash` pair in memory.
+	 *
+	 * @param string $source_hash Normalized MD5 source excerpt hash.
+	 * @param string $target_hash Normalized MD5 target excerpt hash.
+	 * @param bool   $resolved    True when target excerpt exists/resolved.
+	 * @param string $batch_key   Checkpoint batch identifier.
+	 */
+	public function record_excerpt(
+		string $source_hash,
+		string $target_hash,
+		bool $resolved = true,
+		string $batch_key = 'default'
+	): void {
+		$source_hash = strtolower( $source_hash );
+		if ( ! $this->manifest_store->is_valid_hash( $source_hash ) ) {
+			return;
+		}
+
+		$is_resolved = $resolved && $this->manifest_store->is_valid_hash( $target_hash );
+		$batch_key   = '' !== $batch_key ? $batch_key : 'default';
+
+		$this->staged_excerpt[ $batch_key ] = array(
+			'source_hash' => $source_hash,
+			'target_hash' => $is_resolved ? strtolower( $target_hash ) : '',
+			'resolved'    => $is_resolved,
+		);
+	}
+
+	/**
 	 * Stage a translatable meta field `meta_path => [source_hash => target_hash]` pair in memory.
 	 *
 	 * @param string $meta_path   Custom field meta key or ACF field path.
@@ -408,7 +444,7 @@ class Re_Translate_Manifest_Collector {
 	 */
 	public function reset_batch( string $batch_key = 'default' ): void {
 		$batch_key = '' !== $batch_key ? $batch_key : 'default';
-		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_meta[ $batch_key ] );
+		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_excerpt[ $batch_key ], $this->staged_meta[ $batch_key ] );
 		$this->source_counts = array();
 	}
 
@@ -418,7 +454,7 @@ class Re_Translate_Manifest_Collector {
 	 * @param string $batch_key Checkpoint batch identifier.
 	 */
 	public function rollback_batch( string $batch_key = 'default' ): void {
-		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_meta[ $batch_key ] );
+		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_excerpt[ $batch_key ], $this->staged_meta[ $batch_key ] );
 	}
 
 	/**
@@ -430,6 +466,7 @@ class Re_Translate_Manifest_Collector {
 	public function has_staged( string $batch_key = 'default' ): bool {
 		return ! empty( $this->staged[ $batch_key ] )
 			|| ! empty( $this->staged_title[ $batch_key ] )
+			|| ! empty( $this->staged_excerpt[ $batch_key ] )
 			|| ! empty( $this->staged_meta[ $batch_key ] );
 	}
 
@@ -458,10 +495,11 @@ class Re_Translate_Manifest_Collector {
 		$is_full_commit = ! array_key_exists( 'is_full_commit', $options ) || ! empty( $options['is_full_commit'] );
 		$check_source   = ! array_key_exists( 'check_source', $options ) || ! empty( $options['check_source'] );
 
-		$staged_items = $this->staged[ $batch_key ] ?? array();
-		$staged_title = $this->staged_title[ $batch_key ] ?? null;
-		$staged_meta  = $this->staged_meta[ $batch_key ] ?? array();
-		if ( empty( $staged_items ) && null === $staged_title && empty( $staged_meta ) && ! $is_full_commit ) {
+		$staged_items   = $this->staged[ $batch_key ] ?? array();
+		$staged_title   = $this->staged_title[ $batch_key ] ?? null;
+		$staged_excerpt = $this->staged_excerpt[ $batch_key ] ?? null;
+		$staged_meta    = $this->staged_meta[ $batch_key ] ?? array();
+		if ( empty( $staged_items ) && null === $staged_title && null === $staged_excerpt && empty( $staged_meta ) && ! $is_full_commit ) {
 			return true;
 		}
 
@@ -469,7 +507,7 @@ class Re_Translate_Manifest_Collector {
 		if ( $check_source && $this->source_post_id > 0 && '' !== $this->source_fingerprint ) {
 			$current_fp = $this->manager->capture_source_fingerprint( $this->source_post_id );
 			if ( '' !== $current_fp && ! hash_equals( $this->source_fingerprint, $current_fp ) ) {
-				unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_meta[ $batch_key ] );
+				unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_excerpt[ $batch_key ], $this->staged_meta[ $batch_key ] );
 				return new WP_Error( 'stale_source_post', __( 'Source post changed during translation; skipping stale manifest commit.', 'translatesense' ) );
 			}
 		}
@@ -498,6 +536,15 @@ class Re_Translate_Manifest_Collector {
 			}
 		}
 
+		$touched_excerpt = false;
+		$next_excerpt    = $this->manifest['excerpt'];
+		if ( null !== $staged_excerpt ) {
+			$touched_excerpt = true;
+			if ( $staged_excerpt['resolved'] ) {
+				$next_excerpt = array( $staged_excerpt['source_hash'] => $staged_excerpt['target_hash'] );
+			}
+		}
+
 		$touched_meta = array();
 		$next_meta    = $is_full_commit ? array() : $this->manifest['meta_fields'];
 		foreach ( $staged_meta as $meta_path => $entry ) {
@@ -513,6 +560,7 @@ class Re_Translate_Manifest_Collector {
 			array(
 				'version'     => Re_Translate_Manifest::SCHEMA_VERSION,
 				'title'       => $next_title,
+				'excerpt'     => $next_excerpt,
 				'meta_fields' => $next_meta,
 				'content'     => $next_content,
 			)
@@ -537,6 +585,7 @@ class Re_Translate_Manifest_Collector {
 					$next_manifest,
 					$touched_content,
 					$touched_title,
+					$touched_excerpt,
 					$touched_meta
 				);
 				$next_manifest = $this->normalize_manifest_array( $next_manifest );
@@ -557,7 +606,7 @@ class Re_Translate_Manifest_Collector {
 		$this->manifest        = $next_manifest;
 		$this->loaded_manifest = $next_manifest;
 		$this->loaded_hash     = $next_hash;
-		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_meta[ $batch_key ] );
+		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_excerpt[ $batch_key ], $this->staged_meta[ $batch_key ] );
 
 		return true;
 	}
@@ -585,6 +634,7 @@ class Re_Translate_Manifest_Collector {
 	 * @param array $proposed        Proposed manifest computed by this collector.
 	 * @param array $touched_content Source hash keys touched in `content`.
 	 * @param bool  $touched_title   Whether `title` was updated by this commit.
+	 * @param bool  $touched_excerpt Whether `excerpt` was updated by this commit.
 	 * @param array $touched_meta    Meta field paths touched in `meta_fields`.
 	 * @return array
 	 */
@@ -594,6 +644,7 @@ class Re_Translate_Manifest_Collector {
 		array $proposed,
 		array $touched_content,
 		bool $touched_title,
+		bool $touched_excerpt,
 		array $touched_meta
 	): array {
 		$merged_content = $db['content'];
@@ -615,6 +666,11 @@ class Re_Translate_Manifest_Collector {
 			$merged_title = $proposed['title'];
 		}
 
+		$merged_excerpt = $db['excerpt'];
+		if ( $touched_excerpt && $loaded['excerpt'] === $db['excerpt'] ) {
+			$merged_excerpt = $proposed['excerpt'];
+		}
+
 		$merged_meta = $db['meta_fields'];
 		foreach ( $touched_meta as $meta_path => $unused ) {
 			$loaded_val = $loaded['meta_fields'][ $meta_path ] ?? null;
@@ -632,6 +688,7 @@ class Re_Translate_Manifest_Collector {
 		return array(
 			'version'     => Re_Translate_Manifest::SCHEMA_VERSION,
 			'title'       => $merged_title,
+			'excerpt'     => $merged_excerpt,
 			'meta_fields' => $merged_meta,
 			'content'     => $merged_content,
 		);
@@ -641,7 +698,7 @@ class Re_Translate_Manifest_Collector {
 	 * Normalize a manifest preserving insertion/document order.
 	 *
 	 * @param array $manifest Manifest array.
-	 * @return array{version: int, title: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
+	 * @return array{version: int, title: array<string, string>, excerpt: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
 	 */
 	private function normalize_manifest_array( array $manifest ): array {
 		$clean_content = array();
@@ -657,6 +714,14 @@ class Re_Translate_Manifest_Collector {
 		foreach ( $title as $key => $val ) {
 			if ( $this->manifest_store->is_valid_hash_key( $key ) && $this->manifest_store->is_valid_hash( $val ) ) {
 				$clean_title[ (string) $key ] = strtolower( $val );
+			}
+		}
+
+		$clean_excerpt = array();
+		$excerpt       = isset( $manifest['excerpt'] ) && is_array( $manifest['excerpt'] ) ? $manifest['excerpt'] : array();
+		foreach ( $excerpt as $key => $val ) {
+			if ( $this->manifest_store->is_valid_hash_key( $key ) && $this->manifest_store->is_valid_hash( $val ) ) {
+				$clean_excerpt[ (string) $key ] = strtolower( $val );
 			}
 		}
 
@@ -676,6 +741,7 @@ class Re_Translate_Manifest_Collector {
 		return array(
 			'version'     => Re_Translate_Manifest::SCHEMA_VERSION,
 			'title'       => $clean_title,
+			'excerpt'     => $clean_excerpt,
 			'meta_fields' => $clean_meta,
 			'content'     => $clean_content,
 		);
@@ -690,6 +756,9 @@ class Re_Translate_Manifest_Collector {
 	private function hash_structure( array $data ): string {
 		if ( isset( $data['title'] ) && is_array( $data['title'] ) ) {
 			ksort( $data['title'] );
+		}
+		if ( isset( $data['excerpt'] ) && is_array( $data['excerpt'] ) ) {
+			ksort( $data['excerpt'] );
 		}
 		if ( isset( $data['meta_fields'] ) && is_array( $data['meta_fields'] ) ) {
 			ksort( $data['meta_fields'] );

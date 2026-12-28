@@ -10,11 +10,9 @@ declare(strict_types=1);
 
 namespace TranslateSense\Includes\Re_Translate;
 
-use TranslateSense\Includes\Bulk\Bulk_Process;
 use TranslateSense\Includes\Content\Parser\Content_Parser;
 use TranslateSense\Includes\Content\Parser\Custom_Fields\Custom_Field_Parser;
 use TranslateSense\Includes\Database\Hashing_Db;
-use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
 use TranslateSense\Includes\XML\Custom_Field_Rule_Resolver;
 use TranslateSense\Includes\XML\Xml_Engine;
@@ -66,90 +64,73 @@ class Re_Translate_Manager {
 	}
 
 	/**
-	 * Compare a saved source post against each target post's saved hash baseline
-	 * without mutating target baselines prior to successful re-translation.
+	 * Backfill missing manifests on target posts linked to a saved source post
+	 * via `_translatesense_source_id`.
 	 *
-	 * @param int $source_post_id Source post ID.
-	 * @return array{changed_languages: string[], batch_id: string, skipped: bool}
+	 * Never overwrites an existing manifest and never auto-triggers re-translation.
+	 * Pass `$source_override` (pre-save snapshot of `post_content`, `elementor_data`,
+	 * `post_title`, `post_excerpt`) when called from `save_post` so newly inserted
+	 * blocks/widgets are NOT baked into the baseline manifest.
+	 *
+	 * @param int   $source_post_id  Source post ID.
+	 * @param array $source_override Optional pre-save source snapshot.
+	 * @return int Number of target manifests initialized.
 	 */
-	public function handle_source_update( int $source_post_id ): array {
-		$result = array(
-			'changed_languages' => array(),
-			'batch_id'          => '',
-			'skipped'           => false,
-		);
-
+	public function sync_missing_target_manifests( int $source_post_id, array $source_override = array() ): int {
 		$targets = $this->get_target_posts_by_lang( $source_post_id );
 		if ( empty( $targets ) ) {
-			$result['skipped'] = true;
-			return $result;
+			return 0;
 		}
 
-		$current_items      = $this->extract_occurrences( $source_post_id );
-		$current_keys       = $this->build_hash_keys( $current_items );
-		$current_title_hash = $this->extract_title_hash( $source_post_id );
-		$current_meta       = $this->extract_meta_fields( $source_post_id );
-		$changed_langs      = array();
+		$initialized = 0;
+		foreach ( $targets as $target_post_id ) {
+			$existing = metadata_exists( 'post', $target_post_id, Re_Translate_Manifest::META_KEY )
+				? get_post_meta( $target_post_id, Re_Translate_Manifest::META_KEY, true )
+				: null;
 
-		foreach ( $targets as $lang => $target_post_id ) {
-			$manifest = $this->manifest->read( $target_post_id );
-			if ( is_wp_error( $manifest ) || ( empty( $manifest['content'] ) && empty( $manifest['title'] ) && empty( $manifest['meta_fields'] ) ) ) {
+			if ( is_array( $existing ) && ! empty( $existing ) ) {
 				continue;
 			}
 
-			$diff        = $this->detector->diff_hashes( $manifest['content'], $current_keys );
-			$has_content = $this->detector->has_actionable_changes( $diff );
-			$has_title   = $this->has_title_changed( $manifest['title'], $current_title_hash );
-			$has_meta    = $this->has_meta_fields_changed( $manifest['meta_fields'], $current_meta );
+			$this->mark_target_synced( $source_post_id, $target_post_id, $source_override );
+			++$initialized;
+		}
 
-			if ( $has_content || $has_title || $has_meta ) {
-				$changed_langs[] = $lang;
+		return $initialized;
+	}
+
+	/**
+	 * Delete stored manifests from all target posts translated from a deleted source post.
+	 *
+	 * @param int $source_post_id Deleted source post ID.
+	 * @return int Number of target manifests removed.
+	 */
+	public function delete_target_manifests( int $source_post_id ): int {
+		$targets = $this->get_target_posts_by_lang( $source_post_id );
+		if ( empty( $targets ) ) {
+			return 0;
+		}
+
+		$removed = 0;
+		foreach ( $targets as $target_post_id ) {
+			if ( metadata_exists( 'post', $target_post_id, Re_Translate_Manifest::META_KEY ) ) {
+				delete_post_meta( $target_post_id, Re_Translate_Manifest::META_KEY );
+				++$removed;
 			}
 		}
 
-		if ( empty( $changed_langs ) ) {
-			return $result;
-		}
-
-		$result['changed_languages'] = $changed_langs;
-
-		/**
-		 * Whether to automatically enqueue background Bulk_Process jobs on source save.
-		 * Defaults to false so target baselines remain intact for editor Re-Translate.
-		 *
-		 * @param bool  $auto_queue     Whether to auto-queue background re-translation.
-		 * @param int   $source_post_id Source post ID.
-		 * @param array $changed_langs  Target language slugs with pending changes.
-		 */
-		if ( ! apply_filters( 'translatesense_auto_retranslate_on_save', false, $source_post_id, $changed_langs ) ) {
-			return $result;
-		}
-
-		$provider = $this->resolve_server_provider();
-		if ( '' === $provider ) {
-			return $result;
-		}
-
-		$batch = Bulk_Process::create_batch(
-			array( $source_post_id ),
-			$changed_langs,
-			$provider,
-			array( 'force_retranslate' => true )
-		);
-
-		$result['batch_id'] = isset( $batch['batch_id'] ) ? (string) $batch['batch_id'] : '';
-
-		return $result;
+		return $removed;
 	}
 
 	/**
 	 * Save compact `source_hash_key => target_hash` mapping after an editor save
 	 * finalizes translation (zero re-translation; extracts current source & target once).
 	 *
-	 * @param int $source_post_id Source post ID.
-	 * @param int $target_post_id Translated target post ID.
+	 * @param int   $source_post_id  Source post ID.
+	 * @param int   $target_post_id  Translated target post ID.
+	 * @param array $source_override Optional pre-save source snapshot.
 	 */
-	public function mark_target_synced( int $source_post_id, int $target_post_id ): void {
+	public function mark_target_synced( int $source_post_id, int $target_post_id, array $source_override = array() ): void {
 		if ( $source_post_id <= 0 || $target_post_id <= 0 || $source_post_id === $target_post_id ) {
 			return;
 		}
@@ -157,7 +138,7 @@ class Re_Translate_Manager {
 		$collector = $this->create_collector( $source_post_id, $target_post_id );
 
 		try {
-			$this->populate_collector_from_posts( $collector, $source_post_id, $target_post_id );
+			$this->populate_collector_from_posts( $collector, $source_post_id, $target_post_id, $source_override );
 
 			$collector->commit_batch(
 				'default',
@@ -175,28 +156,45 @@ class Re_Translate_Manager {
 	 * Populate a collector from the persisted source and target post occurrences
 	 * so bulk and editor manifests always use identical keys and duplicate suffixes.
 	 *
-	 * @param Re_Translate_Manifest_Collector $collector      Active collector.
-	 * @param int                             $source_post_id Source post ID.
-	 * @param int                             $target_post_id Persisted target post ID.
-	 * @return bool True when both source and target occurrences were extracted and staged.
+	 * @param Re_Translate_Manifest_Collector $collector       Active collector.
+	 * @param int                             $source_post_id  Source post ID.
+	 * @param int                             $target_post_id  Persisted target post ID.
+	 * @param array                           $source_override Optional pre-save source snapshot.
+	 * @return bool True when source occurrences/meta were extracted and staged.
 	 */
 	public function populate_collector_from_posts(
 		Re_Translate_Manifest_Collector $collector,
 		int $source_post_id,
-		int $target_post_id
+		int $target_post_id,
+		array $source_override = array()
 	): bool {
 		if ( $source_post_id <= 0 || $target_post_id <= 0 ) {
 			return false;
 		}
 
-		$source_items = $this->extract_occurrences( $source_post_id );
-		$target_items = $this->extract_occurrences( $target_post_id );
-		$source_title = $this->extract_title_hash( $source_post_id );
-		$target_title = $this->extract_title_hash( $target_post_id );
-		$source_meta  = $this->extract_meta_fields( $source_post_id );
-		$target_meta  = ! empty( $source_meta ) ? $this->extract_meta_fields( $target_post_id ) : array();
+		$override_content = null;
+		if ( array_key_exists( 'elementor_data', $source_override ) ) {
+			$override_content = $source_override['elementor_data'];
+		} elseif ( array_key_exists( 'post_content', $source_override ) ) {
+			$override_content = $source_override['post_content'];
+		}
+		$override_title   = array_key_exists( 'post_title', $source_override ) ? (string) $source_override['post_title'] : null;
+		$override_excerpt = array_key_exists( 'post_excerpt', $source_override ) ? (string) $source_override['post_excerpt'] : null;
 
-		if ( empty( $source_items ) && '' === $source_title && empty( $source_meta ) ) {
+		$source_items   = $this->extract_occurrences( $source_post_id, false, $override_content );
+		$target_items   = $this->extract_occurrences( $target_post_id );
+		$source_title   = null !== $override_title
+			? ( '' === trim( $override_title ) ? '' : $this->hash_value( $override_title ) )
+			: $this->extract_title_hash( $source_post_id );
+		$target_title   = $this->extract_title_hash( $target_post_id );
+		$source_excerpt = null !== $override_excerpt
+			? ( '' === trim( $override_excerpt ) ? '' : $this->hash_value( $override_excerpt ) )
+			: $this->extract_excerpt_hash( $source_post_id );
+		$target_excerpt = $this->extract_excerpt_hash( $target_post_id );
+		$source_meta    = $this->extract_meta_fields( $source_post_id );
+		$target_meta    = ! empty( $source_meta ) ? $this->extract_meta_fields( $target_post_id ) : array();
+
+		if ( empty( $source_items ) && '' === $source_title && '' === $source_excerpt && empty( $source_meta ) ) {
 			return false;
 		}
 
@@ -204,6 +202,10 @@ class Re_Translate_Manager {
 
 		if ( '' !== $source_title ) {
 			$collector->record_title( $source_title, $target_title, '' !== $target_title );
+		}
+
+		if ( '' !== $source_excerpt ) {
+			$collector->record_excerpt( $source_excerpt, $target_excerpt, '' !== $target_excerpt );
 		}
 
 		foreach ( $source_meta as $meta_path => $src_hash ) {
@@ -245,6 +247,26 @@ class Re_Translate_Manager {
 
 		$title = (string) $post->post_title;
 		return '' === trim( $title ) ? '' : $this->hash_value( $title );
+	}
+
+	/**
+	 * Extract normalized MD5 hash for a post's excerpt.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string MD5 digest or empty string when blank/missing.
+	 */
+	public function extract_excerpt_hash( int $post_id ): string {
+		if ( $post_id <= 0 ) {
+			return '';
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post || ! isset( $post->post_excerpt ) ) {
+			return '';
+		}
+
+		$excerpt = (string) $post->post_excerpt;
+		return '' === trim( $excerpt ) ? '' : $this->hash_value( $excerpt );
 	}
 
 	/**
@@ -444,25 +466,31 @@ class Re_Translate_Manager {
 	 * Extract normalized occurrences by reusing the existing Content_Parser builder
 	 * with post_id=0 and lang='' so extraction never writes packages to the DB.
 	 *
-	 * @param int  $post_id         Post ID.
-	 * @param bool $include_payload When true, include source/value/package_hash for synthesizing missing live items.
+	 * @param int   $post_id          Post ID.
+	 * @param bool  $include_payload  When true, include source/value/package_hash for synthesizing missing live items.
+	 * @param mixed $override_content Optional pre-save content or Elementor data override.
 	 * @return array<int, array<string, mixed>>
 	 */
-	public function extract_occurrences( int $post_id, bool $include_payload = false ): array {
+	public function extract_occurrences( int $post_id, bool $include_payload = false, $override_content = null ): array {
 		$post = get_post( $post_id );
 		if ( ! $post ) {
 			return array();
 		}
 
-		$editor  = Content_Parser::detect_builder( (string) $post->post_content, $post_id );
-		$builder = Content_Parser::get_builder( $editor );
+		$raw_content = null !== $override_content ? $override_content : (string) $post->post_content;
+		$editor      = Content_Parser::detect_builder( is_string( $raw_content ) ? $raw_content : (string) $post->post_content, $post_id );
+		$builder     = Content_Parser::get_builder( $editor );
 		if ( ! $builder ) {
 			return array();
 		}
 
-		$content = ( 'elementor' === $editor )
-			? get_post_meta( $post_id, '_elementor_data', true )
-			: (string) $post->post_content;
+		if ( null !== $override_content ) {
+			$content = $override_content;
+		} elseif ( 'elementor' === $editor ) {
+			$content = get_post_meta( $post_id, '_elementor_data', true );
+		} else {
+			$content = (string) $post->post_content;
+		}
 
 		$raw_items   = $builder->parse( $content, 0, '' );
 		$occurrences = array();
@@ -533,18 +561,22 @@ class Re_Translate_Manager {
 	 */
 	public function filter_changed_strings( int $target_post_id, array $strings, string $target_lang = '', int $source_post_id = 0 ): array {
 		$manifest = $this->manifest->read( $target_post_id );
-		if ( is_wp_error( $manifest ) || ( empty( $manifest['content'] ) && empty( $manifest['title'] ) && empty( $manifest['meta_fields'] ) ) ) {
+		if (
+			is_wp_error( $manifest )
+			|| ( empty( $manifest['content'] ) && empty( $manifest['title'] ) && empty( $manifest['excerpt'] ) && empty( $manifest['meta_fields'] ) )
+		) {
 			return array(
 				'strings'      => $strings,
 				'has_manifest' => false,
 			);
 		}
 
-		$baseline_hashes = $manifest['content'];
-		$baseline_title  = $manifest['title'];
-		$baseline_meta   = $manifest['meta_fields'];
-		$target_meta     = null; // Lazily loaded only if needed for custom field target verification.
-		$lang            = '' !== $target_lang ? $target_lang : (string) Polylang_Bridge::get_post_language( $target_post_id );
+		$baseline_hashes  = $manifest['content'];
+		$baseline_title   = $manifest['title'];
+		$baseline_excerpt = $manifest['excerpt'];
+		$baseline_meta    = $manifest['meta_fields'];
+		$target_meta      = null; // Lazily loaded only if needed for custom field target verification.
+		$lang             = '' !== $target_lang ? $target_lang : (string) Polylang_Bridge::get_post_language( $target_post_id );
 		if ( $source_post_id <= 0 ) {
 			$source_post_id = absint( get_post_meta( $target_post_id, '_translatesense_source_id', true ) );
 		}
@@ -705,6 +737,27 @@ class Re_Translate_Manager {
 			}
 
 			if ( 'post_excerpt' === $name ) {
+				$cur_hash = $this->hash_value( $value );
+				if ( ! empty( $baseline_excerpt ) ) {
+					if ( ! array_key_exists( $cur_hash, $baseline_excerpt ) ) {
+						$expected_t          = (string) reset( $baseline_excerpt );
+						$actual_t            = $this->extract_excerpt_hash( $target_post_id );
+						$item['change_type'] = 'update';
+						$item['source_hash'] = $cur_hash;
+						if ( '' !== $expected_t && '' !== $actual_t ) {
+							$matched                     = hash_equals( strtolower( $expected_t ), $actual_t );
+							$item['target_verification'] = $matched ? 'match' : 'conflict';
+							if ( ! $matched ) {
+								$item['target_conflict'] = true;
+							}
+						} else {
+							$item['target_verification'] = 'unverified';
+						}
+						$changed_meta[ $idx ] = $item;
+					}
+					continue;
+				}
+				// Excerpt hash not recorded yet: fall back to cache check.
 				$cached = ( '' !== $lang && class_exists( Hashing_Db::class ) )
 					? Hashing_Db::get_cached_translation( md5( $value ), $lang )
 					: null;
@@ -1144,7 +1197,10 @@ class Re_Translate_Manager {
 	 */
 	public function has_pending_changes( int $target_post_id ): bool {
 		$manifest = $this->manifest->read( $target_post_id );
-		if ( is_wp_error( $manifest ) || ( empty( $manifest['content'] ) && empty( $manifest['title'] ) && empty( $manifest['meta_fields'] ) ) ) {
+		if (
+			is_wp_error( $manifest )
+			|| ( empty( $manifest['content'] ) && empty( $manifest['title'] ) && empty( $manifest['excerpt'] ) && empty( $manifest['meta_fields'] ) )
+		) {
 			return false;
 		}
 
@@ -1175,11 +1231,16 @@ class Re_Translate_Manager {
 			return true;
 		}
 
+		if ( $this->has_title_changed( $manifest['excerpt'], $this->extract_excerpt_hash( $source_post_id ) ) ) {
+			return true;
+		}
+
 		return $this->has_meta_fields_changed( $manifest['meta_fields'], $this->extract_meta_fields( $source_post_id ) );
 	}
 
 	/**
-	 * Return linked translated post IDs keyed by language slug.
+	 * Return linked target post IDs translated from the source post with TranslateSense
+	 * (strictly matched via `_translatesense_source_id`).
 	 *
 	 * @param int $source_post_id Source post ID.
 	 * @return array<string, int>
@@ -1189,10 +1250,7 @@ class Re_Translate_Manager {
 			return array();
 		}
 
-		$targets      = array();
-		$source_lang  = Polylang_Bridge::get_post_language( $source_post_id );
-		$default_lang = Polylang_Bridge::get_default_language();
-		$is_default   = ( '' !== (string) $source_lang && $source_lang === $default_lang );
+		$targets = array();
 
 		foreach ( (array) Polylang_Bridge::get_post_translations( $source_post_id ) as $lang => $post_id ) {
 			$post_id = absint( $post_id );
@@ -1201,7 +1259,7 @@ class Re_Translate_Manager {
 				continue;
 			}
 			$linked_source = absint( get_post_meta( $post_id, '_translatesense_source_id', true ) );
-			if ( $linked_source === $source_post_id || ( 0 === $linked_source && $is_default ) ) {
+			if ( $linked_source === $source_post_id ) {
 				$targets[ $lang ] = $post_id;
 			}
 		}
@@ -1507,22 +1565,5 @@ class Re_Translate_Manager {
 		}
 
 		return $map;
-	}
-
-	/**
-	 * Resolve an enabled server-side provider for background Bulk_Process jobs.
-	 *
-	 * @return string Provider slug or empty string when none is enabled.
-	 */
-	private function resolve_server_provider(): string {
-		$provider = Utils::normalize_provider( Utils::get_default_provider() );
-		if ( ! Utils::is_browser_provider( $provider ) && '' !== $provider ) {
-			return $provider;
-		}
-
-		$enabled = Utils::get_enabled_providers();
-		$server  = array_values( array_intersect( $enabled, Utils::SERVER_PROVIDERS ) );
-
-		return $server[0] ?? '';
 	}
 }
