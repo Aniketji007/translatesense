@@ -441,6 +441,17 @@ class Rest_Api {
 						'type'     => 'boolean',
 						'default'  => false,
 					),
+					'changed_only'       => array(
+						'required' => false,
+						'type'     => 'boolean',
+						'default'  => false,
+					),
+					'target_post_id'     => array(
+						'required'          => false,
+						'type'              => 'integer',
+						'default'           => 0,
+						'sanitize_callback' => 'absint',
+					),
 				),
 			)
 		);
@@ -4025,12 +4036,33 @@ class Rest_Api {
 			}
 		}
 
+		$changed_only   = is_array( $params ) && ! empty( $params['changed_only'] );
+		$target_post_id = is_array( $params ) && ! empty( $params['target_post_id'] ) ? absint( $params['target_post_id'] ) : 0;
+		$has_manifest   = false;
+		$block_moves    = array();
+
+		if ( $changed_only && $target_post_id > 0 && current_user_can( 'edit_post', $target_post_id ) ) {
+			$linked_source = absint( get_post_meta( $target_post_id, '_translatesense_source_id', true ) );
+			if ( $linked_source <= 0 ) {
+				$linked_source = Editor_Integration::get_source_post_id( $target_post_id );
+			}
+			if ( $linked_source === $post_id ) {
+				$diff            = \TranslateSense\Includes\Re_Translate\Re_Translate::manager()->filter_changed_strings( $target_post_id, $package_strings, $target_language, $post_id );
+				$package_strings = $diff['strings'];
+				$has_manifest    = $diff['has_manifest'];
+				$block_moves     = isset( $diff['block_moves'] ) && is_array( $diff['block_moves'] ) ? $diff['block_moves'] : array();
+			}
+		}
+
 		return rest_ensure_response(
 			array(
 				'success'                     => true,
 				'editor_type'                 => $source_editor_type,
 				'source_language'             => $source_language,
 				'strings'                     => $package_strings,
+				'changed_only'                => $changed_only,
+				'has_manifest'                => $has_manifest,
+				'block_moves'                 => $block_moves,
 				'custom_fields_sync_enabled'  => $is_sync_enabled,
 				'skipped_custom_fields_count' => $skipped_cf_count,
 			)
