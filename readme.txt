@@ -8,7 +8,7 @@ Stable tag: 1.2.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-All-in-one AI translation for Polylang: translate posts, products, taxonomies, media, plugin and theme strings, and menus.
+All-in-one AI translation for Polylang. Translate posts, products, taxonomies, media, custom fields, plugin and theme strings, and menus.
 
 == Description ==
 
@@ -50,6 +50,7 @@ TranslateSense brings your main WordPress translation workflows together in one 
 * 📈 **SEO Translation:** Translate supported SEO titles, meta descriptions, and metadata from Yoast SEO, Rank Math, and SEOPress.
 * 🔗 **Internal Link Translation:** Update supported internal links and media references to their available translated versions.
 * 🧠 **Translation Memory:** Reuse saved translations to reduce repeated AI requests and help maintain translation consistency.
+* 🔄 **Re-Translation (Pro):** Detect updated source content and show the Re-Translate button in Free. Re-Translation is available in Pro.
 
 The availability of individual fields and integrations depends on the active plugins, configured fields, provider capabilities, and supported translation mappings.
 
@@ -204,46 +205,34 @@ The features described in this readme are available without a paid TranslateSens
 
 == External Services ==
 
-TranslateSense can connect to external services depending on the translation provider and features you enable.
+TranslateSense uses the following external services for translation and feedback:
 
-= OpenAI API =
+- **OpenAI:** Post content is sent to OpenAI for translation. [Terms](https://openai.com/policies/terms-of-use/) | [Privacy](https://openai.com/policies/privacy-policy/)
 
-When OpenAI is selected, content submitted for translation is sent to OpenAI's API. This may include post content, titles, excerpts, supported custom fields, and other selected strings. [Terms](https://openai.com/policies/terms-of-use/) | [Privacy](https://openai.com/policies/privacy-policy/)
+- **Google Gemini:** Post content is sent to Google for translation. [Terms](https://ai.google.dev/gemini-api/terms) | [Privacy](https://policies.google.com/privacy)
 
-= Google Gemini API =
+- **DeepSeek:** Post content is sent to DeepSeek for translation. [Terms](https://www.deepseek.com/) | [Privacy](https://www.deepseek.com/)
 
-When Google Gemini is selected, content submitted for translation is sent to Google's Gemini API. This may include post content, titles, excerpts, supported custom fields, and other selected strings. [Terms](https://ai.google.dev/gemini-api/terms) | [Privacy](https://policies.google.com/privacy)
+- **Google Translate:** Post content is sent to Google for translation. [Terms](https://policies.google.com/terms) | [Privacy](https://policies.google.com/privacy)
 
-= DeepSeek API =
+- **Claude (Anthropic):** Post content is sent to Anthropic through WordPress AI Connectors. Requires WordPress 7.0+ and a compatible connector. [Terms](https://www.anthropic.com/legal/consumer-terms) | [Privacy](https://www.anthropic.com/legal/privacy)
 
-When DeepSeek is selected, content submitted for translation is sent to DeepSeek's API. This may include post content, titles, excerpts, supported custom fields, and other selected strings. [Terms](https://www.deepseek.com/) | [Privacy](https://www.deepseek.com/)
+- **Browser AI:** Uses the browser's built-in AI for translation without sending content to external services.
 
-= Google Translate =
-
-When Google Translate is selected, text submitted through the Google Translate integration is processed by Google's translation service. The text may include selected page content or strings being translated. [Terms](https://policies.google.com/terms) | [Privacy](https://policies.google.com/privacy)
-
-= Claude (Anthropic) =
-
-When Claude is selected through WordPress AI Connectors, the selected content is sent to Anthropic through the configured WordPress connector. The provider's terms and privacy policy apply. This integration requires WordPress 7.0 or later and a compatible connector. [Terms](https://www.anthropic.com/legal/consumer-terms) | [Privacy](https://www.anthropic.com/legal/privacy)
-
-= Browser AI =
-
-When browser-based AI is selected, translation is performed using the supported browser's built-in AI capability. Text is processed by the browser feature and is not sent to the OpenAI or Gemini APIs by TranslateSense for that browser-based translation.
-
-= Dragwyb Feedback Service =
-
-If you choose to submit feedback through the plugin, the feedback information you submit is sent to Dragwyb's feedback service. (https://feedback.dragwyb.com) [Privacy Policy](https://dragwyb.com/privacy-policy/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense) | [Terms](https://dragwyb.com/terms/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense)
+- **Dragwyb Feedback Service:** Feedback submitted through the plugin is sent to [Dragwyb](https://feedback.dragwyb.com). [Privacy Policy](https://dragwyb.com/privacy-policy/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense) | [Terms](https://dragwyb.com/terms/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense)
 
 == Installation ==
 
-1. Upload the `translatesense` folder to the `/wp-content/plugins/` directory, or install TranslateSense through the WordPress Plugins screen.
-2. Activate TranslateSense through the *Plugins* screen in WordPress.
-3. Install and activate Polylang.
-4. Open TranslateSense settings and choose your preferred translation provider.
-5. Add and validate the credentials required by your selected provider.
-6. Configure your translation preferences and start translating supported content.
+1. If Polylang is not already installed, go to **Plugins → Add New Plugin**, search for **Polylang**, then install and activate it.
+2. Install **TranslateSense** from **Plugins → Add New Plugin**.
+3. Activate TranslateSense from the Plugins page.
+4. Go to **TranslateSense → Settings** and select your preferred AI translation provider.
+5. Add and validate the required API credentials, if needed.
+6. Configure your translation settings and start translating your website.
 
-==  Frequently Asked Questions ==
+**Manual Installation:** Download TranslateSense, upload the `translatesense` folder to `/wp-content/plugins/`, and activate it from the WordPress Plugins page.
+
+== Frequently Asked Questions ==
 
 = Do I need separate plugins to translate pages, products, strings, and menus? =
 
@@ -336,13 +325,14 @@ TranslateSense is open source under the GPLv2 or later license. Explore the sour
 
 == Changelog ==
 
-= 1.2.0 =
-* **New:** Added Polylang String Translation to discover, review, register, and translate supported plugin and theme strings.
-* **New:** Added separate settings for translating registered strings on the website frontend and in the WordPress admin area.
+= Version : 1.2.0 =
 * **New:** Added Google Translate support to page, bulk, and string translation workflows.
 * **New:** Added DeepSeek as an AI translation provider.
 * **New:** Added Claude (Anthropic) support through WordPress AI Connectors on WordPress 7.0+.
 * **New:** Added automatic synchronization of supported Polylang menus and menu items across languages.
+* **New:** Added Polylang String Translation to discover, review, register, and translate supported plugin and theme strings.
+* **New:** Added separate settings for translating registered strings on the website frontend and in the WordPress admin area.
+* **New:** Detect updated content and show the Re-Translate button in Free. Re-Translation works in Pro.
 * **Fixed:** Google Translate handling when the source and target languages are the same.
 * **Fixed:** Issues with detecting and updating strings that were already translated.
 * **Fixed:** Duplicate items in bulk translation and handling of posts or taxonomy terms deleted during processing.
@@ -356,7 +346,7 @@ TranslateSense is open source under the GPLv2 or later license. Explore the sour
 * **Improved:** Security checks for translation requests, permissions, and supported provider access.
 * **Improved:** Compatibility with newer WordPress and PHP versions.
 
-= 1.0.1 =
+= Version :  1.0.1 =
 * **New:** Added a Translation Context Awareness setting and removed the Prompt Customization setting.
 * **New:** Added confirmation alerts when clicking outside a modal or its overlay, helping prevent accidental modal closures.
 * **Fixed:** An issue with translated post slugs containing encoded characters.
@@ -384,47 +374,5 @@ TranslateSense is open source under the GPLv2 or later license. Explore the sour
 * **Other:** Removed unused code and optimized existing implementations.
 * **Other:** Tested compatibility with WordPress 7.2.
 
-= 1.0.0 =
-* **New:** Support for global WooCommerce product attributes.
-* **New:** Featured image and product gallery image translation for supported products.
-* **New:** Synchronization for upsells, cross-sells, and grouped product relationships.
-* **New:** Bulk media translation from the WordPress Media Library.
-* **New:** Automatic supported media translation during post and product translation.
-* **New:** Source-language post skipping with progress reporting.
-* **Fixed:** An issue when source posts in draft but translated posts published when the bulk status was set to Publish.
-* **Fixed:** Bulk Translate button showing in Trashed posts page.
-* **Fixed:** Static page not found issue after translation when using elementor editor on static pages.
-* **Fixed:** Custom fields update issue in page editor specially for elementor editor.
-* **Improved:** WooCommerce integration with product attributes, variations, purchase notes, and downloadable file names.
-* **Improved:** Bulk translation error handling and reporting.
-* **Improved:** Gemini SEO-friendly slug generation prompts.
-* **Improved:** The bulk translation modal interface.
-
-= 0.2.0 =
-* **New:** A Bulk Translate button to Polylang supported taxonomy pages so you can translate taxonomy terms directly.
-* **New:** Automatic translation of taxonomy terms linked to posts during posts bulk translation.
-* **New:** Failed, Completed, and Skipped filters to the Bulk Translation progress modal.
-* **New:** A Translate Again button to retry posts that failed during bulk translation.
-* **New:** Review notices to the TranslateSense dashboard, Bulk Translation progress modal, and Editor String Translation modal.
-* **Fixed:** An issue that created duplicate translated posts when an existing translation was in the trash.
-* **Fixed:** An issue that prevented Elementor pages from translating correctly during bulk translation.
-* **Fixed:** An issue where posts without an assigned language were translated but not linked to their translations. Added a notice with a direct Edit link so you can assign a language to the post or term.
-* **Improved:** Error handling and messages to make bulk translation issues easier to understand.
-
-= 0.1.0 =
-* **New:** Default ACF field translation support in Bulk Translation and the Page Editor.
-* **New:** SEO metadata translation support for Yoast SEO, Rank Math SEO, and SEOPress.
-* **New:** Support for additional custom fields.
-* **Improved:** Post translation completion checks.
-* **Improved:** API key validation in the TranslateSense dashboard.
-
-= 0.0.9 =
-* **New:** Initial public release.
-* **New:** OpenAI, Google Gemini, and browser-based AI translation.
-* **New:** Gutenberg, Elementor, and Classic Editor support.
-* **New:** Bulk translation and background processing.
-* **New:** Slug and internal link translation.
-* **New:** Taxonomy, custom field, and media reference synchronization.
-* **New:** ACF repeater and flexible content support.
-* **New:** SEO metadata support.
-* **New:** Translation Memory.
+= Complete Release History =
+View changelogs for previous TranslateSense versions on our [Documentation Site](https://docs.dragwyb.com/translatesense-release-history/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense).
