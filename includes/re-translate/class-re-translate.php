@@ -116,6 +116,10 @@ class Re_Translate {
 		$collector = $manager->get_collector( $target_post_id );
 		if ( null !== $collector ) {
 			if ( $collector->has_staged( 'default' ) ) {
+				// Align bulk manifest keys and duplicate suffixes with the canonical
+				// persisted source/target extraction used by editor translation.
+				$manager->populate_collector_from_posts( $collector, $source_post_id, $target_post_id );
+
 				$collector->commit_batch(
 					'default',
 					array(

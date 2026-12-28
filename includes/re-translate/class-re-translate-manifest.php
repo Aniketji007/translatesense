@@ -21,16 +21,20 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Stored in `_translatesense_translation_manifest` on each translated post:
  *
  *     array(
- *         'version' => 2,
- *         'hashes'  => array(
+ *         'version'     => 1,
+ *         'title'       => array(
+ *             '<sha256_source_title>' => '<sha256_target_title>',
+ *         ),
+ *         'meta_fields' => array(
+ *             '<meta_key_or_path>' => array(
+ *                 '<sha256_source_value>' => '<sha256_target_value>',
+ *             ),
+ *         ),
+ *         'content'     => array(
  *             '<sha256_source>'   => '<sha256_target>',
  *             '<sha256_source>_0' => '<sha256_target>',
- *             '<sha256_source>_1' => '<sha256_target>',
  *         ),
  *     )
- *
- * Legacy v0/v1 manifests are migrated safely in memory without overwriting
- * existing post meta until a new translation commit succeeds.
  */
 class Re_Translate_Manifest {
 
@@ -42,17 +46,19 @@ class Re_Translate_Manifest {
 	/**
 	 * Current manifest schema version.
 	 */
-	public const SCHEMA_VERSION = 2;
+	public const SCHEMA_VERSION = 1;
 
 	/**
-	 * Return an empty valid v2 manifest structure.
+	 * Return an empty valid manifest structure.
 	 *
-	 * @return array{version: int, hashes: array<string, string>}
+	 * @return array{version: int, title: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
 	 */
 	public function empty_manifest(): array {
 		return array(
-			'version' => self::SCHEMA_VERSION,
-			'hashes'  => array(),
+			'version'     => self::SCHEMA_VERSION,
+			'title'       => array(),
+			'meta_fields' => array(),
+			'content'     => array(),
 		);
 	}
 
@@ -93,10 +99,10 @@ class Re_Translate_Manifest {
 	}
 
 	/**
-	 * Read, validate, and safely migrate (in memory) the manifest stored on a target post.
+	 * Read and validate the manifest stored on a target post.
 	 *
 	 * @param int $target_post_id Translated post ID.
-	 * @return array{version: int, hashes: array<string, string>}|WP_Error
+	 * @return array{version: int, title: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}|WP_Error
 	 */
 	public function read( int $target_post_id ) {
 		if ( $target_post_id <= 0 ) {
@@ -117,29 +123,30 @@ class Re_Translate_Manifest {
 			return new WP_Error( 'corrupted_manifest', __( 'Translation manifest is corrupted and requires a rebuild.', 'translatesense' ) );
 		}
 
-		$migrated = $this->migrate( $raw );
-		if ( is_wp_error( $migrated ) ) {
-			$this->log_issue( $target_post_id, $migrated->get_error_code() );
-			return $migrated;
+		if ( ! isset( $raw['version'] ) || self::SCHEMA_VERSION !== (int) $raw['version'] ) {
+			$this->log_issue( $target_post_id, 'unsupported_manifest_version' );
+			return new WP_Error( 'unsupported_manifest_version', __( 'Unsupported translation manifest version.', 'translatesense' ) );
 		}
 
-		$valid_hashes = array();
-		foreach ( $migrated['hashes'] as $source_key => $target_hash ) {
-			if ( ! $this->is_valid_hash_key( $source_key ) || ! $this->is_valid_hash( $target_hash ) ) {
-				$this->log_issue( $target_post_id, 'invalid_hash_entry' );
-				continue;
-			}
-			$valid_hashes[ (string) $source_key ] = strtolower( $target_hash );
+		if ( ! isset( $raw['content'] ) || ! is_array( $raw['content'] ) ) {
+			$this->log_issue( $target_post_id, 'missing_content_key' );
+			return new WP_Error( 'missing_content_key', __( 'Translation manifest is missing its content map.', 'translatesense' ) );
 		}
+
+		$valid_title = $this->sanitize_hash_map( isset( $raw['title'] ) && is_array( $raw['title'] ) ? $raw['title'] : array(), $target_post_id );
+		$valid_meta  = $this->sanitize_meta_fields_map( isset( $raw['meta_fields'] ) && is_array( $raw['meta_fields'] ) ? $raw['meta_fields'] : array(), $target_post_id );
+		$valid_body  = $this->sanitize_hash_map( $raw['content'], $target_post_id );
 
 		return array(
-			'version' => self::SCHEMA_VERSION,
-			'hashes'  => $valid_hashes,
+			'version'     => self::SCHEMA_VERSION,
+			'title'       => $valid_title,
+			'meta_fields' => $valid_meta,
+			'content'     => $valid_body,
 		);
 	}
 
 	/**
-	 * Persist a validated v2 source-to-target hash manifest to target post meta.
+	 * Persist a validated manifest (`title`, `meta_fields`, `content`) to target post meta.
 	 *
 	 * @param int   $target_post_id      Translated post ID.
 	 * @param array $manifest            Manifest array to persist.
@@ -151,20 +158,20 @@ class Re_Translate_Manifest {
 			return new WP_Error( 'invalid_target_post_id', __( 'Invalid target post ID for manifest save.', 'translatesense' ) );
 		}
 
-		if ( ! isset( $manifest['version'] ) || self::SCHEMA_VERSION !== (int) $manifest['version'] || ! isset( $manifest['hashes'] ) || ! is_array( $manifest['hashes'] ) ) {
-			return new WP_Error( 'invalid_manifest_shape', __( 'Manifest does not match the required v2 hash schema.', 'translatesense' ) );
-		}
-
-		$sanitized_hashes = array();
-		foreach ( $manifest['hashes'] as $source_key => $target_hash ) {
-			if ( $this->is_valid_hash_key( $source_key ) && $this->is_valid_hash( $target_hash ) ) {
-				$sanitized_hashes[ (string) $source_key ] = strtolower( $target_hash );
-			}
+		if (
+			! isset( $manifest['version'] )
+			|| self::SCHEMA_VERSION !== (int) $manifest['version']
+			|| ! isset( $manifest['content'] )
+			|| ! is_array( $manifest['content'] )
+		) {
+			return new WP_Error( 'invalid_manifest_shape', __( 'Manifest does not match the required hash schema.', 'translatesense' ) );
 		}
 
 		$sanitized = array(
-			'version' => self::SCHEMA_VERSION,
-			'hashes'  => $sanitized_hashes,
+			'version'     => self::SCHEMA_VERSION,
+			'title'       => $this->sanitize_hash_map( isset( $manifest['title'] ) && is_array( $manifest['title'] ) ? $manifest['title'] : array() ),
+			'meta_fields' => $this->sanitize_meta_fields_map( isset( $manifest['meta_fields'] ) && is_array( $manifest['meta_fields'] ) ? $manifest['meta_fields'] : array() ),
+			'content'     => $this->sanitize_hash_map( $manifest['content'] ),
 		);
 
 		if ( ! $skip_existing_check ) {
@@ -187,79 +194,6 @@ class Re_Translate_Manifest {
 	}
 
 	/**
-	 * Migrate legacy v0/v1 manifests to the compact v2 `hashes` schema in memory.
-	 *
-	 * Never writes back to the database directly so legacy data remains intact
-	 * until a real translation commit succeeds.
-	 *
-	 * @param array $raw Raw manifest array from post meta.
-	 * @return array{version: int, hashes: array<string, string>}|WP_Error
-	 */
-	public function migrate( array $raw ) {
-		$version = isset( $raw['version'] ) ? (int) $raw['version'] : 0;
-
-		if ( self::SCHEMA_VERSION === $version ) {
-			if ( ! isset( $raw['hashes'] ) || ! is_array( $raw['hashes'] ) ) {
-				return new WP_Error( 'missing_hashes_key', __( 'Translation manifest is missing its hashes map.', 'translatesense' ) );
-			}
-			return array(
-				'version' => self::SCHEMA_VERSION,
-				'hashes'  => $raw['hashes'],
-			);
-		}
-
-		// Legacy v1 shape: ['version' => 1, 'packages' => ['occ_*' => [...]]].
-		// Legacy v0 shape: flat package map or ['packages' => [...]] without version.
-		if ( 1 === $version || 0 === $version ) {
-			$packages = isset( $raw['packages'] ) && is_array( $raw['packages'] ) ? $raw['packages'] : ( 0 === $version ? $raw : null );
-			if ( ! is_array( $packages ) ) {
-				return new WP_Error( 'missing_packages_key', __( 'Legacy translation manifest is missing its packages map.', 'translatesense' ) );
-			}
-
-			$counts = array();
-			$hashes = array();
-
-			foreach ( $packages as $record ) {
-				if ( ! is_array( $record ) ) {
-					continue;
-				}
-				if ( empty( $record['translated'] ) ) {
-					continue;
-				}
-
-				$source_hash = isset( $record['old_hash'] ) && is_string( $record['old_hash'] ) ? strtolower( $record['old_hash'] ) : '';
-				$target_hash = isset( $record['target']['hash'] ) && is_string( $record['target']['hash'] ) ? strtolower( $record['target']['hash'] ) : '';
-
-				if ( ! $this->is_valid_hash( $source_hash ) || ! $this->is_valid_hash( $target_hash ) ) {
-					continue;
-				}
-
-				$key            = self::next_hash_key( $source_hash, $counts );
-				$hashes[ $key ] = $target_hash;
-			}
-
-			return array(
-				'version' => self::SCHEMA_VERSION,
-				'hashes'  => $hashes,
-			);
-		}
-
-		/**
-		 * Allow custom migration paths for future manifest versions.
-		 *
-		 * @param array|WP_Error $result  Default unsupported-version error.
-		 * @param array          $raw     Original raw manifest.
-		 * @param int            $version Detected manifest version.
-		 */
-		return apply_filters(
-			'translatesense_migrate_translation_manifest',
-			new WP_Error( 'unsupported_manifest_version', __( 'Unsupported translation manifest version.', 'translatesense' ) ),
-			$raw,
-			$version
-		);
-	}
-
-	/**
 	 * Validate a source hash associative key (`<sha256>` or `<sha256>_<n>`).
 	 *
 	 * @param mixed $key Candidate key.
@@ -277,6 +211,63 @@ class Re_Translate_Manifest {
 	 */
 	public function is_valid_hash( $hash ): bool {
 		return is_string( $hash ) && 1 === preg_match( '/^[a-f0-9]{64}$/i', $hash );
+	}
+
+	/**
+	 * Validate a meta field path/key string.
+	 *
+	 * @param mixed $key Candidate meta field path.
+	 * @return bool
+	 */
+	public function is_valid_meta_key( $key ): bool {
+		return is_string( $key ) && '' !== trim( $key ) && strlen( $key ) <= 255;
+	}
+
+	/**
+	 * Sanitize a flat `source_hash_key => target_hash` map.
+	 *
+	 * @param array $map            Raw map.
+	 * @param int   $target_post_id Optional post ID for issue logging.
+	 * @return array<string, string>
+	 */
+	private function sanitize_hash_map( array $map, int $target_post_id = 0 ): array {
+		$clean = array();
+		foreach ( $map as $source_key => $target_hash ) {
+			if ( ! $this->is_valid_hash_key( $source_key ) || ! $this->is_valid_hash( $target_hash ) ) {
+				if ( $target_post_id > 0 ) {
+					$this->log_issue( $target_post_id, 'invalid_hash_entry' );
+				}
+				continue;
+			}
+			$clean[ (string) $source_key ] = strtolower( $target_hash );
+		}
+
+		return $clean;
+	}
+
+	/**
+	 * Sanitize a `meta_path => [source_hash => target_hash]` map.
+	 *
+	 * @param array $meta_map       Raw meta_fields map.
+	 * @param int   $target_post_id Optional post ID for issue logging.
+	 * @return array<string, array<string, string>>
+	 */
+	private function sanitize_meta_fields_map( array $meta_map, int $target_post_id = 0 ): array {
+		$clean = array();
+		foreach ( $meta_map as $meta_path => $pairs ) {
+			if ( ! $this->is_valid_meta_key( $meta_path ) || ! is_array( $pairs ) ) {
+				if ( $target_post_id > 0 ) {
+					$this->log_issue( $target_post_id, 'invalid_meta_entry' );
+				}
+				continue;
+			}
+			$sanitized_pairs = $this->sanitize_hash_map( $pairs, $target_post_id );
+			if ( ! empty( $sanitized_pairs ) ) {
+				$clean[ (string) $meta_path ] = $sanitized_pairs;
+			}
+		}
+
+		return $clean;
 	}
 
 	/**

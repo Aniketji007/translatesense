@@ -12,9 +12,12 @@ namespace TranslateSense\Includes\Re_Translate;
 
 use TranslateSense\Includes\Bulk\Bulk_Process;
 use TranslateSense\Includes\Content\Parser\Content_Parser;
+use TranslateSense\Includes\Content\Parser\Custom_Fields\Custom_Field_Parser;
 use TranslateSense\Includes\Database\Hashing_Db;
 use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
+use TranslateSense\Includes\XML\Custom_Field_Rule_Resolver;
+use TranslateSense\Includes\XML\Xml_Engine;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -82,18 +85,24 @@ class Re_Translate_Manager {
 			return $result;
 		}
 
-		$current_items = $this->extract_occurrences( $source_post_id );
-		$current_keys  = $this->build_hash_keys( $current_items );
-		$changed_langs = array();
+		$current_items      = $this->extract_occurrences( $source_post_id );
+		$current_keys       = $this->build_hash_keys( $current_items );
+		$current_title_hash = $this->extract_title_hash( $source_post_id );
+		$current_meta       = $this->extract_meta_fields( $source_post_id );
+		$changed_langs      = array();
 
 		foreach ( $targets as $lang => $target_post_id ) {
 			$manifest = $this->manifest->read( $target_post_id );
-			if ( is_wp_error( $manifest ) || empty( $manifest['hashes'] ) ) {
+			if ( is_wp_error( $manifest ) || ( empty( $manifest['content'] ) && empty( $manifest['title'] ) && empty( $manifest['meta_fields'] ) ) ) {
 				continue;
 			}
 
-			$diff = $this->detector->diff_hashes( $manifest['hashes'], $current_keys );
-			if ( $this->detector->has_actionable_changes( $diff ) ) {
+			$diff        = $this->detector->diff_hashes( $manifest['content'], $current_keys );
+			$has_content = $this->detector->has_actionable_changes( $diff );
+			$has_title   = $this->has_title_changed( $manifest['title'], $current_title_hash );
+			$has_meta    = $this->has_meta_fields_changed( $manifest['meta_fields'], $current_meta );
+
+			if ( $has_content || $has_title || $has_meta ) {
 				$changed_langs[] = $lang;
 			}
 		}
@@ -145,21 +154,10 @@ class Re_Translate_Manager {
 			return;
 		}
 
-		$source_items = $this->extract_occurrences( $source_post_id );
-		$target_items = $this->extract_occurrences( $target_post_id );
-		$collector    = $this->create_collector( $source_post_id, $target_post_id );
+		$collector = $this->create_collector( $source_post_id, $target_post_id );
 
 		try {
-			foreach ( $source_items as $idx => $src ) {
-				$target_item = $target_items[ $idx ] ?? null;
-				$has_target  = is_array( $target_item ) && '' !== (string) ( $target_item['hash'] ?? '' );
-
-				$collector->record_hash_pair(
-					(string) $src['hash'],
-					$has_target ? (string) $target_item['hash'] : '',
-					$has_target
-				);
-			}
+			$this->populate_collector_from_posts( $collector, $source_post_id, $target_post_id );
 
 			$collector->commit_batch(
 				'default',
@@ -171,6 +169,179 @@ class Re_Translate_Manager {
 		} finally {
 			$this->release_collector( $target_post_id );
 		}
+	}
+
+	/**
+	 * Populate a collector from the persisted source and target post occurrences
+	 * so bulk and editor manifests always use identical keys and duplicate suffixes.
+	 *
+	 * @param Re_Translate_Manifest_Collector $collector      Active collector.
+	 * @param int                             $source_post_id Source post ID.
+	 * @param int                             $target_post_id Persisted target post ID.
+	 * @return bool True when both source and target occurrences were extracted and staged.
+	 */
+	public function populate_collector_from_posts(
+		Re_Translate_Manifest_Collector $collector,
+		int $source_post_id,
+		int $target_post_id
+	): bool {
+		if ( $source_post_id <= 0 || $target_post_id <= 0 ) {
+			return false;
+		}
+
+		$source_items = $this->extract_occurrences( $source_post_id );
+		$target_items = $this->extract_occurrences( $target_post_id );
+		$source_title = $this->extract_title_hash( $source_post_id );
+		$target_title = $this->extract_title_hash( $target_post_id );
+		$source_meta  = $this->extract_meta_fields( $source_post_id );
+		$target_meta  = ! empty( $source_meta ) ? $this->extract_meta_fields( $target_post_id ) : array();
+
+		if ( empty( $source_items ) && '' === $source_title && empty( $source_meta ) ) {
+			return false;
+		}
+
+		$collector->reset_batch( 'default' );
+
+		if ( '' !== $source_title ) {
+			$collector->record_title( $source_title, $target_title, '' !== $target_title );
+		}
+
+		foreach ( $source_meta as $meta_path => $src_hash ) {
+			$tgt_hash = $target_meta[ $meta_path ] ?? '';
+			$collector->record_meta_field( $meta_path, $src_hash, $tgt_hash, '' !== $tgt_hash );
+		}
+
+		if ( ! empty( $source_items ) && ! empty( $target_items ) ) {
+			foreach ( $source_items as $idx => $src ) {
+				$target_item = $target_items[ $idx ] ?? null;
+				$has_target  = is_array( $target_item ) && '' !== (string) ( $target_item['hash'] ?? '' );
+
+				$collector->record_hash_pair(
+					(string) $src['hash'],
+					$has_target ? (string) $target_item['hash'] : '',
+					$has_target
+				);
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Extract normalized SHA-256 hash for a post's title.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string SHA-256 digest or empty string when blank/missing.
+	 */
+	public function extract_title_hash( int $post_id ): string {
+		if ( $post_id <= 0 ) {
+			return '';
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post || ! isset( $post->post_title ) ) {
+			return '';
+		}
+
+		$title = (string) $post->post_title;
+		return '' === trim( $title ) ? '' : $this->hash_value( $title );
+	}
+
+	/**
+	 * Extract normalized SHA-256 hashes for translation-supported custom fields
+	 * using the existing Custom_Field_Parser and XML rule resolver.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array<string, string> Map of `meta_path => sha256_hash`.
+	 */
+	public function extract_meta_fields( int $post_id ): array {
+		if (
+			$post_id <= 0
+			|| ! class_exists( Custom_Field_Parser::class )
+			|| ! class_exists( Custom_Field_Rule_Resolver::class )
+			|| ! class_exists( Xml_Engine::class )
+		) {
+			return array();
+		}
+
+		if ( method_exists( Polylang_Bridge::class, 'is_custom_fields_sync_enabled' ) && Polylang_Bridge::is_custom_fields_sync_enabled() ) {
+			return array();
+		}
+
+		$post = get_post( $post_id );
+		if ( ! $post ) {
+			return array();
+		}
+
+		$editor         = Content_Parser::detect_builder( (string) $post->post_content, $post_id );
+		$fields         = Custom_Field_Parser::get_post_fields( $post_id, $editor );
+		$user_rules     = Xml_Engine::get_user_custom_field_rules( $editor );
+		$resolved_rules = Custom_Field_Rule_Resolver::resolve_all_rules( $fields, $user_rules );
+		$strings        = Custom_Field_Parser::extract_strings( $post_id, $fields, $resolved_rules, Custom_Field_Parser::MAX_DEPTH, $user_rules );
+		$hashes         = array();
+
+		foreach ( $strings as $entry ) {
+			if ( ! is_array( $entry ) ) {
+				continue;
+			}
+			$path  = isset( $entry['path'] ) ? (string) $entry['path'] : '';
+			$value = isset( $entry['value'] ) ? (string) $entry['value'] : '';
+			if ( '' === $path || '' === trim( $value ) ) {
+				continue;
+			}
+			$hashes[ $path ] = $this->hash_value( $value );
+		}
+
+		return $hashes;
+	}
+
+	/**
+	 * Check whether the source title hash changed compared against the saved baseline.
+	 *
+	 * @param array<string, string> $baseline_title Saved `source_hash => target_hash` title map.
+	 * @param string                $current_hash   Current source title SHA-256 hash.
+	 * @return bool
+	 */
+	private function has_title_changed( array $baseline_title, string $current_hash ): bool {
+		if ( empty( $baseline_title ) ) {
+			return false;
+		}
+		if ( '' === $current_hash ) {
+			return false;
+		}
+
+		return ! array_key_exists( $current_hash, $baseline_title );
+	}
+
+	/**
+	 * Check whether any translatable meta field was added, modified, or removed.
+	 *
+	 * @param array<string, array<string, string>> $baseline_meta Saved `meta_path => [source_hash => target_hash]` map.
+	 * @param array<string, string>                $current_meta  Current `meta_path => source_hash` map.
+	 * @return bool
+	 */
+	private function has_meta_fields_changed( array $baseline_meta, array $current_meta ): bool {
+		if ( empty( $baseline_meta ) && empty( $current_meta ) ) {
+			return false;
+		}
+
+		if ( empty( $baseline_meta ) ) {
+			return false;
+		}
+
+		foreach ( $current_meta as $path => $cur_hash ) {
+			if ( ! isset( $baseline_meta[ $path ] ) || ! array_key_exists( $cur_hash, $baseline_meta[ $path ] ) ) {
+				return true;
+			}
+		}
+
+		foreach ( $baseline_meta as $path => $unused ) {
+			if ( ! array_key_exists( $path, $current_meta ) ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -337,7 +508,7 @@ class Re_Translate_Manager {
 	): array {
 		if ( null === $hashes ) {
 			$manifest = $this->manifest->read( $target_post_id );
-			$hashes   = ( ! is_wp_error( $manifest ) && isset( $manifest['hashes'] ) ) ? $manifest['hashes'] : array();
+			$hashes   = ( ! is_wp_error( $manifest ) && isset( $manifest['content'] ) ) ? $manifest['content'] : array();
 		}
 
 		$expected = array_key_exists( $source_hash_key, $hashes ) ? (string) $hashes[ $source_hash_key ] : null;
@@ -362,14 +533,17 @@ class Re_Translate_Manager {
 	 */
 	public function filter_changed_strings( int $target_post_id, array $strings, string $target_lang = '', int $source_post_id = 0 ): array {
 		$manifest = $this->manifest->read( $target_post_id );
-		if ( is_wp_error( $manifest ) || empty( $manifest['hashes'] ) ) {
+		if ( is_wp_error( $manifest ) || ( empty( $manifest['content'] ) && empty( $manifest['title'] ) && empty( $manifest['meta_fields'] ) ) ) {
 			return array(
 				'strings'      => $strings,
 				'has_manifest' => false,
 			);
 		}
 
-		$baseline_hashes = $manifest['hashes'];
+		$baseline_hashes = $manifest['content'];
+		$baseline_title  = $manifest['title'];
+		$baseline_meta   = $manifest['meta_fields'];
+		$target_meta     = null; // Lazily loaded only if needed for custom field target verification.
 		$lang            = '' !== $target_lang ? $target_lang : (string) Polylang_Bridge::get_post_language( $target_post_id );
 		if ( $source_post_id <= 0 ) {
 			$source_post_id = absint( get_post_meta( $target_post_id, '_translatesense_source_id', true ) );
@@ -456,7 +630,81 @@ class Re_Translate_Manager {
 				continue;
 			}
 
-			if ( in_array( $name, array( 'post_title', 'post_excerpt' ), true ) || 0 === strpos( $name, 'custom_field' ) ) {
+			if ( 'post_title' === $name ) {
+				$cur_hash = $this->hash_value( $value );
+				if ( ! empty( $baseline_title ) ) {
+					if ( ! array_key_exists( $cur_hash, $baseline_title ) ) {
+						$expected_t          = (string) reset( $baseline_title );
+						$actual_t            = $this->extract_title_hash( $target_post_id );
+						$item['change_type'] = 'update';
+						$item['source_hash'] = $cur_hash;
+						if ( '' !== $expected_t && '' !== $actual_t ) {
+							$matched                     = hash_equals( strtolower( $expected_t ), $actual_t );
+							$item['target_verification'] = $matched ? 'match' : 'conflict';
+							if ( ! $matched ) {
+								$item['target_conflict'] = true;
+							}
+						} else {
+							$item['target_verification'] = 'unverified';
+						}
+						$changed_meta[ $idx ] = $item;
+					}
+					continue;
+				}
+				// Title hash not recorded yet: fall back to cache check.
+				$cached = ( '' !== $lang && class_exists( Hashing_Db::class ) )
+					? Hashing_Db::get_cached_translation( md5( $value ), $lang )
+					: null;
+				if ( null === $cached || '' === trim( $cached ) ) {
+					$item['change_type']  = 'update';
+					$changed_meta[ $idx ] = $item;
+				}
+				continue;
+			}
+
+			if ( 0 === strpos( $name, 'custom_field' ) ) {
+				$meta_key = isset( $item['key'] ) ? (string) $item['key'] : '';
+				$cur_hash = $this->hash_value( $value );
+				if ( ! empty( $baseline_meta ) && '' !== $meta_key ) {
+					if ( isset( $baseline_meta[ $meta_key ] ) ) {
+						if ( ! array_key_exists( $cur_hash, $baseline_meta[ $meta_key ] ) ) {
+							if ( null === $target_meta ) {
+								$target_meta = $this->extract_meta_fields( $target_post_id );
+							}
+							$expected_t          = (string) reset( $baseline_meta[ $meta_key ] );
+							$actual_t            = $target_meta[ $meta_key ] ?? '';
+							$item['change_type'] = 'update';
+							$item['source_hash'] = $cur_hash;
+							if ( '' !== $expected_t && '' !== $actual_t ) {
+								$matched                     = hash_equals( strtolower( $expected_t ), $actual_t );
+								$item['target_verification'] = $matched ? 'match' : 'conflict';
+								if ( ! $matched ) {
+									$item['target_conflict'] = true;
+								}
+							} else {
+								$item['target_verification'] = 'unverified';
+							}
+							$changed_meta[ $idx ] = $item;
+						}
+					} else {
+						$item['change_type']  = 'insert';
+						$item['source_hash']  = $cur_hash;
+						$changed_meta[ $idx ] = $item;
+					}
+					continue;
+				}
+				// Meta field hashes not recorded yet: fall back to cache check.
+				$cached = ( '' !== $lang && class_exists( Hashing_Db::class ) )
+					? Hashing_Db::get_cached_translation( md5( $value ), $lang )
+					: null;
+				if ( null === $cached || '' === trim( $cached ) ) {
+					$item['change_type']  = 'update';
+					$changed_meta[ $idx ] = $item;
+				}
+				continue;
+			}
+
+			if ( 'post_excerpt' === $name ) {
 				$cached = ( '' !== $lang && class_exists( Hashing_Db::class ) )
 					? Hashing_Db::get_cached_translation( md5( $value ), $lang )
 					: null;
@@ -896,7 +1144,7 @@ class Re_Translate_Manager {
 	 */
 	public function has_pending_changes( int $target_post_id ): bool {
 		$manifest = $this->manifest->read( $target_post_id );
-		if ( is_wp_error( $manifest ) || empty( $manifest['hashes'] ) ) {
+		if ( is_wp_error( $manifest ) || ( empty( $manifest['content'] ) && empty( $manifest['title'] ) && empty( $manifest['meta_fields'] ) ) ) {
 			return false;
 		}
 
@@ -917,9 +1165,17 @@ class Re_Translate_Manager {
 		}
 
 		$current_keys = $this->build_hash_keys( $this->extract_occurrences( $source_post_id ) );
-		$diff         = $this->detector->diff_hashes( $manifest['hashes'], $current_keys );
+		$diff         = $this->detector->diff_hashes( $manifest['content'], $current_keys );
 
-		return $this->detector->has_actionable_changes( $diff );
+		if ( $this->detector->has_actionable_changes( $diff ) ) {
+			return true;
+		}
+
+		if ( $this->has_title_changed( $manifest['title'], $this->extract_title_hash( $source_post_id ) ) ) {
+			return true;
+		}
+
+		return $this->has_meta_fields_changed( $manifest['meta_fields'], $this->extract_meta_fields( $source_post_id ) );
 	}
 
 	/**

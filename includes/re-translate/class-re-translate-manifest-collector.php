@@ -60,16 +60,16 @@ class Re_Translate_Manifest_Collector {
 	private $manager;
 
 	/**
-	 * Working copy of the target v2 manifest.
+	 * Working copy of the target manifest.
 	 *
-	 * @var array{version: int, hashes: array<string, string>}
+	 * @var array{version: int, title: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
 	 */
 	private $manifest;
 
 	/**
-	 * Originally loaded v2 manifest for optimistic concurrency merge.
+	 * Originally loaded manifest for optimistic concurrency merge.
 	 *
-	 * @var array{version: int, hashes: array<string, string>}
+	 * @var array{version: int, title: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
 	 */
 	private $loaded_manifest;
 
@@ -102,11 +102,25 @@ class Re_Translate_Manifest_Collector {
 	private $source_counts = array();
 
 	/**
-	 * Staged (uncommitted) entries keyed by batch key.
+	 * Staged (uncommitted) content entries keyed by batch key.
 	 *
 	 * @var array<string, array<int, array{source_key: string, target_hash: string, resolved: bool}>>
 	 */
 	private $staged = array();
+
+	/**
+	 * Staged (uncommitted) title hash entries keyed by batch key.
+	 *
+	 * @var array<string, array{source_hash: string, target_hash: string, resolved: bool}>
+	 */
+	private $staged_title = array();
+
+	/**
+	 * Staged (uncommitted) meta field hash entries keyed by batch key then meta path.
+	 *
+	 * @var array<string, array<string, array{source_hash: string, target_hash: string, resolved: bool}>>
+	 */
+	private $staged_meta = array();
 
 	/**
 	 * Telemetry counters.
@@ -301,17 +315,101 @@ class Re_Translate_Manifest_Collector {
 			return;
 		}
 
-		$source_key = Re_Translate_Manifest::next_hash_key( $source_hash, $this->source_counts );
-		$target_val = ( $resolved && $this->manifest_store->is_valid_hash( $target_hash ) ) ? strtolower( $target_hash ) : '';
-		$batch_key  = '' !== $batch_key ? $batch_key : 'default';
+		$is_resolved = $resolved && $this->manifest_store->is_valid_hash( $target_hash );
+		$target_val  = $is_resolved ? strtolower( $target_hash ) : '';
+		$batch_key   = '' !== $batch_key ? $batch_key : 'default';
+
+		if ( $is_resolved ) {
+			$source_key = Re_Translate_Manifest::next_hash_key( $source_hash, $this->source_counts );
+		} else {
+			// Do not burn duplicate suffix slots on unresolved calls that have no
+			// prior committed target hash (prevents shifted _5/_6/_7 keys).
+			$seen       = $this->source_counts[ $source_hash ] ?? 0;
+			$source_key = 0 === $seen ? $source_hash : $source_hash . '_' . ( $seen - 1 );
+			if ( ! isset( $this->manifest['content'][ $source_key ] ) ) {
+				return;
+			}
+			$this->source_counts[ $source_hash ] = $seen + 1;
+		}
 
 		$this->staged[ $batch_key ][] = array(
 			'source_key'  => $source_key,
 			'target_hash' => $target_val,
-			'resolved'    => $resolved && '' !== $target_val,
+			'resolved'    => $is_resolved,
 		);
 
 		++$this->packages_recorded;
+	}
+
+	/**
+	 * Stage the post title `source_hash => target_hash` pair in memory.
+	 *
+	 * @param string $source_hash Normalized SHA-256 source title hash.
+	 * @param string $target_hash Normalized SHA-256 target title hash.
+	 * @param bool   $resolved    True when target title exists/resolved.
+	 * @param string $batch_key   Checkpoint batch identifier.
+	 */
+	public function record_title(
+		string $source_hash,
+		string $target_hash,
+		bool $resolved = true,
+		string $batch_key = 'default'
+	): void {
+		$source_hash = strtolower( $source_hash );
+		if ( ! $this->manifest_store->is_valid_hash( $source_hash ) ) {
+			return;
+		}
+
+		$is_resolved = $resolved && $this->manifest_store->is_valid_hash( $target_hash );
+		$batch_key   = '' !== $batch_key ? $batch_key : 'default';
+
+		$this->staged_title[ $batch_key ] = array(
+			'source_hash' => $source_hash,
+			'target_hash' => $is_resolved ? strtolower( $target_hash ) : '',
+			'resolved'    => $is_resolved,
+		);
+	}
+
+	/**
+	 * Stage a translatable meta field `meta_path => [source_hash => target_hash]` pair in memory.
+	 *
+	 * @param string $meta_path   Custom field meta key or ACF field path.
+	 * @param string $source_hash Normalized SHA-256 source field value hash.
+	 * @param string $target_hash Normalized SHA-256 target field value hash.
+	 * @param bool   $resolved    True when target value exists/resolved.
+	 * @param string $batch_key   Checkpoint batch identifier.
+	 */
+	public function record_meta_field(
+		string $meta_path,
+		string $source_hash,
+		string $target_hash,
+		bool $resolved = true,
+		string $batch_key = 'default'
+	): void {
+		$source_hash = strtolower( $source_hash );
+		if ( ! $this->manifest_store->is_valid_meta_key( $meta_path ) || ! $this->manifest_store->is_valid_hash( $source_hash ) ) {
+			return;
+		}
+
+		$is_resolved = $resolved && $this->manifest_store->is_valid_hash( $target_hash );
+		$batch_key   = '' !== $batch_key ? $batch_key : 'default';
+
+		$this->staged_meta[ $batch_key ][ $meta_path ] = array(
+			'source_hash' => $source_hash,
+			'target_hash' => $is_resolved ? strtolower( $target_hash ) : '',
+			'resolved'    => $is_resolved,
+		);
+	}
+
+	/**
+	 * Clear staged entries and duplicate suffix counters for a fresh pass.
+	 *
+	 * @param string $batch_key Checkpoint batch identifier.
+	 */
+	public function reset_batch( string $batch_key = 'default' ): void {
+		$batch_key = '' !== $batch_key ? $batch_key : 'default';
+		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_meta[ $batch_key ] );
+		$this->source_counts = array();
 	}
 
 	/**
@@ -320,7 +418,7 @@ class Re_Translate_Manifest_Collector {
 	 * @param string $batch_key Checkpoint batch identifier.
 	 */
 	public function rollback_batch( string $batch_key = 'default' ): void {
-		unset( $this->staged[ $batch_key ] );
+		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_meta[ $batch_key ] );
 	}
 
 	/**
@@ -330,7 +428,9 @@ class Re_Translate_Manifest_Collector {
 	 * @return bool
 	 */
 	public function has_staged( string $batch_key = 'default' ): bool {
-		return ! empty( $this->staged[ $batch_key ] );
+		return ! empty( $this->staged[ $batch_key ] )
+			|| ! empty( $this->staged_title[ $batch_key ] )
+			|| ! empty( $this->staged_meta[ $batch_key ] );
 	}
 
 	/**
@@ -359,7 +459,9 @@ class Re_Translate_Manifest_Collector {
 		$check_source   = ! array_key_exists( 'check_source', $options ) || ! empty( $options['check_source'] );
 
 		$staged_items = $this->staged[ $batch_key ] ?? array();
-		if ( empty( $staged_items ) && ! $is_full_commit ) {
+		$staged_title = $this->staged_title[ $batch_key ] ?? null;
+		$staged_meta  = $this->staged_meta[ $batch_key ] ?? array();
+		if ( empty( $staged_items ) && null === $staged_title && empty( $staged_meta ) && ! $is_full_commit ) {
 			return true;
 		}
 
@@ -367,30 +469,52 @@ class Re_Translate_Manifest_Collector {
 		if ( $check_source && $this->source_post_id > 0 && '' !== $this->source_fingerprint ) {
 			$current_fp = $this->manager->capture_source_fingerprint( $this->source_post_id );
 			if ( '' !== $current_fp && ! hash_equals( $this->source_fingerprint, $current_fp ) ) {
-				unset( $this->staged[ $batch_key ] );
+				unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_meta[ $batch_key ] );
 				return new WP_Error( 'stale_source_post', __( 'Source post changed during translation; skipping stale manifest commit.', 'translatesense' ) );
 			}
 		}
 
-		$touched     = array();
-		$next_hashes = $is_full_commit ? array() : $this->manifest['hashes'];
+		$touched_content = array();
+		$next_content    = $is_full_commit ? array() : $this->manifest['content'];
 
 		foreach ( $staged_items as $item ) {
-			$key             = $item['source_key'];
-			$touched[ $key ] = true;
+			$key                     = $item['source_key'];
+			$touched_content[ $key ] = true;
 
 			if ( $item['resolved'] ) {
-				$next_hashes[ $key ] = $item['target_hash'];
-			} elseif ( isset( $this->manifest['hashes'][ $key ] ) ) {
+				$next_content[ $key ] = $item['target_hash'];
+			} elseif ( isset( $this->manifest['content'][ $key ] ) ) {
 				// Failed/unresolved entry: preserve previous valid target hash.
-				$next_hashes[ $key ] = $this->manifest['hashes'][ $key ];
+				$next_content[ $key ] = $this->manifest['content'][ $key ];
+			}
+		}
+
+		$touched_title = false;
+		$next_title    = $this->manifest['title'];
+		if ( null !== $staged_title ) {
+			$touched_title = true;
+			if ( $staged_title['resolved'] ) {
+				$next_title = array( $staged_title['source_hash'] => $staged_title['target_hash'] );
+			}
+		}
+
+		$touched_meta = array();
+		$next_meta    = $is_full_commit ? array() : $this->manifest['meta_fields'];
+		foreach ( $staged_meta as $meta_path => $entry ) {
+			$touched_meta[ $meta_path ] = true;
+			if ( $entry['resolved'] ) {
+				$next_meta[ $meta_path ] = array( $entry['source_hash'] => $entry['target_hash'] );
+			} elseif ( isset( $this->manifest['meta_fields'][ $meta_path ] ) ) {
+				$next_meta[ $meta_path ] = $this->manifest['meta_fields'][ $meta_path ];
 			}
 		}
 
 		$next_manifest = $this->normalize_manifest_array(
 			array(
-				'version' => Re_Translate_Manifest::SCHEMA_VERSION,
-				'hashes'  => $next_hashes,
+				'version'     => Re_Translate_Manifest::SCHEMA_VERSION,
+				'title'       => $next_title,
+				'meta_fields' => $next_meta,
+				'content'     => $next_content,
 			)
 		);
 
@@ -411,7 +535,9 @@ class Re_Translate_Manifest_Collector {
 					$this->loaded_manifest,
 					$db_manifest,
 					$next_manifest,
-					$touched
+					$touched_content,
+					$touched_title,
+					$touched_meta
 				);
 				$next_manifest = $this->normalize_manifest_array( $next_manifest );
 			}
@@ -431,7 +557,7 @@ class Re_Translate_Manifest_Collector {
 		$this->manifest        = $next_manifest;
 		$this->loaded_manifest = $next_manifest;
 		$this->loaded_hash     = $next_hash;
-		unset( $this->staged[ $batch_key ] );
+		unset( $this->staged[ $batch_key ], $this->staged_title[ $batch_key ], $this->staged_meta[ $batch_key ] );
 
 		return true;
 	}
@@ -454,65 +580,128 @@ class Re_Translate_Manifest_Collector {
 	 * Merge proposed hash mappings onto a concurrently modified DB manifest without
 	 * clobbering keys updated by another job after load.
 	 *
-	 * @param array $loaded   Manifest originally loaded by this collector.
-	 * @param array $db       Current manifest read from DB.
-	 * @param array $proposed Proposed manifest computed by this collector.
-	 * @param array $touched  Source hash keys touched by this commit.
+	 * @param array $loaded          Manifest originally loaded by this collector.
+	 * @param array $db              Current manifest read from DB.
+	 * @param array $proposed        Proposed manifest computed by this collector.
+	 * @param array $touched_content Source hash keys touched in `content`.
+	 * @param bool  $touched_title   Whether `title` was updated by this commit.
+	 * @param array $touched_meta    Meta field paths touched in `meta_fields`.
 	 * @return array
 	 */
-	private function merge_concurrent_manifest( array $loaded, array $db, array $proposed, array $touched ): array {
-		$merged_hashes = $db['hashes'];
-
-		foreach ( $touched as $key => $unused ) {
-			$loaded_val = $loaded['hashes'][ $key ] ?? null;
-			$db_val     = $db['hashes'][ $key ] ?? null;
+	private function merge_concurrent_manifest(
+		array $loaded,
+		array $db,
+		array $proposed,
+		array $touched_content,
+		bool $touched_title,
+		array $touched_meta
+	): array {
+		$merged_content = $db['content'];
+		foreach ( $touched_content as $key => $unused ) {
+			$loaded_val = $loaded['content'][ $key ] ?? null;
+			$db_val     = $db['content'][ $key ] ?? null;
 
 			if ( $loaded_val === $db_val ) {
-				if ( isset( $proposed['hashes'][ $key ] ) ) {
-					$merged_hashes[ $key ] = $proposed['hashes'][ $key ];
+				if ( isset( $proposed['content'][ $key ] ) ) {
+					$merged_content[ $key ] = $proposed['content'][ $key ];
 				} else {
-					unset( $merged_hashes[ $key ] );
+					unset( $merged_content[ $key ] );
+				}
+			}
+		}
+
+		$merged_title = $db['title'];
+		if ( $touched_title && $loaded['title'] === $db['title'] ) {
+			$merged_title = $proposed['title'];
+		}
+
+		$merged_meta = $db['meta_fields'];
+		foreach ( $touched_meta as $meta_path => $unused ) {
+			$loaded_val = $loaded['meta_fields'][ $meta_path ] ?? null;
+			$db_val     = $db['meta_fields'][ $meta_path ] ?? null;
+
+			if ( $loaded_val === $db_val ) {
+				if ( isset( $proposed['meta_fields'][ $meta_path ] ) ) {
+					$merged_meta[ $meta_path ] = $proposed['meta_fields'][ $meta_path ];
+				} else {
+					unset( $merged_meta[ $meta_path ] );
 				}
 			}
 		}
 
 		return array(
-			'version' => Re_Translate_Manifest::SCHEMA_VERSION,
-			'hashes'  => $merged_hashes,
+			'version'     => Re_Translate_Manifest::SCHEMA_VERSION,
+			'title'       => $merged_title,
+			'meta_fields' => $merged_meta,
+			'content'     => $merged_content,
 		);
 	}
 
 	/**
-	 * Normalize a v2 manifest preserving insertion/document order.
+	 * Normalize a manifest preserving insertion/document order.
 	 *
 	 * @param array $manifest Manifest array.
-	 * @return array{version: int, hashes: array<string, string>}
+	 * @return array{version: int, title: array<string, string>, meta_fields: array<string, array<string, string>>, content: array<string, string>}
 	 */
 	private function normalize_manifest_array( array $manifest ): array {
-		$clean  = array();
-		$hashes = isset( $manifest['hashes'] ) && is_array( $manifest['hashes'] ) ? $manifest['hashes'] : array();
-
-		foreach ( $hashes as $key => $val ) {
+		$clean_content = array();
+		$content       = isset( $manifest['content'] ) && is_array( $manifest['content'] ) ? $manifest['content'] : array();
+		foreach ( $content as $key => $val ) {
 			if ( $this->manifest_store->is_valid_hash_key( $key ) && $this->manifest_store->is_valid_hash( $val ) ) {
-				$clean[ (string) $key ] = strtolower( $val );
+				$clean_content[ (string) $key ] = strtolower( $val );
+			}
+		}
+
+		$clean_title = array();
+		$title       = isset( $manifest['title'] ) && is_array( $manifest['title'] ) ? $manifest['title'] : array();
+		foreach ( $title as $key => $val ) {
+			if ( $this->manifest_store->is_valid_hash_key( $key ) && $this->manifest_store->is_valid_hash( $val ) ) {
+				$clean_title[ (string) $key ] = strtolower( $val );
+			}
+		}
+
+		$clean_meta = array();
+		$meta       = isset( $manifest['meta_fields'] ) && is_array( $manifest['meta_fields'] ) ? $manifest['meta_fields'] : array();
+		foreach ( $meta as $meta_path => $pairs ) {
+			if ( ! $this->manifest_store->is_valid_meta_key( $meta_path ) || ! is_array( $pairs ) ) {
+				continue;
+			}
+			foreach ( $pairs as $key => $val ) {
+				if ( $this->manifest_store->is_valid_hash_key( $key ) && $this->manifest_store->is_valid_hash( $val ) ) {
+					$clean_meta[ (string) $meta_path ][ (string) $key ] = strtolower( $val );
+				}
 			}
 		}
 
 		return array(
-			'version' => Re_Translate_Manifest::SCHEMA_VERSION,
-			'hashes'  => $clean,
+			'version'     => Re_Translate_Manifest::SCHEMA_VERSION,
+			'title'       => $clean_title,
+			'meta_fields' => $clean_meta,
+			'content'     => $clean_content,
 		);
 	}
 
 	/**
-	 * Compute an order-independent SHA-256 signature of a v2 manifest.
+	 * Compute an order-independent SHA-256 signature of a manifest.
 	 *
 	 * @param array $data Manifest array to hash.
 	 * @return string
 	 */
 	private function hash_structure( array $data ): string {
-		if ( isset( $data['hashes'] ) && is_array( $data['hashes'] ) ) {
-			ksort( $data['hashes'] );
+		if ( isset( $data['title'] ) && is_array( $data['title'] ) ) {
+			ksort( $data['title'] );
+		}
+		if ( isset( $data['meta_fields'] ) && is_array( $data['meta_fields'] ) ) {
+			ksort( $data['meta_fields'] );
+			foreach ( $data['meta_fields'] as &$pairs ) {
+				if ( is_array( $pairs ) ) {
+					ksort( $pairs );
+				}
+			}
+			unset( $pairs );
+		}
+		if ( isset( $data['content'] ) && is_array( $data['content'] ) ) {
+			ksort( $data['content'] );
 		}
 
 		$encoded = function_exists( 'wp_json_encode' )
