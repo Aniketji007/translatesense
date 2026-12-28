@@ -2,4 +2,6 @@ node_modules/
 *.map
 /vendor/*
 !/vendor/woocommerce/
+*.md
+!README.md
 composer.lock
