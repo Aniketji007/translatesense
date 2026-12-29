@@ -53,6 +53,20 @@ class Re_Translate_Manifest {
 	public const SCHEMA_VERSION = 1;
 
 	/**
+	 * Manifest inspection state constants.
+	 */
+	public const STATE_MISSING = 'missing';
+	public const STATE_INVALID = 'invalid';
+	public const STATE_VALID   = 'valid';
+
+	/**
+	 * Per-request deduplication map so each `(post_id, reason)` logs at most once.
+	 *
+	 * @var array<string, bool>
+	 */
+	private static $logged_issues = array();
+
+	/**
 	 * Return an empty valid manifest structure.
 	 *
 	 * @return array{version: int, title: string, excerpt: string, post_name: string, meta_fields: array<string, string>, content: array<string, string>}
@@ -105,6 +119,82 @@ class Re_Translate_Manifest {
 	}
 
 	/**
+	 * Inspect manifest meta-key existence separately from its stored value.
+	 *
+	 * Distinguishes between:
+	 * 1. `missing`: meta key does not exist (zero `get_post_meta()` reads).
+	 * 2. `invalid`: meta key exists but value is empty, corrupt, wrong version, or has no tracked entries.
+	 * 3. `valid`: meta key exists and contains a valid manifest with tracked entries.
+	 *
+	 * @param int $target_post_id Translated post ID.
+	 * @return array{state: string, manifest: array|null, error: WP_Error|null}
+	 */
+	public function inspect( int $target_post_id ): array {
+		if ( $target_post_id <= 0 ) {
+			return array(
+				'state'    => self::STATE_INVALID,
+				'manifest' => null,
+				'error'    => new WP_Error( 'invalid_target_post_id', __( 'Invalid target post ID for manifest lookup.', 'translatesense' ) ),
+			);
+		}
+
+		if ( ! metadata_exists( 'post', $target_post_id, self::META_KEY ) ) {
+			return array(
+				'state'    => self::STATE_MISSING,
+				'manifest' => null,
+				'error'    => null,
+			);
+		}
+
+		$raw = get_post_meta( $target_post_id, self::META_KEY, true );
+		if ( '' === $raw || null === $raw ) {
+			$this->log_issue( $target_post_id, 'manifest_empty' );
+			return array(
+				'state'    => self::STATE_INVALID,
+				'manifest' => null,
+				'error'    => new WP_Error( 'empty_manifest', __( 'Translation manifest exists but is empty.', 'translatesense' ) ),
+			);
+		}
+
+		$validated = $this->validate_raw_manifest( $raw, $target_post_id );
+		if ( is_wp_error( $validated ) ) {
+			return array(
+				'state'    => self::STATE_INVALID,
+				'manifest' => null,
+				'error'    => $validated,
+			);
+		}
+
+		if ( ! $this->has_tracked_entries( $validated ) ) {
+			return array(
+				'state'    => self::STATE_INVALID,
+				'manifest' => null,
+				'error'    => new WP_Error( 'empty_manifest', __( 'Translation manifest contains no tracked entries.', 'translatesense' ) ),
+			);
+		}
+
+		return array(
+			'state'    => self::STATE_VALID,
+			'manifest' => $validated,
+			'error'    => null,
+		);
+	}
+
+	/**
+	 * Whether a validated manifest contains at least one tracked hash entry.
+	 *
+	 * @param array $manifest Validated manifest array.
+	 * @return bool
+	 */
+	public function has_tracked_entries( array $manifest ): bool {
+		return ! empty( $manifest['content'] )
+			|| '' !== (string) ( $manifest['title'] ?? '' )
+			|| '' !== (string) ( $manifest['excerpt'] ?? '' )
+			|| '' !== (string) ( $manifest['post_name'] ?? '' )
+			|| ! empty( $manifest['meta_fields'] );
+	}
+
+	/**
 	 * Read and validate the manifest stored on a target post.
 	 *
 	 * @param int $target_post_id Translated post ID.
@@ -124,6 +214,17 @@ class Re_Translate_Manifest {
 			return $this->empty_manifest();
 		}
 
+		return $this->validate_raw_manifest( $raw, $target_post_id );
+	}
+
+	/**
+	 * Validate and sanitize a raw manifest value read from post meta.
+	 *
+	 * @param mixed $raw            Raw post meta value.
+	 * @param int   $target_post_id Translated post ID.
+	 * @return array{version: int, title: string, excerpt: string, post_name: string, meta_fields: array<string, string>, content: array<string, string>}|WP_Error
+	 */
+	private function validate_raw_manifest( $raw, int $target_post_id ) {
 		if ( ! is_array( $raw ) ) {
 			$this->log_issue( $target_post_id, 'manifest_not_array' );
 			return new WP_Error( 'corrupted_manifest', __( 'Translation manifest is corrupted and requires a rebuild.', 'translatesense' ) );
@@ -139,11 +240,11 @@ class Re_Translate_Manifest {
 			return new WP_Error( 'missing_content_key', __( 'Translation manifest is missing its content map.', 'translatesense' ) );
 		}
 
-		$valid_title     = $this->sanitize_single_hash( $raw['title'] ?? '', $target_post_id );
-		$valid_excerpt   = $this->sanitize_single_hash( $raw['excerpt'] ?? '', $target_post_id );
-		$valid_post_name = $this->sanitize_single_hash( $raw['post_name'] ?? '', $target_post_id );
-		$valid_meta      = $this->sanitize_meta_fields_map( isset( $raw['meta_fields'] ) && is_array( $raw['meta_fields'] ) ? $raw['meta_fields'] : array(), $target_post_id );
-		$valid_body      = $this->sanitize_hash_map( $raw['content'], $target_post_id );
+		$valid_title     = array_key_exists( 'title', $raw ) ? $this->sanitize_single_hash( $raw['title'], $target_post_id ) : '';
+		$valid_excerpt   = array_key_exists( 'excerpt', $raw ) ? $this->sanitize_single_hash( $raw['excerpt'], $target_post_id ) : '';
+		$valid_post_name = array_key_exists( 'post_name', $raw ) ? $this->sanitize_single_hash( $raw['post_name'], $target_post_id ) : '';
+		$valid_meta      = ( isset( $raw['meta_fields'] ) && is_array( $raw['meta_fields'] ) ) ? $this->sanitize_meta_fields_map( $raw['meta_fields'], $target_post_id ) : array();
+		$valid_body      = ! empty( $raw['content'] ) ? $this->sanitize_hash_map( $raw['content'], $target_post_id ) : array();
 
 		$result = array(
 			'version'     => self::SCHEMA_VERSION,
@@ -313,15 +414,19 @@ class Re_Translate_Manifest {
 	 * @return array<string, string>
 	 */
 	private function sanitize_hash_map( array $map, int $target_post_id = 0 ): array {
-		$clean = array();
+		$clean         = array();
+		$invalid_count = 0;
+
 		foreach ( $map as $source_key => $target_hash ) {
 			if ( ! $this->is_valid_hash_key( $source_key ) || ! $this->is_valid_hash( $target_hash ) ) {
-				if ( $target_post_id > 0 ) {
-					$this->log_issue( $target_post_id, 'invalid_hash_entry' );
-				}
+				++$invalid_count;
 				continue;
 			}
 			$clean[ (string) $source_key ] = strtolower( $target_hash );
+		}
+
+		if ( $invalid_count > 0 && $target_post_id > 0 ) {
+			$this->log_issue( $target_post_id, 'invalid_hash_entry', $invalid_count );
 		}
 
 		return $clean;
@@ -356,33 +461,46 @@ class Re_Translate_Manifest {
 	 * @return array<string, string>
 	 */
 	private function sanitize_meta_fields_map( array $meta_map, int $target_post_id = 0 ): array {
-		$clean = array();
+		$clean         = array();
+		$invalid_count = 0;
+
 		foreach ( $meta_map as $meta_path => $source_hash ) {
 			if ( ! $this->is_valid_meta_key( $meta_path ) || ! $this->is_valid_hash( $source_hash ) ) {
-				if ( $target_post_id > 0 ) {
-					$this->log_issue( $target_post_id, 'invalid_meta_entry' );
-				}
+				++$invalid_count;
 				continue;
 			}
 			$clean[ (string) $meta_path ] = strtolower( $source_hash );
+		}
+
+		if ( $invalid_count > 0 && $target_post_id > 0 ) {
+			$this->log_issue( $target_post_id, 'invalid_meta_entry', $invalid_count );
 		}
 
 		return $clean;
 	}
 
 	/**
-	 * Log manifest validation or migration issues without leaking post content.
+	 * Log manifest validation issues at most once per `(post_id, reason)` per request.
 	 *
 	 * @param int    $target_post_id Target post ID.
 	 * @param string $reason         Short reason code.
+	 * @param int    $count          Optional count of invalid entries skipped.
 	 */
-	private function log_issue( int $target_post_id, string $reason ): void {
+	private function log_issue( int $target_post_id, string $reason, int $count = 0 ): void {
+		$key = $target_post_id . ':' . $reason;
+		if ( isset( self::$logged_issues[ $key ] ) ) {
+			return;
+		}
+		self::$logged_issues[ $key ] = true;
+
 		if ( defined( 'WP_DEBUG' ) && WP_DEBUG && defined( 'WP_DEBUG_LOG' ) && WP_DEBUG_LOG ) {
+			$suffix = $count > 1 ? sprintf( ' (%d skipped)', $count ) : '';
 			error_log( // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
 				sprintf(
-					'TranslateSense re-translate manifest issue on post %d: %s',
+					'TranslateSense re-translate manifest issue on post %d: %s%s',
 					$target_post_id,
-					sanitize_text_field( $reason )
+					sanitize_text_field( $reason ),
+					$suffix
 				)
 			);
 		}

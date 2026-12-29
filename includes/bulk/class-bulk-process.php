@@ -21,8 +21,6 @@ use TranslateSense\Includes\Admin\Editor_Integration;
 use TranslateSense\Includes\Content\Parser\Dom_Filter;
 use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Re_Translate\Re_Translate;
-use TranslateSense\Includes\Re_Translate\Re_Translate_Change_Detector;
-use TranslateSense\Includes\Re_Translate\Re_Translate_Manifest;
 
 use WP_Error;
 
@@ -62,96 +60,30 @@ class Bulk_Process {
 	}
 
 	/**
-	 * Compute outdated translation breakdown for an existing target post using the
-	 * unmodified Re_Translate API (`Re_Translate_Manifest`, `Re_Translate_Change_Detector`,
-	 * and `Re_Translate_Manager`).
+	 * Read outdated change details from target post meta cache, lazily computing
+	 * and caching `_translatesense_outdated_changes` on miss (only for targets
+	 * with `_translatesense_translated` meta and a valid manifest).
 	 *
-	 * @param int $source_post_id Source post ID.
 	 * @param int $target_post_id Existing translated target post ID.
+	 * @param int $source_post_id Optional source post ID.
 	 * @return array{is_outdated: bool, total: int, modified: int, added: int, removed: int, title: int, excerpt: int, post_name: int, meta_fields: int}
 	 */
-	private static function get_outdated_details( int $source_post_id, int $target_post_id ): array {
-		$empty = array(
-			'is_outdated' => false,
-			'total'       => 0,
-			'modified'    => 0,
-			'added'       => 0,
-			'removed'     => 0,
-			'title'       => 0,
-			'excerpt'     => 0,
-			'post_name'   => 0,
-			'meta_fields' => 0,
-		);
-
-		if (
-			$source_post_id <= 0
-			|| $target_post_id <= 0
-			|| ! class_exists( Re_Translate::class )
-			|| ! class_exists( Re_Translate_Manifest::class )
-			|| ! class_exists( Re_Translate_Change_Detector::class )
-			|| ! metadata_exists( 'post', $target_post_id, Re_Translate_Manifest::META_KEY )
-		) {
-			return $empty;
+	private static function get_outdated_details( int $target_post_id, int $source_post_id = 0 ): array {
+		if ( $target_post_id <= 0 || ! class_exists( Re_Translate::class ) ) {
+			return array(
+				'is_outdated' => false,
+				'total'       => 0,
+				'modified'    => 0,
+				'added'       => 0,
+				'removed'     => 0,
+				'title'       => 0,
+				'excerpt'     => 0,
+				'post_name'   => 0,
+				'meta_fields' => 0,
+			);
 		}
 
-		$manifest_store = new Re_Translate_Manifest();
-		$manifest       = $manifest_store->read( $target_post_id );
-		if (
-			is_wp_error( $manifest )
-			|| ( empty( $manifest['content'] ) && '' === $manifest['title'] && '' === $manifest['excerpt'] && '' === $manifest['post_name'] && empty( $manifest['meta_fields'] ) )
-		) {
-			return $empty;
-		}
-
-		$manager  = Re_Translate::manager();
-		$detector = new Re_Translate_Change_Detector( $manifest_store );
-
-		$current_keys = $manager->build_hash_keys( $manager->extract_occurrences( $source_post_id ) );
-		$diff         = $detector->diff_hashes( $manifest['content'], $current_keys );
-
-		$modified_count = count( $diff['modified'] );
-		$added_count    = count( $diff['added'] );
-		$removed_count  = count( $diff['removed'] );
-
-		$cur_title     = $manager->extract_title_hash( $source_post_id );
-		$cur_excerpt   = $manager->extract_excerpt_hash( $source_post_id );
-		$cur_post_name = $manager->extract_post_name_hash( $source_post_id );
-
-		$title_changed     = ( '' !== $manifest['title'] && '' !== $cur_title && ! hash_equals( strtolower( $manifest['title'] ), strtolower( $cur_title ) ) ) ? 1 : 0;
-		$excerpt_changed   = ( '' !== $manifest['excerpt'] && '' !== $cur_excerpt && ! hash_equals( strtolower( $manifest['excerpt'] ), strtolower( $cur_excerpt ) ) ) ? 1 : 0;
-		$post_name_changed = ( '' !== $manifest['post_name'] && '' !== $cur_post_name && ! hash_equals( strtolower( $manifest['post_name'] ), strtolower( $cur_post_name ) ) ) ? 1 : 0;
-
-		$meta_changed = 0;
-		if ( ! empty( $manifest['meta_fields'] ) ) {
-			$current_meta = $manager->extract_meta_fields( $source_post_id );
-			foreach ( $manifest['meta_fields'] as $meta_key => $saved_hash ) {
-				if ( ! array_key_exists( $meta_key, $current_meta ) || ! hash_equals( strtolower( $saved_hash ), strtolower( $current_meta[ $meta_key ] ) ) ) {
-					++$meta_changed;
-				}
-			}
-			foreach ( $current_meta as $meta_key => $cur_hash ) {
-				if ( ! array_key_exists( $meta_key, $manifest['meta_fields'] ) ) {
-					++$meta_changed;
-				}
-			}
-		}
-
-		$total = $modified_count + $added_count + $removed_count + $title_changed + $excerpt_changed + $post_name_changed + $meta_changed;
-		if ( $total <= 0 ) {
-			return $empty;
-		}
-
-		return array(
-			'is_outdated' => true,
-			'total'       => $total,
-			'modified'    => $modified_count,
-			'added'       => $added_count,
-			'removed'     => $removed_count,
-			'title'       => $title_changed,
-			'excerpt'     => $excerpt_changed,
-			'post_name'   => $post_name_changed,
-			'meta_fields' => $meta_changed,
-		);
+		return Re_Translate::manager()->get_or_update_outdated_details( $target_post_id, $source_post_id );
 	}
 
 	/**
@@ -514,7 +446,7 @@ class Bulk_Process {
 								$target_lang_name
 							);
 						} else {
-							$details = self::get_outdated_details( $item_id, $existing_trans_id );
+							$details = self::get_outdated_details( $existing_trans_id, $item_id );
 							if ( ! empty( $details['is_outdated'] ) ) {
 								$is_outdated_target = true;
 								$outdated_details   = $details;
@@ -1461,7 +1393,7 @@ class Bulk_Process {
 
 			$raw_progress_status = (string) ( $row['progress_status'] ?? '' );
 			$is_outdated         = 'already_exists' === $status && ! $is_taxonomy && ! $is_media && ( 'outdated' === $raw_progress_status || 0 === strpos( $raw_progress_status, 'outdated:' ) );
-			$outdated_details    = $is_outdated ? self::get_outdated_details( $post_id, $target_post_id ) : null;
+			$outdated_details    = $is_outdated ? self::get_outdated_details( $target_post_id, $post_id ) : null;
 			if ( $is_outdated ) {
 				++$outdated_jobs;
 			}

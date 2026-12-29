@@ -31,6 +31,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Re_Translate_Manager {
 
 	/**
+	 * Post meta key storing cached outdated change counts on each target post.
+	 */
+	public const OUTDATED_META_KEY = '_translatesense_outdated_changes';
+
+	/**
 	 * Manifest helper.
 	 *
 	 * @var Re_Translate_Manifest
@@ -67,7 +72,8 @@ class Re_Translate_Manager {
 
 	/**
 	 * Backfill missing manifests on target posts linked to a saved source post
-	 * via `_translatesense_source_id`.
+	 * via `_translatesense_source_id`, and delete cached outdated counts
+	 * (`_translatesense_outdated_changes`) without recalculating on save.
 	 *
 	 * Never overwrites an existing manifest and never auto-triggers re-translation.
 	 * Pass `$source_override` (pre-save snapshot of `post_content`, `elementor_data`,
@@ -80,6 +86,7 @@ class Re_Translate_Manager {
 	 */
 	public function sync_missing_target_manifests( int $source_post_id, array $source_override = array() ): int {
 		$targets = $this->get_target_posts_by_lang( $source_post_id );
+
 		if ( empty( $targets ) ) {
 			return 0;
 		}
@@ -98,7 +105,297 @@ class Re_Translate_Manager {
 			++$initialized;
 		}
 
+		$this->clear_target_outdated_cache( $source_post_id, $targets );
+
 		return $initialized;
+	}
+
+	/**
+	 * Delete cached outdated change counts (`_translatesense_outdated_changes`)
+	 * on all linked target posts when a source post is saved or updated.
+	 *
+	 * @param int   $source_post_id Source post ID.
+	 * @param int[] $targets        Optional pre-fetched target post IDs.
+	 * @return int Number of target cache entries deleted.
+	 */
+	public function clear_target_outdated_cache( int $source_post_id, array $targets = array() ): int {
+		if ( $source_post_id <= 0 ) {
+			return 0;
+		}
+
+		if ( empty( $targets ) ) {
+			$targets = $this->get_target_posts_by_lang( $source_post_id );
+		}
+
+		if ( empty( $targets ) ) {
+			return 0;
+		}
+
+		$cleared = 0;
+		foreach ( $targets as $target_post_id ) {
+			$target_post_id = absint( $target_post_id );
+			if ( $target_post_id <= 0 ) {
+				continue;
+			}
+			if ( metadata_exists( 'post', $target_post_id, self::OUTDATED_META_KEY ) ) {
+				delete_post_meta( $target_post_id, self::OUTDATED_META_KEY );
+				++$cleared;
+			}
+		}
+
+		return $cleared;
+	}
+
+	/**
+	 * Check whether a target post has the `_translatesense_translated` meta flag.
+	 *
+	 * @param int $target_post_id Target post ID.
+	 * @return bool
+	 */
+	public function is_target_translated( int $target_post_id ): bool {
+		if ( $target_post_id <= 0 ) {
+			return false;
+		}
+
+		return metadata_exists( 'post', $target_post_id, '_translatesense_translated' )
+			&& ! empty( get_post_meta( $target_post_id, '_translatesense_translated', true ) );
+	}
+
+	/**
+	 * Return cached outdated change details for a target post, lazily computing
+	 * and persisting `_translatesense_outdated_changes` on cache miss.
+	 *
+	 * Only checks re-translation diff and saves cache when the target post has
+	 * `_translatesense_translated` meta and a valid saved manifest.
+	 *
+	 * @param int $target_post_id Translated target post ID.
+	 * @param int $source_post_id Optional source post ID (auto-resolved when 0).
+	 * @return array{is_outdated: bool, total: int, modified: int, added: int, removed: int, title: int, excerpt: int, post_name: int, meta_fields: int}
+	 */
+	public function get_or_update_outdated_details( int $target_post_id, int $source_post_id = 0 ): array {
+		$empty = array(
+			'is_outdated' => false,
+			'total'       => 0,
+			'modified'    => 0,
+			'added'       => 0,
+			'removed'     => 0,
+			'title'       => 0,
+			'excerpt'     => 0,
+			'post_name'   => 0,
+			'meta_fields' => 0,
+		);
+
+		if ( $target_post_id <= 0 || ! $this->is_target_translated( $target_post_id ) ) {
+			return $empty;
+		}
+
+		if ( metadata_exists( 'post', $target_post_id, self::OUTDATED_META_KEY ) ) {
+			return $this->get_cached_outdated_details( $target_post_id );
+		}
+
+		if ( ! metadata_exists( 'post', $target_post_id, Re_Translate_Manifest::META_KEY ) ) {
+			return $empty;
+		}
+
+		$manifest = $this->manifest->read( $target_post_id );
+		if (
+			is_wp_error( $manifest )
+			|| ( empty( $manifest['content'] ) && '' === $manifest['title'] && '' === $manifest['excerpt'] && '' === $manifest['post_name'] && empty( $manifest['meta_fields'] ) )
+		) {
+			return $empty;
+		}
+
+		if ( $source_post_id <= 0 ) {
+			$source_post_id = absint( get_post_meta( $target_post_id, '_translatesense_source_id', true ) );
+			if ( $source_post_id <= 0 && Polylang_Bridge::is_polylang_active() ) {
+				$default_lang = Polylang_Bridge::get_default_language();
+				$translations = (array) Polylang_Bridge::get_post_translations( $target_post_id );
+				if ( '' !== (string) $default_lang && ! empty( $translations[ $default_lang ] ) ) {
+					$candidate = absint( $translations[ $default_lang ] );
+					if ( $candidate > 0 && $candidate !== $target_post_id ) {
+						$source_post_id = $candidate;
+					}
+				}
+			}
+		}
+
+		if ( $source_post_id <= 0 ) {
+			return $empty;
+		}
+
+		$current_keys      = $this->build_hash_keys( $this->extract_occurrences( $source_post_id ) );
+		$source_group_data = $this->build_block_group_map( $source_post_id, true );
+		$source_blocks     = isset( $source_group_data['blocks'] ) && is_array( $source_group_data['blocks'] ) ? $source_group_data['blocks'] : array();
+		$diff              = $this->detector->diff_hashes( $manifest['content'], $current_keys );
+
+		$modified_count = 0;
+		$added_count    = 0;
+		$removed_count  = 0;
+
+		if ( ! empty( $source_blocks ) ) {
+			$baseline_hashes = $manifest['content'];
+			$target_blocks   = $this->build_target_block_signatures( $target_post_id );
+
+			foreach ( $source_blocks as &$s_blk ) {
+				$expected = array();
+				foreach ( $s_blk['source_keys'] as $s_key ) {
+					if ( isset( $baseline_hashes[ $s_key ] ) ) {
+						$expected[ $baseline_hashes[ $s_key ] ] = true;
+					}
+				}
+				$s_blk['expected_targets'] = $expected;
+			}
+			unset( $s_blk );
+
+			$block_action_map = ! empty( $target_blocks )
+				? $this->align_block_sequences( $source_blocks, $target_blocks )
+				: array();
+			$moved_to_indices = array();
+			$moved_from_idxs  = array();
+
+			if ( ! empty( $target_blocks ) && ! empty( $block_action_map ) ) {
+				foreach ( $this->detect_block_moves( $source_blocks, $target_blocks, $block_action_map ) as $mv ) {
+					$moved_to_indices[ (int) $mv['to_index'] ]  = true;
+					$moved_from_idxs[ (int) $mv['from_index'] ] = true;
+				}
+			}
+
+			foreach ( $source_blocks as $block_index => $s_blk ) {
+				if ( isset( $moved_to_indices[ (int) $block_index ] ) ) {
+					continue;
+				}
+
+				$is_dirty      = false;
+				$has_unchanged = false;
+				$has_modified  = false;
+				foreach ( $s_blk['source_keys'] as $s_key ) {
+					if ( isset( $diff['modified'][ $s_key ] ) ) {
+						$is_dirty     = true;
+						$has_modified = true;
+					} elseif ( isset( $diff['added'][ $s_key ] ) ) {
+						$is_dirty = true;
+					} else {
+						$has_unchanged = true;
+					}
+				}
+
+				if ( ! $is_dirty ) {
+					continue;
+				}
+
+				$action = isset( $block_action_map[ $block_index ]['action'] )
+					? $block_action_map[ $block_index ]['action']
+					: ( ( $has_unchanged || $has_modified ) ? 'update' : 'insert' );
+
+				if ( 'insert' === $action ) {
+					++$added_count;
+				} else {
+					++$modified_count;
+				}
+			}
+
+			if ( ! empty( $diff['removed'] ) ) {
+				if ( ! empty( $target_blocks ) && ! empty( $block_action_map ) ) {
+					$matched_targets = $moved_from_idxs;
+					foreach ( $block_action_map as $info ) {
+						if ( 'update' === $info['action'] && null !== $info['target_index'] ) {
+							$matched_targets[ (int) $info['target_index'] ] = true;
+						}
+					}
+					foreach ( $target_blocks as $t_idx => $t_blk ) {
+						if ( ! isset( $matched_targets[ (int) $t_idx ] ) && ! empty( $t_blk['target_hashes'] ) ) {
+							++$removed_count;
+						}
+					}
+				} else {
+					$removed_count = count( $diff['removed'] );
+				}
+			}
+		} else {
+			// Classic Editor fallback: no top-level block structure.
+			$modified_count = count( $diff['modified'] );
+			$added_count    = count( $diff['added'] );
+			$removed_count  = count( $diff['removed'] );
+		}
+
+		$title_changed     = $this->has_source_hash_changed( $manifest['title'], $this->extract_title_hash( $source_post_id ) ) ? 1 : 0;
+		$excerpt_changed   = $this->has_source_hash_changed( $manifest['excerpt'], $this->extract_excerpt_hash( $source_post_id ) ) ? 1 : 0;
+		$post_name_changed = $this->has_source_hash_changed( $manifest['post_name'], $this->extract_post_name_hash( $source_post_id ) ) ? 1 : 0;
+
+		$meta_changed = 0;
+		if ( ! empty( $manifest['meta_fields'] ) ) {
+			$current_meta = $this->extract_meta_fields( $source_post_id );
+			foreach ( $manifest['meta_fields'] as $meta_key => $saved_hash ) {
+				if ( ! array_key_exists( $meta_key, $current_meta ) || ! hash_equals( strtolower( $saved_hash ), strtolower( $current_meta[ $meta_key ] ) ) ) {
+					++$meta_changed;
+				}
+			}
+			foreach ( $current_meta as $meta_key => $cur_hash ) {
+				if ( ! array_key_exists( $meta_key, $manifest['meta_fields'] ) ) {
+					++$meta_changed;
+				}
+			}
+		}
+
+		$total   = $modified_count + $added_count + $removed_count + $title_changed + $excerpt_changed + $post_name_changed + $meta_changed;
+		$details = array(
+			'is_outdated' => $total > 0,
+			'total'       => $total,
+			'modified'    => $modified_count,
+			'added'       => $added_count,
+			'removed'     => $removed_count,
+			'title'       => $title_changed,
+			'excerpt'     => $excerpt_changed,
+			'post_name'   => $post_name_changed,
+			'meta_fields' => $meta_changed,
+		);
+
+		// Cache both outdated and up-to-date results so subsequent lookups hit meta only
+		// until the source post is next updated (which deletes this key).
+		update_post_meta( $target_post_id, self::OUTDATED_META_KEY, $details );
+
+		return $details;
+	}
+
+	/**
+	 * Read cached outdated change counts stored on a target post (zero extraction cost).
+	 *
+	 * @param int $target_post_id Translated target post ID.
+	 * @return array{is_outdated: bool, total: int, modified: int, added: int, removed: int, title: int, excerpt: int, post_name: int, meta_fields: int}
+	 */
+	public function get_cached_outdated_details( int $target_post_id ): array {
+		$empty = array(
+			'is_outdated' => false,
+			'total'       => 0,
+			'modified'    => 0,
+			'added'       => 0,
+			'removed'     => 0,
+			'title'       => 0,
+			'excerpt'     => 0,
+			'post_name'   => 0,
+			'meta_fields' => 0,
+		);
+
+		if ( $target_post_id <= 0 ) {
+			return $empty;
+		}
+
+		$cached = get_post_meta( $target_post_id, self::OUTDATED_META_KEY, true );
+		if ( ! is_array( $cached ) || empty( $cached['is_outdated'] ) || (int) ( $cached['total'] ?? 0 ) <= 0 ) {
+			return $empty;
+		}
+
+		return array(
+			'is_outdated' => true,
+			'total'       => absint( $cached['total'] ?? 0 ),
+			'modified'    => absint( $cached['modified'] ?? 0 ),
+			'added'       => absint( $cached['added'] ?? 0 ),
+			'removed'     => absint( $cached['removed'] ?? 0 ),
+			'title'       => absint( $cached['title'] ?? 0 ),
+			'excerpt'     => absint( $cached['excerpt'] ?? 0 ),
+			'post_name'   => absint( $cached['post_name'] ?? 0 ),
+			'meta_fields' => absint( $cached['meta_fields'] ?? 0 ),
+		);
 	}
 
 	/**
@@ -119,6 +416,7 @@ class Re_Translate_Manager {
 				delete_post_meta( $target_post_id, Re_Translate_Manifest::META_KEY );
 				++$removed;
 			}
+			delete_post_meta( $target_post_id, self::OUTDATED_META_KEY );
 		}
 
 		return $removed;
@@ -149,6 +447,7 @@ class Re_Translate_Manager {
 					'check_source'   => false,
 				)
 			);
+			delete_post_meta( $target_post_id, self::OUTDATED_META_KEY );
 		} finally {
 			$this->release_collector( $target_post_id );
 		}

@@ -489,6 +489,10 @@ class Content_Parser {
 		}
 
 		self::finalize_pending_translation( $post_id );
+
+		if ( self::is_save_package( $post_id ) && class_exists( Re_Translate::class ) ) {
+			Re_Translate::manager()->clear_target_outdated_cache( $post_id );
+		}
 	}
 
 	/**
@@ -653,11 +657,16 @@ class Content_Parser {
 
 		// Initialize missing baseline manifests using the PRE-SAVE snapshot from post_updated
 		// so newly inserted blocks/title/excerpt edits are detected on Re-Translate instead of
-		// being baked into the baseline manifest.
+		// being baked into the baseline manifest. Only delete cached outdated counts on save;
+		// they are lazily recomputed in Bulk and extract-strings.
 		$before_snapshot = self::$existing_post_before[ $post_id ] ?? array();
 		unset( self::$existing_post_before[ $post_id ] );
-		if ( ! empty( $before_snapshot ) && class_exists( Re_Translate::class ) ) {
-			Re_Translate::manager()->sync_missing_target_manifests( $post_id, $before_snapshot );
+		if ( class_exists( Re_Translate::class ) ) {
+			if ( ! empty( $before_snapshot ) ) {
+				Re_Translate::manager()->sync_missing_target_manifests( $post_id, $before_snapshot );
+			} else {
+				Re_Translate::manager()->clear_target_outdated_cache( $post_id );
+			}
 		}
 
 		$existing_content = self::$existing_post_content[ $post_id ] ?? null;

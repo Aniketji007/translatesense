@@ -82,6 +82,7 @@ class Re_Translate {
 						'check_source'   => true,
 					)
 				);
+				delete_post_meta( $target_post_id, Re_Translate_Manager::OUTDATED_META_KEY );
 			}
 			return;
 		}
