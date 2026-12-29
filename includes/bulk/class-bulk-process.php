@@ -16,9 +16,13 @@ use TranslateSense\Includes\Translation\Media\Media_Translator;
 use TranslateSense\Includes\Translation\Taxonomy\Taxonomy_Translator;
 use TranslateSense\Includes\Database\Hashing_Db;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Bridge;
+use TranslateSense\Includes\Admin\Admin_Menu;
 use TranslateSense\Includes\Admin\Editor_Integration;
 use TranslateSense\Includes\Content\Parser\Dom_Filter;
 use TranslateSense\Includes\Helper\Utils;
+use TranslateSense\Includes\Re_Translate\Re_Translate;
+use TranslateSense\Includes\Re_Translate\Re_Translate_Change_Detector;
+use TranslateSense\Includes\Re_Translate\Re_Translate_Manifest;
 
 use WP_Error;
 
@@ -55,6 +59,99 @@ class Bulk_Process {
 	final public static function get_table_name(): string {
 		global $wpdb;
 		return $wpdb->prefix . 'translatesense_queue';
+	}
+
+	/**
+	 * Compute outdated translation breakdown for an existing target post using the
+	 * unmodified Re_Translate API (`Re_Translate_Manifest`, `Re_Translate_Change_Detector`,
+	 * and `Re_Translate_Manager`).
+	 *
+	 * @param int $source_post_id Source post ID.
+	 * @param int $target_post_id Existing translated target post ID.
+	 * @return array{is_outdated: bool, total: int, modified: int, added: int, removed: int, title: int, excerpt: int, post_name: int, meta_fields: int}
+	 */
+	private static function get_outdated_details( int $source_post_id, int $target_post_id ): array {
+		$empty = array(
+			'is_outdated' => false,
+			'total'       => 0,
+			'modified'    => 0,
+			'added'       => 0,
+			'removed'     => 0,
+			'title'       => 0,
+			'excerpt'     => 0,
+			'post_name'   => 0,
+			'meta_fields' => 0,
+		);
+
+		if (
+			$source_post_id <= 0
+			|| $target_post_id <= 0
+			|| ! class_exists( Re_Translate::class )
+			|| ! class_exists( Re_Translate_Manifest::class )
+			|| ! class_exists( Re_Translate_Change_Detector::class )
+			|| ! metadata_exists( 'post', $target_post_id, Re_Translate_Manifest::META_KEY )
+		) {
+			return $empty;
+		}
+
+		$manifest_store = new Re_Translate_Manifest();
+		$manifest       = $manifest_store->read( $target_post_id );
+		if (
+			is_wp_error( $manifest )
+			|| ( empty( $manifest['content'] ) && '' === $manifest['title'] && '' === $manifest['excerpt'] && '' === $manifest['post_name'] && empty( $manifest['meta_fields'] ) )
+		) {
+			return $empty;
+		}
+
+		$manager  = Re_Translate::manager();
+		$detector = new Re_Translate_Change_Detector( $manifest_store );
+
+		$current_keys = $manager->build_hash_keys( $manager->extract_occurrences( $source_post_id ) );
+		$diff         = $detector->diff_hashes( $manifest['content'], $current_keys );
+
+		$modified_count = count( $diff['modified'] );
+		$added_count    = count( $diff['added'] );
+		$removed_count  = count( $diff['removed'] );
+
+		$cur_title     = $manager->extract_title_hash( $source_post_id );
+		$cur_excerpt   = $manager->extract_excerpt_hash( $source_post_id );
+		$cur_post_name = $manager->extract_post_name_hash( $source_post_id );
+
+		$title_changed     = ( '' !== $manifest['title'] && '' !== $cur_title && ! hash_equals( strtolower( $manifest['title'] ), strtolower( $cur_title ) ) ) ? 1 : 0;
+		$excerpt_changed   = ( '' !== $manifest['excerpt'] && '' !== $cur_excerpt && ! hash_equals( strtolower( $manifest['excerpt'] ), strtolower( $cur_excerpt ) ) ) ? 1 : 0;
+		$post_name_changed = ( '' !== $manifest['post_name'] && '' !== $cur_post_name && ! hash_equals( strtolower( $manifest['post_name'] ), strtolower( $cur_post_name ) ) ) ? 1 : 0;
+
+		$meta_changed = 0;
+		if ( ! empty( $manifest['meta_fields'] ) ) {
+			$current_meta = $manager->extract_meta_fields( $source_post_id );
+			foreach ( $manifest['meta_fields'] as $meta_key => $saved_hash ) {
+				if ( ! array_key_exists( $meta_key, $current_meta ) || ! hash_equals( strtolower( $saved_hash ), strtolower( $current_meta[ $meta_key ] ) ) ) {
+					++$meta_changed;
+				}
+			}
+			foreach ( $current_meta as $meta_key => $cur_hash ) {
+				if ( ! array_key_exists( $meta_key, $manifest['meta_fields'] ) ) {
+					++$meta_changed;
+				}
+			}
+		}
+
+		$total = $modified_count + $added_count + $removed_count + $title_changed + $excerpt_changed + $post_name_changed + $meta_changed;
+		if ( $total <= 0 ) {
+			return $empty;
+		}
+
+		return array(
+			'is_outdated' => true,
+			'total'       => $total,
+			'modified'    => $modified_count,
+			'added'       => $added_count,
+			'removed'     => $removed_count,
+			'title'       => $title_changed,
+			'excerpt'     => $excerpt_changed,
+			'post_name'   => $post_name_changed,
+			'meta_fields' => $meta_changed,
+		);
 	}
 
 	/**
@@ -354,8 +451,10 @@ class Bulk_Process {
 					}
 				}
 
-				$error_message     = null;
-				$is_trashed_target = false;
+				$error_message      = null;
+				$is_trashed_target  = false;
+				$outdated_details   = array();
+				$is_outdated_target = false;
 
 				if ( ! $item_has_language ) {
 					$job_status      = 'skipped';
@@ -397,9 +496,8 @@ class Bulk_Process {
 						? sanitize_text_field( (string) $languages[ $target_lang ]['name'] )
 						: strtoupper( $target_lang );
 
-					$force_retranslate = ! empty( $options['force_retranslate'] );
-					$job_status        = $existing_trans_id ? 'already_exists' : 'pending';
-					$progress_status   = $is_same_lang
+					$job_status      = $existing_trans_id ? 'already_exists' : 'pending';
+					$progress_status = $is_same_lang
 						? 'Source already uses target language'
 						: ( $has_existing_target ? 'Already exists' : 'Queued' );
 
@@ -415,9 +513,13 @@ class Bulk_Process {
 								__( 'This post already has a %s translation in the Trash. Delete the existing translated post first if you want to translate it again.', 'translatesense' ),
 								$target_lang_name
 							);
-						} elseif ( $force_retranslate ) {
-							$job_status      = 'pending';
-							$progress_status = 'Queued to update existing translation';
+						} else {
+							$details = self::get_outdated_details( $item_id, $existing_trans_id );
+							if ( ! empty( $details['is_outdated'] ) ) {
+								$is_outdated_target = true;
+								$outdated_details   = $details;
+								$progress_status    = 'outdated';
+							}
 						}
 					}
 				}
@@ -468,6 +570,12 @@ class Bulk_Process {
 				// queue jobs because there is no work left for the batch to process.
 
 				if ( 'already_exists' === $job_status ) {
+					$temp_data['is_outdated']      = $is_outdated_target;
+					$temp_data['outdated_details'] = $is_outdated_target ? $outdated_details : null;
+					$temp_data['pro_url']          = $is_outdated_target ? Admin_Menu::get_pro_url( 'bulk_progress_modal', 'retranslate_pro' ) : '';
+					if ( $is_outdated_target ) {
+						$insert_data['progress_status'] = __( 'Post is outdated. To translate this post again, you need the Pro version.', 'translatesense' );
+					}
 					$created_jobs[] = array_diff_key( array_merge( $insert_data, $temp_data ), $unused_job_response_keys );
 					continue;
 				}
@@ -1213,6 +1321,7 @@ class Bulk_Process {
 				'total_jobs'           => 0,
 				'completed_jobs'       => 0,
 				'already_exists_jobs'  => 0,
+				'outdated_jobs'        => 0,
 				'retrying_jobs'        => 0,
 				'total_retry_requests' => 0,
 				'skipped_jobs'         => 0,
@@ -1223,6 +1332,7 @@ class Bulk_Process {
 		$total_jobs           = count( $rows );
 		$completed_jobs       = 0;
 		$already_exists_jobs  = 0;
+		$outdated_jobs        = 0;
 		$failed_jobs          = 0;
 		$running_jobs         = 0;
 		$retrying_jobs        = 0;
@@ -1349,6 +1459,13 @@ class Bulk_Process {
 				? $t_chars
 				: ( $t_str > 0 ? (int) round( ( $c_str / $t_str ) * $t_chars ) : 0 );
 
+			$raw_progress_status = (string) ( $row['progress_status'] ?? '' );
+			$is_outdated         = 'already_exists' === $status && ! $is_taxonomy && ! $is_media && ( 'outdated' === $raw_progress_status || 0 === strpos( $raw_progress_status, 'outdated:' ) );
+			$outdated_details    = $is_outdated ? self::get_outdated_details( $post_id, $target_post_id ) : null;
+			if ( $is_outdated ) {
+				++$outdated_jobs;
+			}
+
 			$items[] = array(
 				'id'                   => (int) $row['id'],
 				'post_id'              => $post_id,
@@ -1357,13 +1474,16 @@ class Bulk_Process {
 				'provider'             => $row['provider'],
 				'editor_type'          => $editor_type,
 				'status'               => $status,
+				'is_outdated'          => $is_outdated,
+				'outdated_details'     => $outdated_details,
+				'pro_url'              => $is_outdated ? Admin_Menu::get_pro_url( 'bulk_progress_modal', 'retranslate_pro' ) : '',
 				'is_retrying'          => $is_retrying,
 				'retry_state'          => $is_scheduled_r ? 'scheduled' : ( $is_active_r ? 'running' : '' ),
 				'retry_attempt'        => max( $retry_attempts, $rl_failures ),
 				'retry_max'            => self::get_max_retry_attempts(),
 				'next_retry_at'        => $is_scheduled_r ? (int) ( $retry_entry['next_retry_at'] ?? 0 ) : 0,
 				'retry_error_category' => $is_retrying ? sanitize_key( (string) ( $retry_entry['last_error_code'] ?? '' ) ) : '',
-				'progress_status'      => $row['progress_status'],
+				'progress_status'      => $is_outdated ? __( 'Post is outdated. To translate this post again, you need the Pro version.', 'translatesense' ) : $raw_progress_status,
 				'progress_percent'     => $item_progress,
 				'total_strings'        => $t_str,
 				'completed_strings'    => $c_str,
@@ -1458,6 +1578,7 @@ class Bulk_Process {
 			'total_jobs'           => $total_jobs,
 			'completed_jobs'       => $completed_jobs,
 			'already_exists_jobs'  => $already_exists_jobs,
+			'outdated_jobs'        => $outdated_jobs,
 			'retrying_jobs'        => $retrying_jobs,
 			'total_retry_requests' => $total_retry_requests,
 			'skipped_jobs'         => $skipped_jobs,

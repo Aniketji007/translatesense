@@ -336,6 +336,7 @@ class Bulk_Translate {
 				'enabledProviders'          => $active_providers,
 				'pluginUrl'                 => TRANSLATESENSE_PLUGIN_URL,
 				'docsUrl'                   => defined( 'TRANSLATESENSE_DOCS_URL' ) ? TRANSLATESENSE_DOCS_URL : 'https://docs.dragwyb.com/',
+				'proUrl'                    => Admin_Menu::get_pro_url( 'bulk_progress_modal', 'retranslate_pro' ),
 				'settingsUrl'               => Admin_Menu::get_dashboard_url( 'settings' ),
 				'connectorsUrl'             => admin_url( 'options-connectors.php' ),
 				'hasOpenAiKey'              => ! empty( $settings['openai_api_key'] ),

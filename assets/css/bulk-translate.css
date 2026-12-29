@@ -833,6 +833,85 @@
   color: #475569;
 }
 
+.ts-row-status.outdated {
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #92400e;
+}
+
+.ts-row-status.outdated .dashicons {
+  color: #d97706;
+}
+
+button.ts-row-status.outdated:hover {
+  background: #fde68a;
+  border-color: #f59e0b;
+  box-shadow: 0 2px 4px #0f172a09;
+  color: #78350f;
+  transform: translateY(-1px);
+}
+
+.ts-outdated-modal-notice {
+  padding: 12px 14px;
+  border-radius: 6px;
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  color: #1e40af;
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 12px;
+}
+
+.ts-outdated-modal-link {
+  color: #1d4ed8;
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.ts-outdated-modal-summary {
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #ffffff;
+}
+
+.ts-outdated-modal-summary-head {
+  padding: 9px 12px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.ts-outdated-modal-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ts-outdated-modal-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  color: #334155;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.ts-outdated-modal-row:last-child {
+  border-bottom: none;
+}
+
+.ts-outdated-modal-row strong {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #fef3c7;
+  color: #92400e;
+}
+
 button.ts-row-status.already-exists:hover{
   background: #f8fcff;
   border-color: #cbd5e1;
@@ -977,6 +1056,20 @@ button.ts-error-detail-btn:hover {
   pointer-events: none;
   cursor: not-allowed;
   box-shadow: none;
+}
+
+.ts-row-action-btn.pro {
+  background: #f59e0b;
+  color: #ffffff;
+  border: 1px solid #d97706;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgba(217, 119, 6, 0.25);
+}
+
+.ts-row-action-btn.pro:hover {
+  background: #d97706;
+  border-color: #b45309;
+  color: #ffffff;
 }
 
 /* ==========================================================================

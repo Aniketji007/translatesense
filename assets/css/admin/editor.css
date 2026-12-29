@@ -100,6 +100,7 @@
 .ts-review-container:not(.ts-provider-modal-container) {
   max-width: 980px;
   width: 96%;
+  min-height: clamp(200px, 500px, 90vh);
 }
 
 /* Toolbar: Search (Left) + 3 Metrics Cards (Right) */

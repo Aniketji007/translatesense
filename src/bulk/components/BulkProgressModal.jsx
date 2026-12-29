@@ -62,6 +62,8 @@ export function BulkProgressModal({
   const skipExistCount =
     (Number(statsSummary?.alreadyExists) || 0) + (Number(statsSummary?.skipped) || 0);
 
+  const bulkConfig = (typeof window !== 'undefined' && window.TranslateSenseBulkData) || {};
+  const proUrl = bulkConfig.proUrl || '';
   const hasFailedItems = useMemo(() => {
     if (!postResultsMap) return false;
     return Object.values(postResultsMap).some((post) =>
@@ -297,6 +299,7 @@ export function BulkProgressModal({
               onSkipPost={onSkipPost}
               onErrorDetail={onErrorDetail}
               itemMeta={itemMeta}
+              proUrl={proUrl}
             />
           </>
         )}

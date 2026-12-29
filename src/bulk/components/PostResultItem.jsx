@@ -6,7 +6,69 @@
 import { useState } from '@wordpress/element';
 import { getLanguageFlag } from '../../utils/language';
 import { getBulkItemLabels, getDisplayTitle } from '../utils/bulkFormatters';
-import { __, sprintf } from '@wordpress/i18n';
+import { __, _n, sprintf } from '@wordpress/i18n';
+
+const escapeHtml = (str) =>
+  String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#039;');
+
+const buildOutdatedDetailsHtml = (details, itemProUrl) => {
+  const safeProUrl = itemProUrl ? escapeHtml(itemProUrl) : '';
+  const proPhrase = safeProUrl
+    ? `<a href="${safeProUrl}" target="_blank" rel="noopener noreferrer" class="ts-outdated-modal-link">${escapeHtml(__('Pro version', 'translatesense'))}</a>`
+    : `<strong>${escapeHtml(__('Pro version', 'translatesense'))}</strong>`;
+
+  const noticeText = sprintf(
+    /* translators: %s: Linked or bold "Pro version" label. */
+    __('Post is outdated. To translate this post again, you need the %s.', 'translatesense'),
+    proPhrase
+  );
+
+  const d = details && typeof details === 'object' ? details : null;
+  const rows = [];
+  if (d) {
+    const typeDefs = [
+      { key: 'modified', label: __('Content Updated', 'translatesense') },
+      { key: 'added', label: __('Content Added', 'translatesense') },
+      { key: 'removed', label: __('Content Removed', 'translatesense') },
+      { key: 'title', label: __('Title', 'translatesense') },
+      { key: 'excerpt', label: __('Excerpt', 'translatesense') },
+      { key: 'post_name', label: __('Slug', 'translatesense') },
+      { key: 'meta_fields', label: __('Custom Fields', 'translatesense') },
+    ];
+    typeDefs.forEach(({ key, label }) => {
+      const count = Number(d[key]) || 0;
+      if (count > 0) {
+        rows.push(
+          `<div class="ts-outdated-modal-row"><span>${escapeHtml(label)}</span><strong>${count}</strong></div>`
+        );
+      }
+    });
+  }
+
+  const totalCount = d ? Number(d.total) || 0 : 0;
+  const summaryHtml =
+    rows.length > 0
+      ? `<div class="ts-outdated-modal-summary">
+          <div class="ts-outdated-modal-summary-head">
+            <span>${escapeHtml(
+              sprintf(
+                /* translators: %d: Total outdated changes count. */
+                _n('%d outdated change detected', '%d outdated changes detected', totalCount, 'translatesense'),
+                totalCount
+              )
+            )}</span>
+          </div>
+          <div class="ts-outdated-modal-list">${rows.join('')}</div>
+        </div>`
+      : '';
+
+  return `<div class="ts-outdated-modal-notice">${noticeText}</div>${summaryHtml}`;
+};
 
 export function PostResultItem({
   postId,
@@ -18,6 +80,7 @@ export function PostResultItem({
   onSkipPost,
   onErrorDetail,
   itemMeta = {},
+  proUrl = '',
 }) {
   const [expanded, setExpanded] = useState(true);
   const { isTaxonomy, isMedia, singular: itemSingular, singularTitle: itemSingularTitle } = getBulkItemLabels(itemMeta);
@@ -199,6 +262,35 @@ export function PostResultItem({
                       >
                         <span className="dashicons dashicons-warning" /> {__('Already exist In Trash', 'translatesense')}
                       </button>
+                    ) : trans.isOutdated ? (
+                      <button
+                        type="button"
+                        className="ts-row-status outdated ts-error-detail-btn"
+                        onClick={() =>
+                          onErrorDetail &&
+                          onErrorDetail({
+                            type: 'outdated',
+                            title: sprintf(
+                              /* translators: %1$s: Language name, %2$s: Language code. */
+                              __('%1$s (%2$s) — Translation Outdated', 'translatesense'),
+                              flagInfo.name,
+                              flagInfo.code
+                            ),
+                            subtitle: displayTitle || postTitle,
+                            reasonHTML: buildOutdatedDetailsHtml(trans.outdatedDetails, trans.proUrl || proUrl),
+                            actionUrl: trans.proUrl || proUrl,
+                            actionLabel: __('Buy Pro', 'translatesense'),
+                            icon: flagInfo.hasFlag ? (
+                              <img src={flagInfo.flagUrl} alt="" className="ts-lang-flag-img" />
+                            ) : (
+                              'dashicons-update'
+                            ),
+                          })
+                        }
+                        title={__('Click to view outdated details', 'translatesense')}
+                      >
+                        <span className="dashicons dashicons-update" /> {__('Translation Outdated', 'translatesense')}
+                      </button>
                     ) : (
                       <span className="ts-row-status already-exists">
                         <span className="dashicons dashicons-yes-alt" /> {__('Already exist', 'translatesense')}
@@ -352,6 +444,17 @@ export function PostResultItem({
                           title={sprintf( /* translators: %s: Item singular. */ __('View translated %s on site', 'translatesense'), itemSingular)}
                         >
                           <span className="dashicons dashicons-visibility" /> {__('View', 'translatesense')}
+                        </a>
+                      )}
+                      {trans.isOutdated && (trans.proUrl || proUrl) && (
+                        <a
+                          href={trans.proUrl || proUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ts-row-action-btn pro"
+                          title={__('Upgrade to Pro to retranslate this post', 'translatesense')}
+                        >
+                          {__('Buy Pro', 'translatesense')}
                         </a>
                       )}
                       {editUrl && editUrl !== '#' && (
