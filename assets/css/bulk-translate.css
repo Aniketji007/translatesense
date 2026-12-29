@@ -786,6 +786,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   display: block;
+  max-width: 25ch;
 }
 
 .ts-trans-status-col {
@@ -859,7 +860,7 @@ button.ts-row-status.outdated:hover {
   color: #1e40af;
   font-size: 13px;
   line-height: 1.5;
-  margin-bottom: 12px;
+  margin-bottom: 12px !important;
 }
 
 .ts-outdated-modal-link {
