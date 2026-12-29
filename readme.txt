@@ -195,13 +195,14 @@ The features described in this readme are available without a paid TranslateSens
 
 == Screenshots ==
 
-1. Bulk Translate Pages into Multiple Languages
-2. Monitor Translation Progress in Real Time
-3. Automatic AI Translation for WordPress Pages
-4. Choose Your Preferred AI Translation Provider
+1. Automatic AI Translation for WordPress Pages
+2. Bulk Translate Pages into Multiple Languages
+3. Monitor Translation Progress in Real Time
+4. Choose Your AI Translation Provider
 5. Configure AI Providers and Translation Models
-6. Configure Translation Context and AI Performance
-7. Translate Elementor Pages Without Losing Design
+6. Customize Translation Context and AI Performance
+7. Discover Static Strings in Plugins and Themes
+8. Translate Plugin and Theme Strings with Polylang
 
 == External Services ==
 
