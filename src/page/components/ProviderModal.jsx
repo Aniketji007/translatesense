@@ -119,6 +119,26 @@ export function ProviderModal({
       lineHeight: 1.5,
     };
 
+    const renderProInlineLink = (label) => {
+      if (!proUrl) {
+        return <strong>{label}</strong>;
+      }
+      return (
+        <a
+          href={proUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          style={{
+            color: '#1d4ed8',
+            fontWeight: 700,
+            textDecoration: 'underline',
+          }}
+        >
+          {label}
+        </a>
+      );
+    };
+
     if (hasOutdatedChanges) {
       return (
         <div style={primaryNoticeStyle}>
@@ -126,7 +146,9 @@ export function ProviderModal({
             {getChangesSummaryText()}
           </strong>
           <span>
-            {__('Outdated content found in this post. To retranslate this content, you need the Pro version.', 'translatesense')}
+            {__('Outdated content found in this post. To retranslate this content, you need the ', 'translatesense')}
+            {renderProInlineLink(__('Pro version', 'translatesense'))}
+            {'.'}
           </span>
         </div>
       );
@@ -139,7 +161,9 @@ export function ProviderModal({
             {__('Unable to detect changes', 'translatesense')}
           </strong>
           <span>
-            {__("We couldn't check what changed because this page's translation history is missing or incomplete. To translate the full page again, upgrade to TranslateSense Pro.", 'translatesense')}
+            {__("We couldn't check what changed because this page's translation history is missing or incomplete. To translate the full page again, ", 'translatesense')}
+            {renderProInlineLink(__('upgrade to TranslateSense Pro', 'translatesense'))}
+            {'.'}
           </span>
         </div>
       );
@@ -151,7 +175,9 @@ export function ProviderModal({
           {__('This page is up to date', 'translatesense')}
         </strong>
         <span>
-          {__('No outdated content found. This post is already up to date. To translate the entire page again, upgrade to Pro.', 'translatesense')}
+          {__('No outdated content found. This post is already up to date. To translate the entire page again, ', 'translatesense')}
+          {renderProInlineLink(__('upgrade to Pro', 'translatesense'))}
+          {'.'}
         </span>
       </div>
     );
