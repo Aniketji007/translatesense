@@ -61,7 +61,7 @@ export function usePageEditor({ onOpenProviderModal, onShowInitialPrompt, transl
   const editorType = config.editorType || 'classic';
   const sourcePostId = config.sourcePostId || 0;
   const fromPost = config.fromPost || 0;
-  const showInitialPromptModal = Boolean(config.showInitialPromptModal);
+  const showInitialPromptModal = Boolean(config.showInitialPromptModal) && !Boolean(config.isRetranslate);
   const { setIsSourcePromptOpen } = translation;
 
   const hasCheckedEditorOpenRef = useRef(false);
@@ -178,7 +178,13 @@ export function usePageEditor({ onOpenProviderModal, onShowInitialPrompt, transl
         translateBtn.className =
           'elementor-button elementor-button-default ts-open-translate-btn';
         translateBtn.innerHTML = '<span class="dashicons dashicons-translation"></span>';
-        translateBtn.appendChild( document.createTextNode( __( 'Auto Translate', 'translatesense' ) ) );
+        translateBtn.appendChild(
+          document.createTextNode(
+            config.isRetranslate
+              ? __( 'Re-Translate', 'translatesense' )
+              : __( 'Auto Translate', 'translatesense' )
+          )
+        );
 
         btnContainer.prepend(translateBtn);
       }
@@ -218,7 +224,7 @@ export function usePageEditor({ onOpenProviderModal, onShowInitialPrompt, transl
         window.elementor.off('document:loaded', injectElementorButton);
       }
     };
-  }, [editorType]);
+  }, [editorType, config.isRetranslate]);
 
   // Universal click listener for all translate buttons
   useEffect(() => {

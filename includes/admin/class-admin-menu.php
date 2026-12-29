@@ -419,9 +419,27 @@ class Admin_Menu {
 	}
 
 	/**
-	 * Add Settings and TranslateSense Pro shortcuts to the plugin action links on `plugins.php`.
+	 * Build the TranslateSense Pro product URL with UTM tracking parameters.
 	 *
-	 * @param string[] $links Existing plugin action links.
+	 * @param string $medium   UTM medium (`utm_medium`).
+	 * @param string $campaign UTM campaign (`utm_campaign`).
+	 * @return string
+	 */
+	public static function get_pro_url( string $medium = 'plugin_action', string $campaign = 'get_pro' ): string {
+		$site_url = defined( 'TRANSLATESENSE_SITE_URL' ) ? TRANSLATESENSE_SITE_URL : 'https://dragwyb.com/';
+
+		return Utils::add_utm(
+			$site_url . 'product/ai-automatic-translation-addon-for-polylang/',
+			'translatesense',
+			$medium,
+			$campaign
+		);
+	}
+
+	/**
+	 * Add Settings and Buy Pro links to the plugin action links row.
+	 *
+	 * @param string[] $links Existing action links.
 	 * @return string[]
 	 */
 	public static function add_plugin_action_links( array $links ): array {
@@ -435,13 +453,7 @@ class Admin_Menu {
 			array_unshift( $links, $settings_link );
 		}
 
-		$site_url = defined( 'TRANSLATESENSE_SITE_URL' ) ? TRANSLATESENSE_SITE_URL : 'https://dragwyb.com/';
-		$pro_url  = Utils::add_utm(
-			$site_url . 'product/ai-automatic-translation-addon-for-polylang/',
-			'translatesense',
-			'plugin_action',
-			'get_pro'
-		);
+		$pro_url = self::get_pro_url( 'plugin_action', 'get_pro' );
 
 		$links[] = sprintf(
 			'<a href="%s" class="translatense-gopro" target="_blank" rel="noopener noreferrer">%s</a>',

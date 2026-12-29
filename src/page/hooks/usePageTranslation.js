@@ -72,6 +72,29 @@ function applyTranslationResult(list, result, core, providerId, options = {}) {
   });
 }
 
+function getStringScope(item) {
+  const name = String(item?.name || item?.widget_id || '').toLowerCase();
+  if (name === 'post_title') return 'title';
+  if (name.startsWith('custom_field')) return 'custom_fields';
+  return 'content';
+}
+
+function getScopeCounts(list) {
+  const counts = { title: 0, custom_fields: 0, content: 0, blocks: 0, total: 0 };
+  if (!Array.isArray(list)) return counts;
+  const blockIndices = new Set();
+  list.forEach((item) => {
+    const scope = getStringScope(item);
+    counts[scope] += 1;
+    counts.total += 1;
+    if (scope === 'content' && typeof item?.block_index === 'number' && item.block_index >= 0) {
+      blockIndices.add(item.block_index);
+    }
+  });
+  counts.blocks = blockIndices.size;
+  return counts;
+}
+
 export function usePageTranslation(config = {}) {
   const [isProviderModalOpen, setIsProviderModalOpen] = useState(false);
   const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
@@ -121,6 +144,17 @@ export function usePageTranslation(config = {}) {
   const [hideReviewNotice, setHideReviewNotice] = useState(true);
   const hasDismissedReviewRef = useRef(false);
 
+  // Re-translation status & scope counts fetched when opening Provider Modal
+  const [retranslateStatus, setRetranslateStatus] = useState({
+    loading: false,
+    loaded: false,
+    error: '',
+    hasManifest: false,
+    manifestState: '',
+    strings: [],
+    counts: { title: 0, custom_fields: 0, content: 0, blocks: 0, total: 0 },
+  });
+
   const handleDismissReviewNotice = useCallback(() => {
     hasDismissedReviewRef.current = true;
     setHideReviewNotice(true);
@@ -153,6 +187,7 @@ export function usePageTranslation(config = {}) {
   const sourcePostId = config.sourcePostId || 0;
   const postId = config.postId || 0;
   const editorType = config.editorType || 'classic';
+  const isRetranslate = Boolean(config.isRetranslate);
 
   // Load providers
   const loadProviders = useCallback(async () => {
@@ -187,35 +222,86 @@ export function usePageTranslation(config = {}) {
     [selectedProvider, strings, targetLang]
   );
 
+  // Fetch re-translation change status & per-scope counts when Provider Modal opens
+  const checkRetranslateStatus = useCallback(async () => {
+    if (!isRetranslate || !sourcePostId || !postId) return null;
+
+    setRetranslateStatus((prev) => ({
+      ...prev,
+      loading: true,
+      loaded: false,
+      error: '',
+    }));
+
+    try {
+      const res = await extractPostStrings(sourcePostId, editorType, targetLang, {
+        changedOnly: true,
+        targetPostId: postId,
+      });
+
+      if (res && res.custom_fields_sync_enabled !== undefined) {
+        setIsCustomFieldsSyncEnabled(Boolean(res.custom_fields_sync_enabled));
+      }
+      if (res && res.skipped_custom_fields_count !== undefined) {
+        setSkippedCustomFieldsCount(Number(res.skipped_custom_fields_count) || 0);
+      }
+
+      const resStrings = Array.isArray(res?.strings) ? res.strings : [];
+      const filteredStrings = resStrings.filter((s) => !isEmailOrUrl(s.value || ''));
+      const counts = getScopeCounts(filteredStrings);
+      const status = {
+        loading: false,
+        loaded: true,
+        error: '',
+        hasManifest: Boolean(res?.has_manifest),
+        manifestState: res?.manifest_state || '',
+        strings: filteredStrings,
+        counts,
+      };
+      setRetranslateStatus(status);
+      return status;
+    } catch (err) {
+      const status = {
+        loading: false,
+        loaded: true,
+        error: err?.message || __('Could not check re-translation status.', 'translatesense'),
+        hasManifest: false,
+        manifestState: '',
+        strings: [],
+        counts: { title: 0, custom_fields: 0, content: 0, blocks: 0, total: 0 },
+      };
+      setRetranslateStatus(status);
+      return status;
+    }
+  }, [isRetranslate, sourcePostId, postId, editorType, targetLang]);
+
   // Extract strings and run translation
   const extractAndTranslate = useCallback(
-    async (chosenProvider, forceRetranslate = false) => {
+    async (chosenProvider) => {
+      if (isRetranslate) {
+        return;
+      }
       const prov = chosenProvider || selectedProvider;
       const core = getCoreInstance();
 
       setIsReviewModalOpen(true);
 
-      // If translation already complete and not retranslating, directly open review modal
-      if (!forceRetranslate && isTranslationCompleted(prov)) {
+      // If translation already complete for this provider and language, open review modal directly
+      if (isTranslationCompleted(prov)) {
         setIsTranslationComplete(true);
         return;
       }
 
       setIsTranslationComplete(false);
 
-      if (forceRetranslate) {
-        lastCompletedProviderRef.current = null;
-        lastCompletedTargetLangRef.current = null;
-      }
-
       if (!sourcePostId) return;
 
       setProgress({
-        isOpen: forceRetranslate,
+        isOpen: false,
         percent: 0,
-        status: forceRetranslate ? __('Preparing strings for re-translation...', 'translatesense') : __('Extracting strings...', 'translatesense'),
+        status: __('Extracting strings...', 'translatesense'),
         subText: __('Initializing translation...', 'translatesense'),
-        isExtracting: !forceRetranslate,
+        isExtracting: true,
       });
 
       // 1. Fetch sourcePageData if not present
@@ -245,16 +331,16 @@ export function usePageTranslation(config = {}) {
             setSkippedCustomFieldsCount(Number(res.skipped_custom_fields_count) || 0);
           }
           const resStrings = Array.isArray(res.strings) ? res.strings : [];
+          const sourceStrings = resStrings.filter((s) => !isEmailOrUrl(s.value || ''));
+
           rawStrings = [];
           const allowedFields = {};
 
-          resStrings.forEach(string => {
-            if (!isEmailOrUrl(string.value || '')) {
-              rawStrings.push(string);
+          sourceStrings.forEach((string) => {
+            rawStrings.push(string);
 
-              if (string.name.startsWith('custom_field')) {
-                allowedFields[string.key] = { translate: true, source: string.source, value: string.value, fieldType: string.name };
-              }
+            if (string.name && string.name.startsWith('custom_field')) {
+              allowedFields[string.key] = { translate: true, source: string.source, value: string.value, fieldType: string.name };
             }
           });
 
@@ -263,7 +349,6 @@ export function usePageTranslation(config = {}) {
           }
 
           setExtractedStrings(rawStrings);
-
         } catch (err) {
           setProgress({ isOpen: false, percent: 0, status: '', subText: '', isExtracting: false });
           setIsReviewModalOpen(false);
@@ -276,7 +361,7 @@ export function usePageTranslation(config = {}) {
       const currentStrings = rawStrings.map((s) => {
         let translated = '';
         let status = 'Pending';
-        if (core && !forceRetranslate) {
+        if (core) {
           let packageName = s.name;
 
           if (packageName && packageName !== '' && packageName.startsWith('custom_field') && s.key) {
@@ -294,17 +379,16 @@ export function usePageTranslation(config = {}) {
         }
         return {
           ...s,
-          providerTranslated: forceRetranslate ? '' : (s.providerTranslated || translated || ''),
-          translated: forceRetranslate ? '' : translated,
+          providerTranslated: s.providerTranslated || translated || '',
+          translated,
           status,
         };
       });
 
       setStrings(currentStrings);
 
-      // Check if all already translated (skip check if forceRetranslate)
+      // Check if all already translated
       const allDone =
-        !forceRetranslate &&
         currentStrings.length > 0 &&
         currentStrings.every((s) => s.translated && String(s.translated).trim() !== '');
 
@@ -455,6 +539,8 @@ export function usePageTranslation(config = {}) {
       targetLang,
       sourceLang,
       postId,
+      isRetranslate,
+      retranslateStatus,
     ]
   );
 
@@ -628,6 +714,7 @@ export function usePageTranslation(config = {}) {
       sourcePageData,
       options: {
         provider: selectedProvider,
+        sourcePostId,
       },
     });
 
@@ -688,7 +775,7 @@ export function usePageTranslation(config = {}) {
     }
 
     return res;
-  }, [strings, selectedProvider, postId, translationStats, editorType, sourcePageData]);
+  }, [strings, selectedProvider, postId, translationStats, editorType, sourcePageData, isRetranslate, sourcePostId]);
 
   return {
     isProviderModalOpen,
@@ -708,6 +795,8 @@ export function usePageTranslation(config = {}) {
     progress,
     translationStats,
     extractAndTranslate,
+    retranslateStatus,
+    checkRetranslateStatus,
     retranslateFailed,
     showReTranslateAll,
     isRetrying,

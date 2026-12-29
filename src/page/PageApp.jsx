@@ -18,11 +18,21 @@ import { __, sprintf } from '@wordpress/i18n';
 export function PageApp() {
   const config =
     (typeof window !== 'undefined' && window.TranslateSenseEditorData) || {};
+  const isRetranslate = Boolean(config.isRetranslate);
+  const proUrl = config.proUrl || '';
+  const [translateFullPage, setTranslateFullPage] = useState(false);
+  const [selectedScopes, setSelectedScopes] = useState({
+    title: false,
+    custom_fields: false,
+    content: false,
+  });
 
   const translation = usePageTranslation(config);
 
   const {
     loadProviders,
+    checkRetranslateStatus,
+    retranslateStatus,
     setIsProviderModalOpen,
     isProviderModalOpen,
     isReviewModalOpen,
@@ -31,13 +41,35 @@ export function PageApp() {
   } = translation;
   const isProgressOpen = Boolean(translation.progress?.isOpen);
 
+  // Sync preview scope selection with detected counts only when a valid manifest exists.
+  useEffect(() => {
+    if (!isRetranslate || !retranslateStatus?.loaded || !retranslateStatus?.hasManifest) return;
+    const counts = retranslateStatus.counts || { title: 0, custom_fields: 0, content: 0 };
+    setSelectedScopes({
+      title: counts.title > 0,
+      custom_fields: counts.custom_fields > 0,
+      content: counts.content > 0,
+    });
+  }, [isRetranslate, retranslateStatus]);
+
+  const handleToggleScope = useCallback((scopeKey) => {
+    setSelectedScopes((prev) => ({
+      ...prev,
+      [scopeKey]: !prev[scopeKey],
+    }));
+  }, []);
+
   const handleOpenProvider = useCallback(() => {
     if (config.postId) {
       dismissInitialPrompt(config.postId);
     }
+    setTranslateFullPage(false);
     loadProviders();
+    if (isRetranslate) {
+      checkRetranslateStatus();
+    }
     setIsProviderModalOpen(true);
-  }, [loadProviders, setIsProviderModalOpen, config.postId]);
+  }, [loadProviders, checkRetranslateStatus, isRetranslate, setIsProviderModalOpen, config.postId]);
 
   const handleShowInitialPrompt = useCallback(() => {
     if (
@@ -65,6 +97,9 @@ export function PageApp() {
   });
 
   const handleStartTranslation = async () => {
+    if (isRetranslate) {
+      return;
+    }
     translation.setIsProviderModalOpen(false);
     await translation.extractAndTranslate(translation.selectedProvider);
   };
@@ -279,6 +314,13 @@ export function PageApp() {
                 selectedProvider={translation.selectedProvider}
                 onSelectProvider={translation.setSelectedProvider}
                 onStartTranslation={handleStartTranslation}
+                isRetranslate={isRetranslate}
+                proUrl={proUrl}
+                retranslateStatus={retranslateStatus}
+                selectedScopes={selectedScopes}
+                onToggleScope={handleToggleScope}
+                translateFullPage={translateFullPage}
+                onToggleFullPage={setTranslateFullPage}
                 onViewError={(p) =>
                   translation.setErrorModal({
                     isOpen: true,

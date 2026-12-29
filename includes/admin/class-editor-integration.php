@@ -14,6 +14,7 @@ use TranslateSense\Includes\AI\Ai_Connector_Bridge;
 use TranslateSense\Includes\Content\Processor\Block_Processor;
 use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Re_Translate\Re_Translate;
+use TranslateSense\Includes\Re_Translate\Re_Translate_Manifest;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -183,6 +184,18 @@ class Editor_Integration {
 	}
 
 	/**
+	 * Lightweight check for whether a target post has the manifest meta key.
+	 *
+	 * Does not read or parse the manifest payload or run change detection on page load.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return bool
+	 */
+	public static function has_translation_manifest_key( int $post_id ): bool {
+		return $post_id > 0 && metadata_exists( 'post', $post_id, Re_Translate_Manifest::META_KEY );
+	}
+
+	/**
 	 * Check if post is already translated.
 	 *
 	 * @param int $post_id Post ID.
@@ -308,7 +321,7 @@ class Editor_Integration {
 			return;
 		}
 
-		$is_retranslate = self::is_post_already_translated( $post_id );
+		$is_retranslate = self::has_translation_manifest_key( $post_id );
 
 		$source_post_id = self::get_source_post_id( $post_id );
 
@@ -511,6 +524,7 @@ class Editor_Integration {
 				'pluginUrl'                 => TRANSLATESENSE_PLUGIN_URL,
 				'docsUrl'                   => defined( 'TRANSLATESENSE_DOCS_URL' ) ? TRANSLATESENSE_DOCS_URL : 'https://docs.dragwyb.com/',
 				'isRetranslate'             => $is_retranslate,
+				'proUrl'                    => Admin_Menu::get_pro_url( 'editor_retranslate_modal', 'retranslate_pro' ),
 				'showInitialPromptModal'    => ( ! $is_retranslate && '1' === (string) $show_initial_prompt_modal ),
 				'settingsUrl'               => esc_url_raw( Admin_Menu::get_dashboard_url( 'settings' ) ),
 				'connectorsUrl'             => esc_url_raw( admin_url( 'options-connectors.php' ) ),
@@ -804,7 +818,7 @@ class Editor_Integration {
 		if ( ! empty( $polylang_lang[ $source_lang ]['flag'] ) ) {
 			$source_lang_flag = sprintf( '<img src="%s" alt="%s" style="width:15px"/>', esc_url( $polylang_lang[ $source_lang ]['flag'] ), esc_attr( $polylang_lang[ $source_lang ]['name'] ?? '' ) );
 		}
-		$is_retranslate = self::is_post_already_translated( $post_id );
+		$is_retranslate = self::has_translation_manifest_key( $post_id );
 		?>
 		<div class="translatesense-metabox-content">
 			<button type="button" id="ts-metabox-translate-btn" class="button button-primary widefat ts-open-translate-btn">
@@ -843,7 +857,7 @@ class Editor_Integration {
 		}
 
 		global $post;
-		$is_retranslate = $post instanceof \WP_Post && self::is_post_already_translated( (int) $post->ID );
+		$is_retranslate = $post instanceof \WP_Post && self::has_translation_manifest_key( (int) $post->ID );
 		?>
 		<button type="button" id="ts-media-translate-btn" class="button button-primary ts-open-translate-btn">
 			<span class="dashicons dashicons-translation"></span>

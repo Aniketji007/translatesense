@@ -4036,21 +4036,40 @@ class Rest_Api {
 			}
 		}
 
-		$changed_only   = is_array( $params ) && ! empty( $params['changed_only'] );
-		$target_post_id = is_array( $params ) && ! empty( $params['target_post_id'] ) ? absint( $params['target_post_id'] ) : 0;
+		$changed_only   = ( is_array( $params ) && array_key_exists( 'changed_only', $params ) )
+			? (bool) $params['changed_only']
+			: (bool) $request->get_param( 'changed_only' );
+		$target_post_id = ( is_array( $params ) && array_key_exists( 'target_post_id', $params ) )
+			? absint( $params['target_post_id'] )
+			: absint( $request->get_param( 'target_post_id' ) );
 		$has_manifest   = false;
+		$manifest_state = 'missing';
 		$block_moves    = array();
 
 		if ( $changed_only && $target_post_id > 0 && current_user_can( 'edit_post', $target_post_id ) ) {
-			$linked_source = absint( get_post_meta( $target_post_id, '_translatesense_source_id', true ) );
-			if ( $linked_source <= 0 ) {
-				$linked_source = Editor_Integration::get_source_post_id( $target_post_id );
-			}
-			if ( $linked_source === $post_id ) {
-				$diff            = \TranslateSense\Includes\Re_Translate\Re_Translate::manager()->filter_changed_strings( $target_post_id, $package_strings, $target_language, $post_id );
-				$package_strings = $diff['strings'];
-				$has_manifest    = $diff['has_manifest'];
-				$block_moves     = isset( $diff['block_moves'] ) && is_array( $diff['block_moves'] ) ? $diff['block_moves'] : array();
+			if ( metadata_exists( 'post', $target_post_id, \TranslateSense\Includes\Re_Translate\Re_Translate_Manifest::META_KEY ) ) {
+				$linked_source = absint( get_post_meta( $target_post_id, '_translatesense_source_id', true ) );
+				if ( $linked_source <= 0 ) {
+					$linked_source = Editor_Integration::get_source_post_id( $target_post_id );
+				}
+				if ( $linked_source === $post_id ) {
+					$diff = \TranslateSense\Includes\Re_Translate\Re_Translate::manager()->filter_changed_strings( $target_post_id, $package_strings, $target_language, $post_id );
+					if ( ! empty( $diff['has_manifest'] ) ) {
+						$manifest_state  = 'valid';
+						$has_manifest    = true;
+						$package_strings = $diff['strings'];
+						$block_moves     = isset( $diff['block_moves'] ) && is_array( $diff['block_moves'] ) ? $diff['block_moves'] : array();
+					} else {
+						$manifest_state  = 'invalid';
+						$package_strings = array();
+					}
+				} else {
+					$manifest_state  = 'invalid';
+					$package_strings = array();
+				}
+			} else {
+				// Never perform outdated detection or return false-positive changes without a manifest.
+				$package_strings = array();
 			}
 		}
 
@@ -4062,6 +4081,7 @@ class Rest_Api {
 				'strings'                     => $package_strings,
 				'changed_only'                => $changed_only,
 				'has_manifest'                => $has_manifest,
+				'manifest_state'              => $manifest_state,
 				'block_moves'                 => $block_moves,
 				'custom_fields_sync_enabled'  => $is_sync_enabled,
 				'skipped_custom_fields_count' => $skipped_cf_count,
