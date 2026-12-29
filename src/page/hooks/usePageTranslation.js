@@ -1,6 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from '@wordpress/element';
 import { getEvaluatedProviders } from '../../services/providers/providerService';
-import { extractPostStrings, markPostTranslated } from '../services/pageTranslationService';
+import { extractPostStrings, getRetranslateStatus, markPostTranslated } from '../services/pageTranslationService';
 import { getCoreInstance } from '../../services/core/coreService';
 import { parseHideReviewNotice } from '../../services/api/reviewService';
 import { isEmailOrUrl } from '../../utils/validation';
@@ -72,28 +72,18 @@ function applyTranslationResult(list, result, core, providerId, options = {}) {
   });
 }
 
-function getStringScope(item) {
-  const name = String(item?.name || item?.widget_id || '').toLowerCase();
-  if (name === 'post_title') return 'title';
-  if (name.startsWith('custom_field')) return 'custom_fields';
-  return 'content';
-}
-
-function getScopeCounts(list) {
-  const counts = { title: 0, custom_fields: 0, content: 0, blocks: 0, total: 0 };
-  if (!Array.isArray(list)) return counts;
-  const blockIndices = new Set();
-  list.forEach((item) => {
-    const scope = getStringScope(item);
-    counts[scope] += 1;
-    counts.total += 1;
-    if (scope === 'content' && typeof item?.block_index === 'number' && item.block_index >= 0) {
-      blockIndices.add(item.block_index);
-    }
-  });
-  counts.blocks = blockIndices.size;
-  return counts;
-}
+const EMPTY_RETRANSLATE_COUNTS = {
+  title: 0,
+  excerpt: 0,
+  post_name: 0,
+  custom_fields: 0,
+  content: 0,
+  blocks: 0,
+  modified: 0,
+  added: 0,
+  removed: 0,
+  total: 0,
+};
 
 export function usePageTranslation(config = {}) {
   const [isProviderModalOpen, setIsProviderModalOpen] = useState(false);
@@ -151,8 +141,7 @@ export function usePageTranslation(config = {}) {
     error: '',
     hasManifest: false,
     manifestState: '',
-    strings: [],
-    counts: { title: 0, custom_fields: 0, content: 0, blocks: 0, total: 0 },
+    counts: EMPTY_RETRANSLATE_COUNTS,
   });
 
   const handleDismissReviewNotice = useCallback(() => {
@@ -224,7 +213,7 @@ export function usePageTranslation(config = {}) {
 
   // Fetch re-translation change status & per-scope counts when Provider Modal opens
   const checkRetranslateStatus = useCallback(async () => {
-    if (!isRetranslate || !sourcePostId || !postId) return null;
+    if (!isRetranslate || !postId) return null;
 
     setRetranslateStatus((prev) => ({
       ...prev,
@@ -234,28 +223,27 @@ export function usePageTranslation(config = {}) {
     }));
 
     try {
-      const res = await extractPostStrings(sourcePostId, editorType, targetLang, {
-        changedOnly: true,
-        targetPostId: postId,
-      });
-
-      if (res && res.custom_fields_sync_enabled !== undefined) {
-        setIsCustomFieldsSyncEnabled(Boolean(res.custom_fields_sync_enabled));
-      }
-      if (res && res.skipped_custom_fields_count !== undefined) {
-        setSkippedCustomFieldsCount(Number(res.skipped_custom_fields_count) || 0);
-      }
-
-      const resStrings = Array.isArray(res?.strings) ? res.strings : [];
-      const filteredStrings = resStrings.filter((s) => !isEmailOrUrl(s.value || ''));
-      const counts = getScopeCounts(filteredStrings);
+      const res = await getRetranslateStatus(postId, sourcePostId);
+      const rawCounts = res?.counts && typeof res.counts === 'object' ? res.counts : {};
+      const counts = {
+        ...EMPTY_RETRANSLATE_COUNTS,
+        title: Number(rawCounts.title) || 0,
+        excerpt: Number(rawCounts.excerpt) || 0,
+        post_name: Number(rawCounts.post_name) || 0,
+        custom_fields: Number(rawCounts.custom_fields) || 0,
+        content: Number(rawCounts.content) || 0,
+        blocks: Number(rawCounts.blocks) || 0,
+        modified: Number(rawCounts.modified) || 0,
+        added: Number(rawCounts.added) || 0,
+        removed: Number(rawCounts.removed) || 0,
+        total: Number(rawCounts.total) || 0,
+      };
       const status = {
         loading: false,
         loaded: true,
         error: '',
         hasManifest: Boolean(res?.has_manifest),
         manifestState: res?.manifest_state || '',
-        strings: filteredStrings,
         counts,
       };
       setRetranslateStatus(status);
@@ -267,13 +255,12 @@ export function usePageTranslation(config = {}) {
         error: err?.message || __('Could not check re-translation status.', 'translatesense'),
         hasManifest: false,
         manifestState: '',
-        strings: [],
-        counts: { title: 0, custom_fields: 0, content: 0, blocks: 0, total: 0 },
+        counts: EMPTY_RETRANSLATE_COUNTS,
       };
       setRetranslateStatus(status);
       return status;
     }
-  }, [isRetranslate, sourcePostId, postId, editorType, targetLang]);
+  }, [isRetranslate, sourcePostId, postId]);
 
   // Extract strings and run translation
   const extractAndTranslate = useCallback(

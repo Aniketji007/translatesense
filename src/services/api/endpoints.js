@@ -10,6 +10,7 @@ export const ENDPOINTS = {
   CLEAR_CACHE: 'clear-cache',
   OPEN_MAPPING_SANDBOX: 'open-mapping-sandbox',
   EXTRACT_STRINGS: 'extract-strings',
+  RE_TRANSLATE_STATUS: 're-translate-status',
   TRANSLATE_BATCH: 'translate-batch',
   TRANSLATE_POST: 'translate-post',
   BULK_START: 'bulk-start',

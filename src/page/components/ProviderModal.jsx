@@ -55,18 +55,26 @@ export function ProviderModal({
   ];
 
   const getChangesSummaryText = () => {
-    if (counts.blocks > 0) {
+    const otherChanges = Math.max(0, (Number(counts.total) || 0) - (Number(counts.blocks) || 0));
+    if (counts.blocks > 0 && otherChanges > 0) {
       return sprintf(
-        /* translators: 1: Blocks count, 2: block/blocks, 3: Changes count, 4: content change/content changes. */
-        __('%1$d %2$s and %3$d %4$s found for update.', 'translatesense'),
+        /* translators: 1: Blocks count, 2: block/blocks, 3: Other changes count, 4: change/changes. */
+        __('%1$d %2$s and %3$d other %4$s found for update.', 'translatesense'),
         counts.blocks,
         _n('block', 'blocks', counts.blocks, 'translatesense'),
-        counts.total,
-        _n('content change', 'content changes', counts.total, 'translatesense')
+        otherChanges,
+        _n('change', 'changes', otherChanges, 'translatesense')
+      );
+    }
+    if (counts.blocks > 0) {
+      return sprintf(
+        /* translators: %d: Number of outdated blocks/widgets found. */
+        _n('%d content block found for update.', '%d content blocks found for update.', counts.blocks, 'translatesense'),
+        counts.blocks
       );
     }
     return sprintf(
-      /* translators: %d: Number of changed strings found. */
+      /* translators: %d: Number of changed items found. */
       _n('%d content change found for update.', '%d content changes found for update.', counts.total, 'translatesense'),
       counts.total
     );
