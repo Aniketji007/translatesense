@@ -20,6 +20,7 @@ use TranslateSense\Includes\Translation\Taxonomy\Taxonomy_Translator;
 use TranslateSense\Includes\Admin\Editor_Integration;
 use TranslateSense\Includes\Integrations\WC\WC_Integration;
 use TranslateSense\Includes\Integrations\WC\Product_Attribute_Translator;
+use TranslateSense\Includes\Re_Translate\Re_Translate;
 
 use WP_Post;
 use WP_Error;
@@ -164,107 +165,104 @@ abstract class Base_Builder {
 		$translated_title   = $this->translate_title( $source_post->post_title, $source_lang, $target_lang, $custom_opts );
 		$translated_excerpt = $this->translate_excerpt( $source_post->post_excerpt, $source_lang, $target_lang, $custom_opts );
 
-		// Allow style CSS properities temporarily.
-		add_filter( 'safe_style_css', array( $this, 'allowed_css_properties' ), 10, 1 );
+		// Initialize one isolated in-memory manifest collector for this target post.
+		$expected_fp     = isset( $options['expected_source_fingerprint'] ) && is_string( $options['expected_source_fingerprint'] )
+			? $options['expected_source_fingerprint']
+			: '';
+		$re_manager      = class_exists( Re_Translate::class ) ? Re_Translate::manager() : null;
+		$collector       = $re_manager
+			? $re_manager->create_collector( $post_id, $is_existing ? $existing_post_id : 0, $expected_fp )
+			: null;
+		$created_post_id = 0;
 
-		// 2. Translate Builder Content
-		$translated_content = $this->translate_content( $source_post, $source_lang, $target_lang, $custom_opts );
-
-		// Remove filter after translation.
-		remove_filter( 'safe_style_css', array( $this, 'allowed_css_properties' ), 10, 1 );
-
-		$wp_post_content = ! empty( $translated_content ) && is_string( $translated_content ) ? $translated_content : $source_post->post_content;
-
-		// Translate internal references (URLs and media) across content strings in batch.
-		$translator         = new Internal_Link_Translator();
-		$content_batch      = array(
-			'post_content' => $wp_post_content,
-			'post_excerpt' => $translated_excerpt,
-		);
-		$translated_batch   = $translator->translate_batch( $content_batch, $target_lang );
-		$wp_post_content    = is_string( $translated_batch['post_content'] ?? null ) ? $translated_batch['post_content'] : $wp_post_content;
-		$translated_excerpt = is_string( $translated_batch['post_excerpt'] ?? null ) ? $translated_batch['post_excerpt'] : $translated_excerpt;
-
-		$taxonomy_options = array(
-			'user_id'             => ( array_key_exists( 'user_id', $options ) && null !== $options['user_id'] ) ? (int) $options['user_id'] : null,
-			'enforce_permissions' => array_key_exists( 'enforce_permissions', $options ) ? (bool) $options['enforce_permissions'] : true,
-			'skip_unauthorized'   => ! empty( $options['skip_unauthorized'] ),
-		);
-
-		// Existing translations are updated in place. Slug and status settings
-		// are creation-only and must not overwrite editorial choices on a target.
-		$create_args = array(
-			'post_excerpt'           => $translated_excerpt,
-			'provider'               => $provider,
-			'in_memory_translations' => $in_memory_translations,
-			'user_id'                => $taxonomy_options['user_id'],
-			'enforce_permissions'    => $taxonomy_options['enforce_permissions'],
-		);
-
-		if ( 'product' === $source_post->post_type ) {
-			Product_Attribute_Translator::set_current_context(
-				array(
-					'provider'               => $provider,
-					'in_memory_translations' => $in_memory_translations,
-					'source_lang'            => $source_lang,
-					'target_lang'            => $target_lang,
-					'user_id'                => $taxonomy_options['user_id'],
-					'enforce_permissions'    => $taxonomy_options['enforce_permissions'],
-				)
-			);
-		}
-
-		if ( ! $is_existing ) {
-			$create_args['post_status'] = $bulk_post_status;
-			$tranlsated_slug            = sanitize_title( Translate::translate_slug( $source_post->post_name, $translated_title, $source_lang, $target_lang, $custom_opts ) );
-
-			if ( ! empty( $tranlsated_slug ) ) {
-				$create_args['post_name'] = $tranlsated_slug;
+		try {
+			$content_opts = $custom_opts;
+			if ( null !== $collector ) {
+				$content_opts['on_string_translated'] = static function (
+					string $raw_source,
+					string $filtered_source,
+					string $translated_text,
+					string $widget_id,
+					string $manifest_key = '',
+					bool $resolved = true
+				) use ( $collector ): void {
+					$collector->record_from_translate(
+						$raw_source,
+						$filtered_source,
+						$translated_text,
+						$widget_id,
+						$manifest_key,
+						$resolved
+					);
+				};
 			}
-		}
 
-		$include_taxonomies    = ! array_key_exists( 'include_taxonomies', $options ) || ! empty( $options['include_taxonomies'] );
-		$translated_taxonomies = array();
+			// Allow style CSS properities temporarily.
+			add_filter( 'safe_style_css', array( $this, 'allowed_css_properties' ), 10, 1 );
 
-		// 3. Resolve taxonomy translations before creating/updating the target post (Bulk workflow only).
-		// This ensures Polylang can link existing translated terms during its copy pass.
-		if ( $include_taxonomies ) {
-			$translated_taxonomies = Taxonomy_Translator::prepare_post_translation(
-				$post_id,
-				$target_lang,
-				(string) $source_lang,
-				(string) $provider,
-				$in_memory_translations,
-				$taxonomy_options
+			// 2. Translate Builder Content
+			$translated_content = $this->translate_content( $source_post, $source_lang, $target_lang, $content_opts );
+
+			// Remove filter after translation.
+			remove_filter( 'safe_style_css', array( $this, 'allowed_css_properties' ), 10, 1 );
+
+			$wp_post_content = ! empty( $translated_content ) && is_string( $translated_content ) ? $translated_content : $source_post->post_content;
+
+			// Translate internal references (URLs and media) across content strings in batch.
+			$translator         = new Internal_Link_Translator();
+			$content_batch      = array(
+				'post_content' => $wp_post_content,
+				'post_excerpt' => $translated_excerpt,
+			);
+			$translated_batch   = $translator->translate_batch( $content_batch, $target_lang );
+			$wp_post_content    = is_string( $translated_batch['post_content'] ?? null ) ? $translated_batch['post_content'] : $wp_post_content;
+			$translated_excerpt = is_string( $translated_batch['post_excerpt'] ?? null ) ? $translated_batch['post_excerpt'] : $translated_excerpt;
+
+			$taxonomy_options = array(
+				'user_id'             => ( array_key_exists( 'user_id', $options ) && null !== $options['user_id'] ) ? (int) $options['user_id'] : null,
+				'enforce_permissions' => array_key_exists( 'enforce_permissions', $options ) ? (bool) $options['enforce_permissions'] : true,
+				'skip_unauthorized'   => ! empty( $options['skip_unauthorized'] ),
 			);
 
-			if ( is_wp_error( $translated_taxonomies ) ) {
-				if ( 'product' === $source_post->post_type ) {
-					Product_Attribute_Translator::clear_current_context();
-				}
-				return $translated_taxonomies;
-			}
-		} else {
-			$create_args['skip_taxonomies_sync'] = true;
-		}
-
-		// 3b. Resolve featured-image and product gallery media translation before creating/updating the target post.
-		$include_media         = Polylang_Bridge::is_media_translation_enabled();
-		$featured_media_result = array();
-		$gallery_media_result  = array();
-
-		if ( $include_media ) {
-			$featured_media_result = Media_Translator::prepare_featured_image_for_post(
-				$post_id,
-				$target_lang,
-				(string) $source_lang,
-				(string) $provider,
-				$in_memory_translations,
-				$taxonomy_options
+			// Existing translations are updated in place. Slug and status settings
+			// are creation-only and must not overwrite editorial choices on a target.
+			$create_args = array(
+				'post_excerpt'           => $translated_excerpt,
+				'provider'               => $provider,
+				'in_memory_translations' => $in_memory_translations,
+				'user_id'                => $taxonomy_options['user_id'],
+				'enforce_permissions'    => $taxonomy_options['enforce_permissions'],
 			);
 
 			if ( 'product' === $source_post->post_type ) {
-				$gallery_media_result           = Media_Translator::prepare_product_gallery_for_post(
+				Product_Attribute_Translator::set_current_context(
+					array(
+						'provider'               => $provider,
+						'in_memory_translations' => $in_memory_translations,
+						'source_lang'            => $source_lang,
+						'target_lang'            => $target_lang,
+						'user_id'                => $taxonomy_options['user_id'],
+						'enforce_permissions'    => $taxonomy_options['enforce_permissions'],
+					)
+				);
+			}
+
+			if ( ! $is_existing ) {
+				$create_args['post_status'] = $bulk_post_status;
+				$tranlsated_slug            = sanitize_title( Translate::translate_slug( $source_post->post_name, $translated_title, $source_lang, $target_lang, $custom_opts ) );
+
+				if ( ! empty( $tranlsated_slug ) ) {
+					$create_args['post_name'] = $tranlsated_slug;
+				}
+			}
+
+			$include_taxonomies    = ! array_key_exists( 'include_taxonomies', $options ) || ! empty( $options['include_taxonomies'] );
+			$translated_taxonomies = array();
+
+			// 3. Resolve taxonomy translations before creating/updating the target post (Bulk workflow only).
+			// This ensures Polylang can link existing translated terms during its copy pass.
+			if ( $include_taxonomies ) {
+				$translated_taxonomies = Taxonomy_Translator::prepare_post_translation(
 					$post_id,
 					$target_lang,
 					(string) $source_lang,
@@ -272,111 +270,181 @@ abstract class Base_Builder {
 					$in_memory_translations,
 					$taxonomy_options
 				);
-				$create_args['gallery_handled'] = true;
+
+				if ( is_wp_error( $translated_taxonomies ) ) {
+					if ( null !== $collector ) {
+						$collector->rollback_batch();
+					}
+					if ( 'product' === $source_post->post_type ) {
+						Product_Attribute_Translator::clear_current_context();
+					}
+					return $translated_taxonomies;
+				}
+			} else {
+				$create_args['skip_taxonomies_sync'] = true;
 			}
-		}
 
-		// 4. Create or update Polylang translated post.
-		$created_post_id = Polylang_Bridge::create_or_update_translated_post(
-			$post_id,
-			$target_lang,
-			$translated_title,
-			$wp_post_content,
-			$create_args
-		);
+			// 3b. Resolve featured-image and product gallery media translation before creating/updating the target post.
+			$include_media         = Polylang_Bridge::is_media_translation_enabled();
+			$featured_media_result = array();
+			$gallery_media_result  = array();
 
-		if ( is_wp_error( $created_post_id ) ) {
-			if ( 'product' === $source_post->post_type ) {
-				Product_Attribute_Translator::clear_current_context();
+			if ( $include_media ) {
+				$featured_media_result = Media_Translator::prepare_featured_image_for_post(
+					$post_id,
+					$target_lang,
+					(string) $source_lang,
+					(string) $provider,
+					$in_memory_translations,
+					$taxonomy_options
+				);
+
+				if ( 'product' === $source_post->post_type ) {
+					$gallery_media_result           = Media_Translator::prepare_product_gallery_for_post(
+						$post_id,
+						$target_lang,
+						(string) $source_lang,
+						(string) $provider,
+						$in_memory_translations,
+						$taxonomy_options
+					);
+					$create_args['gallery_handled'] = true;
+				}
 			}
-			return $created_post_id;
-		}
 
-		// 4. Builder-specific persistence runs after the post and Polylang
-		$this->after_save_post( $created_post_id );
-		Polylang_Synchronizer::attach_translated_media_to_post( $created_post_id );
-
-		$sync_warnings_to_merge = Taxonomy_Translator::get_last_warnings();
-		if ( ! empty( $featured_media_result['warning'] ) ) {
-			$sync_warnings_to_merge[] = (string) $featured_media_result['warning'];
-		}
-		if ( ! empty( $gallery_media_result['warnings'] ) && is_array( $gallery_media_result['warnings'] ) ) {
-			foreach ( $gallery_media_result['warnings'] as $gallery_warn ) {
-				$sync_warnings_to_merge[] = (string) $gallery_warn;
-			}
-		}
-		if ( ! empty( $sync_warnings_to_merge ) ) {
-			$existing_warnings = (array) get_post_meta( $created_post_id, '_translatesense_sync_warnings', true );
-			update_post_meta( $created_post_id, '_translatesense_sync_warnings', array_values( array_unique( array_merge( $existing_warnings, $sync_warnings_to_merge ) ) ) );
-		}
-
-		// Assign resolved translated featured image and product gallery (or clear stale/source safely).
-		if ( $include_media ) {
-			Media_Translator::assign_featured_image_to_post(
-				$created_post_id,
-				$featured_media_result,
-				$is_existing
+			// 4. Create or update Polylang translated post.
+			$created_post_id = Polylang_Bridge::create_or_update_translated_post(
+				$post_id,
+				$target_lang,
+				$translated_title,
+				$wp_post_content,
+				$create_args
 			);
 
-			if ( 'product' === get_post_type( $created_post_id ) ) {
-				Media_Translator::assign_product_gallery_to_post(
+			if ( is_wp_error( $created_post_id ) ) {
+				if ( null !== $collector ) {
+					$collector->rollback_batch();
+				}
+				if ( 'product' === $source_post->post_type ) {
+					Product_Attribute_Translator::clear_current_context();
+				}
+				return $created_post_id;
+			}
+
+			// 4b. Builder-specific persistence runs after the post and Polylang links exist.
+			$this->after_save_post( $created_post_id );
+
+			// Bind collector so `translatesense_after_translate_post` commits it once
+			// without re-extracting content. On save failure, roll back staged entries
+			// and keep the empty collector registered so the hook does not fall back to
+			// full re-extraction and overwrite valid prior manifest state.
+			if ( null !== $collector && null !== $re_manager ) {
+				if ( ! $this->did_last_save_succeed() ) {
+					$collector->rollback_batch();
+				}
+				$re_manager->register_collector( (int) $created_post_id, $collector );
+			}
+
+			Polylang_Synchronizer::attach_translated_media_to_post( $created_post_id );
+
+			$sync_warnings_to_merge = Taxonomy_Translator::get_last_warnings();
+			if ( ! empty( $featured_media_result['warning'] ) ) {
+				$sync_warnings_to_merge[] = (string) $featured_media_result['warning'];
+			}
+			if ( ! empty( $gallery_media_result['warnings'] ) && is_array( $gallery_media_result['warnings'] ) ) {
+				foreach ( $gallery_media_result['warnings'] as $gallery_warn ) {
+					$sync_warnings_to_merge[] = (string) $gallery_warn;
+				}
+			}
+			if ( ! empty( $sync_warnings_to_merge ) ) {
+				$existing_warnings = (array) get_post_meta( $created_post_id, '_translatesense_sync_warnings', true );
+				update_post_meta( $created_post_id, '_translatesense_sync_warnings', array_values( array_unique( array_merge( $existing_warnings, $sync_warnings_to_merge ) ) ) );
+			}
+
+			// Assign resolved translated featured image and product gallery (or clear stale/source safely).
+			if ( $include_media ) {
+				Media_Translator::assign_featured_image_to_post(
 					$created_post_id,
-					$gallery_media_result,
+					$featured_media_result,
 					$is_existing
 				);
-			}
-		}
 
-		// Replace copied source-language assignments with resolved target-language terms.
-		if ( $include_taxonomies ) {
-			$taxonomy_assignment = Taxonomy_Translator::assign_translated_terms(
-				$created_post_id,
-				$translated_taxonomies,
-				$is_existing,
+				if ( 'product' === get_post_type( $created_post_id ) ) {
+					Media_Translator::assign_product_gallery_to_post(
+						$created_post_id,
+						$gallery_media_result,
+						$is_existing
+					);
+				}
+			}
+
+			// Replace copied source-language assignments with resolved target-language terms.
+			if ( $include_taxonomies ) {
+				$taxonomy_assignment = Taxonomy_Translator::assign_translated_terms(
+					$created_post_id,
+					$translated_taxonomies,
+					$is_existing,
+					$post_id,
+					$taxonomy_options
+				);
+
+				if ( is_wp_error( $taxonomy_assignment ) ) {
+					// Never leave source-language terms attached to a newly created target.
+					if ( ! $is_existing ) {
+						foreach ( array_keys( $translated_taxonomies ) as $failed_taxonomy ) {
+							wp_set_object_terms( $created_post_id, array(), $failed_taxonomy, false );
+						}
+					}
+					return $taxonomy_assignment;
+				}
+			}
+
+			// 5. Apply dynamic custom-field and ACF translation, copy, and copy-once rules.
+			Custom_Field_Translator::apply_target_metadata(
 				$post_id,
-				$taxonomy_options
+				$created_post_id,
+				$source_lang,
+				$target_lang,
+				$is_existing,
+				$custom_opts
 			);
 
-			if ( is_wp_error( $taxonomy_assignment ) ) {
-				// Never leave source-language terms attached to a newly created target.
-				if ( ! $is_existing ) {
-					foreach ( array_keys( $translated_taxonomies ) as $failed_taxonomy ) {
-						wp_set_object_terms( $created_post_id, array(), $failed_taxonomy, false );
-					}
+			/**
+			 * Fires after the complete TranslateSense post translation pipeline.
+			 *
+			 * @param int    $source_post_id Source post ID.
+			 * @param int    $target_post_id Target post ID.
+			 * @param string $target_lang    Target language slug.
+			 * @param bool   $is_existing    Whether an existing translation was updated.
+			 */
+			do_action( 'translatesense_after_translate_post', $post_id, $created_post_id, $target_lang, $is_existing );
+
+			$edit_url = Editor_Integration::get_post_edit_link( $created_post_id );
+
+			return array(
+				'target_post_id'   => $created_post_id,
+				'translated_title' => $translated_title,
+				'sync_warnings'    => get_post_meta( $created_post_id, '_translatesense_sync_warnings', true ),
+				'edit_url'         => $edit_url,
+				'view_url'         => get_permalink( $created_post_id ),
+			);
+		} finally {
+			if ( null !== $re_manager ) {
+				$release_id = is_int( $created_post_id ) && $created_post_id > 0 ? $created_post_id : ( $is_existing ? $existing_post_id : 0 );
+				if ( $release_id > 0 ) {
+					$re_manager->release_collector( $release_id );
 				}
-				return $taxonomy_assignment;
 			}
 		}
+	}
 
-		// 5. Apply dynamic custom-field and ACF translation, copy, and copy-once rules.
-		Custom_Field_Translator::apply_target_metadata(
-			$post_id,
-			$created_post_id,
-			$source_lang,
-			$target_lang,
-			$is_existing,
-			$custom_opts
-		);
-
-		/**
-		 * Fires after the complete TranslateSense post translation pipeline.
-		 *
-		 * @param int    $source_post_id Source post ID.
-		 * @param int    $target_post_id Target post ID.
-		 * @param string $target_lang    Target language slug.
-		 * @param bool   $is_existing    Whether an existing translation was updated.
-		 */
-		do_action( 'translatesense_after_translate_post', $post_id, $created_post_id, $target_lang, $is_existing );
-
-		$edit_url = Editor_Integration::get_post_edit_link( $created_post_id );
-
-		return array(
-			'target_post_id'   => $created_post_id,
-			'translated_title' => $translated_title,
-			'sync_warnings'    => get_post_meta( $created_post_id, '_translatesense_sync_warnings', true ),
-			'edit_url'         => $edit_url,
-			'view_url'         => get_permalink( $created_post_id ),
-		);
+	/**
+	 * Report whether builder-specific persistence in after_save_post() succeeded.
+	 *
+	 * @return bool
+	 */
+	public function did_last_save_succeed(): bool {
+		return true;
 	}
 
 	/**

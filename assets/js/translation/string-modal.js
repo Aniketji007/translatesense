@@ -190,9 +190,9 @@
 
       const result = {
         hash: item.hash || '',
-        source: sourceText,
+        source: this._replacePlaceholder(sourceText),
         status: 'Completed',
-        translated: sourceText
+        translated: this._replacePlaceholder(sourceText),
       };
 
       if (translatedText && '' !== translatedText && translatedText !== sourceText) {
@@ -238,19 +238,13 @@
 
       const result = {
         hash: item.hash || '',
-        source: sourceText,
+        source: this._replacePlaceholder(sourceText),
         status: 'Local AI Completed',
-        translated: sourceText
+        translated: this._replacePlaceholder(sourceText),
       };
 
-      if (translatedText && '' !== translatedText && translatedText !== sourceText && translatedText.includes(this.placeholderPrefix)) {
-        let updatedText = translatedText.replace(this.placeholderPrefix + ' : ', '');
-        updatedText = translatedText.replace(this.placeholderPrefix + ' :', '');
-
-        if (!updatedText.includes(this.placeholderText)) {
-          result.translated = updatedText;
-        }
-
+      if (translatedText && '' !== translatedText && translatedText !== sourceText) {
+        result.translated = translatedText;
         onProgressCallback(result);
       } else {
         onProgressCallback(result);
@@ -260,6 +254,17 @@
     }
   }
 
+  TranslateSenseStringModal.prototype._replacePlaceholder = function (text) {
+
+    if (!text || '' === text.trim()) {
+      return text;
+    }
+
+    return text.replace(
+      /ZXQPH_928374_QXZ\s*:\s*/g,
+      ''
+    );
+  }
 
   TranslateSenseStringModal.prototype._updateTranslatedString = async function (hash, sourceText, depth = 0) {
     const cellEle = this.getModalElement().querySelector(
@@ -267,7 +272,7 @@
     );
 
     if (!cellEle || depth > 2) {
-      return cellEle.innerText;
+      return this._replacePlaceholder(cellEle.innerText);
     }
 
     const textNodeCount = parseInt(cellEle.getAttribute('data-text-nodes')) || 0;
@@ -309,7 +314,7 @@
 
       return await this._updateTranslatedString(hash, sourceText, depth + 1);
     } else {
-      return cellEle.innerText;
+      return this._replacePlaceholder(cellEle.innerText);
     }
   };
 

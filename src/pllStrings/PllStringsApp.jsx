@@ -190,18 +190,12 @@ export function PllStringsApp() {
       if (e.target !== e.currentTarget) {
         return;
       }
-      if (isDiscoverOpen) {
-        return;
-      }
+      // Only allow overlay click when ErrorModal is open, returning to the previous modal.
       if (providerError) {
         setProviderError(null);
-        return;
-      }
-      if (state.phase === 'scope' || state.phase === 'select' || state.phase === 'summary') {
-        state.closeModal();
       }
     },
-    [isDiscoverOpen, providerError, state]
+    [providerError]
   );
 
   if (state.phase === 'idle' && !isDiscoverOpen) {
@@ -277,6 +271,8 @@ export function PllStringsApp() {
                   onLanguagesChange={setSelectedLanguages}
                   onNext={() => setCompactStep(2)}
                   notices={selectionNotice}
+                  docsName="translate-registered-plugin-theme-strings"
+                  docsCampaign="string_translation"
                   infoBanner={
                     <div className="ts-lang-info-banner">
                       <span className="ts-info-icon" aria-hidden="true">ℹ️</span>
@@ -303,6 +299,8 @@ export function PllStringsApp() {
                   startLabel={__('Start Translation', 'translatesense')}
                   radioName="ts_pll_provider"
                   notices={selectionNotice}
+                  docsName="translate-registered-plugin-theme-strings"
+                  docsCampaign="string_translation"
                   summaryContent={
                     <div className="ts-summary-box">
                       <div className="ts-summary-info">
@@ -365,6 +363,8 @@ export function PllStringsApp() {
                 defaultLanguage={defaultLanguage}
                 allowDefaultLanguage={true}
                 notices={selectionNotice}
+                docsName="translate-registered-plugin-theme-strings"
+                docsCampaign="string_translation"
               />
             );
           })()

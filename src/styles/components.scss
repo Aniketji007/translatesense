@@ -125,6 +125,13 @@
     }
   }
 
+  .ts-modal-header-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+
   .ts-modal-close-btn,
   .ts-bulk-close {
     background: #f8fafc !important;
@@ -676,4 +683,100 @@
   .ts-modal-overlay>.ts-alert-popup {
     width: calc(100% - 32px);
   }
+}
+
+// ==========================================================================
+// Centralized Documentation Links
+// ==========================================================================
+.ts-docs-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 26px;
+  height: 26px;
+  border-radius: 4px;
+  border: 1px solid var(--ts-border, #e2e8f0);
+  background: #f8fafc;
+  color: #64748b;
+  text-decoration: none;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
+
+  svg {
+    display: block;
+    flex-shrink: 0;
+  }
+
+  &:hover,
+  &:focus-visible {
+    color: var(--wp-admin-theme-color, $ts-primary);
+    background: #eff6ff;
+    border-color: #bfdbfe;
+    text-decoration: none;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--wp-admin-theme-color, $ts-primary);
+    outline-offset: 1px;
+  }
+
+  &.has-label {
+    width: auto;
+    height: auto;
+    padding: 4px 9px;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+  }
+
+  &.ts-docs-link-inline {
+    width: auto;
+    height: auto;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-weight: 500;
+    margin-left: 8px;
+    vertical-align: middle;
+
+    &:hover,
+    &:focus-visible {
+      background: transparent;
+      border-color: transparent;
+      color: var(--wp-admin-theme-color, $ts-primary);
+      text-decoration: underline;
+    }
+  }
+
+  &.ts-docs-link-card {
+    width: 22px;
+    height: 22px;
+    border-color: transparent;
+    background: transparent;
+    color: #94a3b8;
+
+    &:hover,
+    &:focus-visible {
+      color: var(--wp-admin-theme-color, $ts-primary);
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+  }
+}
+
+.ts-provider-name-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ts-settings-card-header-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }

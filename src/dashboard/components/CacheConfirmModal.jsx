@@ -12,7 +12,7 @@ export function CacheConfirmModal({ modal, isClearing, onClose, onConfirm }) {
   const isTranslations = modal.type === 'translations';
 
   return (
-    <div className="ts-modal-overlay" onClick={onClose}>
+    <div className="ts-modal-overlay" role="presentation">
       <div
         className="ts-modal-container ts-cache-confirm-modal"
         onClick={(e) => e.stopPropagation()}

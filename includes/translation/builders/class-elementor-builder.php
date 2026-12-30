@@ -39,6 +39,13 @@ class Elementor_Builder extends Base_Builder {
 	private static array $translated_content = array();
 
 	/**
+	 * Whether the most recent after_save_post() call persisted Elementor data cleanly.
+	 *
+	 * @var bool
+	 */
+	private static bool $last_save_succeeded = true;
+
+	/**
 	 * Get builder slug.
 	 */
 	public function get_builder_slug(): string {
@@ -56,8 +63,9 @@ class Elementor_Builder extends Base_Builder {
 	 */
 	public function translate_content( WP_Post $source_post, string $source_lang, string $target_lang, array $custom_opts = array() ) {
 		// Reset state first so an invalid/empty source cannot reuse a previous translation.
-		self::$target_lang        = $target_lang;
-		self::$translated_content = array();
+		self::$target_lang         = $target_lang;
+		self::$translated_content  = array();
+		self::$last_save_succeeded = true;
 
 		$elementor_data_raw = get_post_meta( $source_post->ID, '_elementor_data', true );
 		$elements           = is_string( $elementor_data_raw ) ? json_decode( $elementor_data_raw, true ) : $elementor_data_raw;
@@ -134,7 +142,9 @@ class Elementor_Builder extends Base_Builder {
 						continue;
 					}
 
-					self::translate_nested_setting( $element['settings'], $path, (string) $widget_type, $source_lang, $target_lang, $custom_opts );
+					$field_opts                 = $custom_opts;
+					$field_opts['manifest_key'] = (string) $path;
+					self::translate_nested_setting( $element['settings'], $path, (string) $widget_type, $source_lang, $target_lang, $field_opts );
 				}
 			}
 
@@ -249,8 +259,10 @@ class Elementor_Builder extends Base_Builder {
 			if ( is_array( $result ) && isset( $result['translated'] ) && is_string( $result['translated'] ) && '' !== trim( $result['translated'] ) ) {
 				$value = $result['translated'];
 			}
-		} catch ( \Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Intentionally ignored.
-			// Keep the original value when an individual string translation fails.
+		} catch ( \Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Keep original value and record failure.
+			if ( isset( $custom_opts['on_string_translated'] ) && is_callable( $custom_opts['on_string_translated'] ) ) {
+				$custom_opts['on_string_translated']( $value, $value, $value, $widget_type, (string) ( $custom_opts['manifest_key'] ?? '' ), false );
+			}
 		}
 	}
 
@@ -269,14 +281,26 @@ class Elementor_Builder extends Base_Builder {
 	}
 
 	/**
+	 * Report whether the latest Elementor data save succeeded.
+	 *
+	 * @return bool
+	 */
+	public function did_last_save_succeed(): bool {
+		return self::$last_save_succeeded;
+	}
+
+	/**
 	 * Save translated Elementor data after the translated post is created.
 	 *
 	 * @param int $target_post_id Translated post ID.
 	 */
 	public function after_save_post( int $target_post_id ): void {
 		if ( $target_post_id <= 0 || empty( self::$translated_content ) || ! is_array( self::$translated_content ) ) {
+			self::$last_save_succeeded = true;
 			return;
 		}
+
+		self::$last_save_succeeded = false;
 
 		$elementor_json = wp_json_encode( self::$translated_content, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES );
 		if ( ! is_string( $elementor_json ) ) {
@@ -330,7 +354,8 @@ class Elementor_Builder extends Base_Builder {
 							)
 						);
 						$plugin->files_manager->clear_cache();
-						$saved_via_document = true;
+						$saved_via_document        = true;
+						self::$last_save_succeeded = true;
 					}
 				}
 			} catch ( \Throwable $exception ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedCatch -- Fallback below persists _elementor_data.
@@ -341,7 +366,8 @@ class Elementor_Builder extends Base_Builder {
 		// Fallback to direct meta update only when Elementor Document API did not save it.
 		if ( ! $saved_via_document ) {
 			// Save translated Elementor data. wp_slash() is required for JSON post meta.
-			update_post_meta( $target_post_id, '_elementor_data', wp_slash( $elementor_json ) );
+			$meta_updated              = update_post_meta( $target_post_id, '_elementor_data', wp_slash( $elementor_json ) );
+			self::$last_save_succeeded = ( false !== $meta_updated ) || ( get_post_meta( $target_post_id, '_elementor_data', true ) === $elementor_json );
 		}
 	}
 }

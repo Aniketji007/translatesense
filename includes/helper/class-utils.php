@@ -593,4 +593,144 @@ class Utils {
 			libxml_use_internal_errors( $previous_errors );
 		}
 	}
+
+	/**
+	 * Build a documentation URL with UTM parameters from `TRANSLATESENSE_DOCS_URL` and a doc slug.
+	 *
+	 * @param string $docs_name    Documentation URL slug (e.g. `translate-registered-plugin-theme-strings`).
+	 * @param string $utm_source   UTM source (`utm_source`).
+	 * @param string $utm_medium   UTM medium (`utm_medium`).
+	 * @param string $utm_campaign UTM campaign (`utm_campaign`).
+	 * @return string Resolved URL or empty string when the slug is empty/invalid.
+	 */
+	public static function get_docs_url(
+		string $docs_name,
+		string $utm_source = 'translatesense',
+		string $utm_medium = 'plugin_ui',
+		string $utm_campaign = 'general'
+	): string {
+		$slug = sanitize_title( trim( $docs_name, '/' ) );
+		if ( '' === $slug ) {
+			return '';
+		}
+
+		$base_url = defined( 'TRANSLATESENSE_DOCS_URL' ) ? (string) TRANSLATESENSE_DOCS_URL : 'https://docs.dragwyb.com/';
+		$base_url = esc_url_raw( trim( $base_url ) );
+		if ( '' === $base_url ) {
+			$base_url = 'https://docs.dragwyb.com/';
+		}
+
+		$scheme = wp_parse_url( $base_url, PHP_URL_SCHEME );
+		if ( ! is_string( $scheme ) || ! in_array( strtolower( $scheme ), array( 'http', 'https' ), true ) ) {
+			return '';
+		}
+
+		$url = trailingslashit( $base_url ) . $slug . '/';
+
+		return self::add_utm( $url, $utm_source, $utm_medium, $utm_campaign );
+	}
+
+	/**
+	 * Return the `wp_kses()` allowlist for markup emitted by `render_docs_link()`.
+	 *
+	 * @return array<string, array<string, bool>>
+	 */
+	public static function get_docs_link_allowed_html(): array {
+		return array(
+			'a'        => array(
+				'href'       => true,
+				'class'      => true,
+				'target'     => true,
+				'rel'        => true,
+				'aria-label' => true,
+				'title'      => true,
+			),
+			'span'     => array(
+				'class' => true,
+			),
+			'svg'      => array(
+				'width'           => true,
+				'height'          => true,
+				'viewbox'         => true,
+				'fill'            => true,
+				'stroke'          => true,
+				'stroke-width'    => true,
+				'stroke-linecap'  => true,
+				'stroke-linejoin' => true,
+				'aria-hidden'     => true,
+				'focusable'       => true,
+			),
+			'path'     => array(
+				'd' => true,
+			),
+			'polyline' => array(
+				'points' => true,
+			),
+			'line'     => array(
+				'x1' => true,
+				'y1' => true,
+				'x2' => true,
+				'y2' => true,
+			),
+		);
+	}
+
+	/**
+	 * Render an accessible external documentation link with the standard document icon.
+	 *
+	 * Returns an empty string when the documentation slug is empty or invalid.
+	 *
+	 * @param string $docs_name    Documentation URL slug (e.g. `translate-registered-plugin-theme-strings`).
+	 * @param string $utm_source   UTM source (`utm_source`).
+	 * @param string $utm_medium   UTM medium (`utm_medium`).
+	 * @param string $utm_campaign UTM campaign (`utm_campaign`).
+	 * @param array  $args         Optional `label`, `class`, `title`, and `aria_label` overrides.
+	 * @return string Safe HTML anchor string or empty string.
+	 */
+	public static function render_docs_link(
+		string $docs_name,
+		string $utm_source = 'translatesense',
+		string $utm_medium = 'plugin_ui',
+		string $utm_campaign = 'general',
+		array $args = array()
+	): string {
+		$slug = sanitize_title( trim( $docs_name, '/' ) );
+		if ( '' === $slug ) {
+			return '';
+		}
+
+		$url = self::get_docs_url( $slug, $utm_source, $utm_medium, $utm_campaign );
+		if ( '' === $url ) {
+			return '';
+		}
+
+		$doc_title  = ucwords( str_replace( '-', ' ', $slug ) );
+		$label      = isset( $args['label'] ) && is_string( $args['label'] ) ? trim( $args['label'] ) : '';
+		$extra_cls  = isset( $args['class'] ) && is_string( $args['class'] ) ? trim( $args['class'] ) : '';
+		$aria_label = isset( $args['aria_label'] ) && is_string( $args['aria_label'] ) && '' !== trim( $args['aria_label'] )
+			? trim( $args['aria_label'] )
+			: sprintf(
+				/* translators: %s: Documentation article title. */
+				__( 'View documentation: %s', 'translatesense' ),
+				$doc_title
+			);
+		$title_attr = isset( $args['title'] ) && is_string( $args['title'] ) && '' !== trim( $args['title'] )
+			? trim( $args['title'] )
+			: __( 'View documentation', 'translatesense' );
+
+		$classes = 'ts-docs-link' . ( '' !== $label ? ' has-label' : '' ) . ( '' !== $extra_cls ? ' ' . $extra_cls : '' );
+		$icon    = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="8" y1="13" x2="16" y2="13"></line><line x1="8" y1="17" x2="13" y2="17"></line></svg>';
+
+		$label_html = '' !== $label ? '<span>' . esc_html( $label ) . '</span>' : '';
+
+		return sprintf(
+			'<a href="%s" class="%s" target="_blank" rel="noopener noreferrer" aria-label="%s" title="%s">%s%s</a>',
+			esc_url( $url ),
+			esc_attr( $classes ),
+			esc_attr( $aria_label ),
+			esc_attr( $title_attr ),
+			$icon,
+			$label_html
+		);
+	}
 }

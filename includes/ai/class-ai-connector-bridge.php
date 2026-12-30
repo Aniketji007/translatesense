@@ -337,7 +337,7 @@ class Ai_Connector_Bridge {
 	 *
 	 * @param array  $strings  Array of strings indexed by key/integer [ 0 => '...', 'header' => '...' ].
 	 * @param string $prompt   The translation prompt template or instructions.
-	 * @param string $model    The model name (e.g. 'gpt-4o-mini', 'gemini-1.5-flash').
+	 * @param string $model    The model name (e.g. 'gpt-6-luna', 'gemini-1.5-flash').
 	 * @param array  $settings Additional configuration options (temperature, timeout, max_tokens, etc.).
 	 * @param string $provider Optional specific provider slug ('openai', 'gemini', etc.).
 	 * @return array<string|int, string>|WP_Error Array of translated strings maintaining exact keys, or WP_Error on failure.
@@ -803,6 +803,12 @@ class Ai_Connector_Bridge {
 			'response_format' => array( 'type' => 'json_object' ),
 		);
 
+		// GPT-6 Luna defaults to active reasoning, which rejects custom sampling parameters like `temperature`.
+		// Disable reasoning for low-latency, deterministic JSON translation and temperature compatibility.
+		if ( 'openai' === $provider && 0 === strpos( strtolower( trim( $model ) ), 'gpt-6-luna' ) ) {
+			$body['reasoning_effort'] = 'none';
+		}
+
 		$response = wp_remote_post(
 			$url,
 			array(
@@ -884,7 +890,7 @@ class Ai_Connector_Bridge {
 		switch ( $provider ) {
 			case 'openai':
 				$api_key = ! empty( $settings['openai_api_key'] ) ? (string) $settings['openai_api_key'] : ( $this->legacy_keys['openai'] ?? '' );
-				$model   = ! empty( $model ) ? $model : ( $settings['openai_model'] ?? 'gpt-4o-mini' );
+				$model   = ! empty( $model ) ? trim( $model ) : ( ! empty( $settings['openai_model'] ) ? trim( (string) $settings['openai_model'] ) : 'gpt-6-luna' );
 				return $this->execute_openai_compatible_request(
 					'openai',
 					'OpenAI',

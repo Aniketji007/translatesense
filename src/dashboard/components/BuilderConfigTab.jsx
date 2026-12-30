@@ -7,6 +7,7 @@ import { WidgetCard } from './WidgetCard';
 import { WidgetTableRow } from './WidgetTableRow';
 import { PaginationBar } from './PaginationBar';
 import { DashboardIcons } from './DashboardIcons';
+import { DocsLink } from '../../utils/DocsLink';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function BuilderConfigTab({
@@ -205,6 +206,11 @@ export function BuilderConfigTab({
           </div>
 
           <div className="ts-filter-actions-right">
+            <DocsLink
+              docsName={activeTab === 'elementor' ? 'generate-elementor-xml-rules' : 'understand-xml-configuration'}
+              utmCampaign="xml_configuration"
+              label={__('Docs', 'translatesense')}
+            />
             <button
               type="button"
               className="ts-btn-action-primary"

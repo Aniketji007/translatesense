@@ -419,9 +419,27 @@ class Admin_Menu {
 	}
 
 	/**
-	 * Add Settings and TranslateSense Pro shortcuts to the plugin action links on `plugins.php`.
+	 * Build the TranslateSense Pro product URL with UTM tracking parameters.
 	 *
-	 * @param string[] $links Existing plugin action links.
+	 * @param string $medium   UTM medium (`utm_medium`).
+	 * @param string $campaign UTM campaign (`utm_campaign`).
+	 * @return string
+	 */
+	public static function get_pro_url( string $medium = 'plugin_action', string $campaign = 'get_pro' ): string {
+		$site_url = defined( 'TRANSLATESENSE_SITE_URL' ) ? TRANSLATESENSE_SITE_URL : 'https://dragwyb.com/';
+
+		return Utils::add_utm(
+			$site_url . 'product/ai-automatic-translation-addon-for-polylang/',
+			'translatesense',
+			$medium,
+			$campaign
+		);
+	}
+
+	/**
+	 * Add Settings and Buy Pro links to the plugin action links row.
+	 *
+	 * @param string[] $links Existing action links.
 	 * @return string[]
 	 */
 	public static function add_plugin_action_links( array $links ): array {
@@ -435,13 +453,7 @@ class Admin_Menu {
 			array_unshift( $links, $settings_link );
 		}
 
-		$site_url = defined( 'TRANSLATESENSE_SITE_URL' ) ? TRANSLATESENSE_SITE_URL : 'https://dragwyb.com/';
-		$pro_url  = Utils::add_utm(
-			$site_url . 'product/ai-automatic-translation-addon-for-polylang/',
-			'translatesense',
-			'plugin_action',
-			'get_pro'
-		);
+		$pro_url = self::get_pro_url( 'plugin_action', 'get_pro' );
 
 		$links[] = sprintf(
 			'<a href="%s" class="translatense-gopro" target="_blank" rel="noopener noreferrer">%s</a>',
@@ -500,10 +512,26 @@ class Admin_Menu {
 			$settings_url = self::get_dashboard_url( 'settings' ) . '#ts-menu-sync-settings';
 			?>
 			<div class="notice notice-error is-dismissible">
+				<style>.ts-docs-link-inline{display:inline-flex;align-items:center;gap:4px;margin-left:8px;vertical-align:middle;text-decoration:none}.ts-docs-link-inline:hover{text-decoration:underline}</style>
 				<p>
 					<strong><?php esc_html_e( 'TranslateSense Menu Sync is disabled.', 'translatesense' ); ?></strong>
 					<?php esc_html_e( 'Enable it to automatically sync menus across Polylang languages when creating or updating a menu.', 'translatesense' ); ?>
 					<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Enable Menu Sync', 'translatesense' ); ?> &rarr;</a>
+					<?php
+					echo wp_kses(
+						Utils::render_docs_link(
+							'synchronize-navigation-menus-across-languages',
+							'translatesense',
+							'plugin_ui',
+							'menu_sync_notice',
+							array(
+								'label' => __( 'View Docs', 'translatesense' ),
+								'class' => 'ts-docs-link-inline',
+							)
+						),
+						Utils::get_docs_link_allowed_html()
+					);
+					?>
 				</p>
 			</div>
 			<?php
@@ -520,6 +548,21 @@ class Admin_Menu {
 						<strong><?php esc_html_e( 'TranslateSense String Translation (Themes & Plugins) is disabled.', 'translatesense' ); ?></strong>
 						<?php esc_html_e( 'Enable it to discover, register, and translate plugin and theme strings with AI.', 'translatesense' ); ?>
 						<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Enable String Translation', 'translatesense' ); ?> &rarr;</a>
+						<?php
+						echo wp_kses(
+							Utils::render_docs_link(
+								'discover-and-register-plugin-theme-strings',
+								'translatesense',
+								'plugin_ui',
+								'string_translation_notice',
+								array(
+									'label' => __( 'View Docs', 'translatesense' ),
+									'class' => 'ts-docs-link-inline',
+								)
+							),
+							Utils::get_docs_link_allowed_html()
+						);
+						?>
 					</p>
 				</div>
 				<?php
@@ -537,6 +580,21 @@ class Admin_Menu {
 						<strong><?php esc_html_e( 'TranslateSense Admin and Frontend String Translation are disabled.', 'translatesense' ); ?></strong>
 						<?php esc_html_e( 'Enable at least one option to apply translated plugin and theme strings.', 'translatesense' ); ?>
 						<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Configure String Translation', 'translatesense' ); ?> &rarr;</a>
+						<?php
+						echo wp_kses(
+							Utils::render_docs_link(
+								'translate-registered-plugin-theme-strings',
+								'translatesense',
+								'plugin_ui',
+								'string_translation_notice',
+								array(
+									'label' => __( 'View Docs', 'translatesense' ),
+									'class' => 'ts-docs-link-inline',
+								)
+							),
+							Utils::get_docs_link_allowed_html()
+						);
+						?>
 					</p>
 				</div>
 				<?php
@@ -547,6 +605,21 @@ class Admin_Menu {
 						<strong><?php esc_html_e( 'TranslateSense Admin String Translation is disabled.', 'translatesense' ); ?></strong>
 						<?php esc_html_e( 'Enable it to apply translated plugin and theme strings inside the WordPress admin dashboard.', 'translatesense' ); ?>
 						<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Enable Admin String Translation', 'translatesense' ); ?> &rarr;</a>
+						<?php
+						echo wp_kses(
+							Utils::render_docs_link(
+								'translate-registered-plugin-theme-strings',
+								'translatesense',
+								'plugin_ui',
+								'string_translation_notice',
+								array(
+									'label' => __( 'View Docs', 'translatesense' ),
+									'class' => 'ts-docs-link-inline',
+								)
+							),
+							Utils::get_docs_link_allowed_html()
+						);
+						?>
 					</p>
 				</div>
 				<?php
@@ -557,6 +630,21 @@ class Admin_Menu {
 						<strong><?php esc_html_e( 'TranslateSense Frontend String Translation is disabled.', 'translatesense' ); ?></strong>
 						<?php esc_html_e( 'Enable it to apply translated plugin and theme strings on your site frontend.', 'translatesense' ); ?>
 						<a href="<?php echo esc_url( $settings_url ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Enable Frontend String Translation', 'translatesense' ); ?> &rarr;</a>
+						<?php
+						echo wp_kses(
+							Utils::render_docs_link(
+								'translate-registered-plugin-theme-strings',
+								'translatesense',
+								'plugin_ui',
+								'string_translation_notice',
+								array(
+									'label' => __( 'View Docs', 'translatesense' ),
+									'class' => 'ts-docs-link-inline',
+								)
+							),
+							Utils::get_docs_link_allowed_html()
+						);
+						?>
 					</p>
 				</div>
 				<?php

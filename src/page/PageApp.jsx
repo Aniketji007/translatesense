@@ -11,18 +11,27 @@ import { SourcePrompt } from './components/SourcePrompt';
 import { ProviderModal } from './components/ProviderModal';
 import { ReviewModal } from './components/ReviewModal';
 import { ErrorModal } from '../components/ErrorModal';
-import { AlertPopup } from '../components/AlertPopup';
 import { dismissInitialPrompt } from '../services/api/promptService';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function PageApp() {
   const config =
     (typeof window !== 'undefined' && window.TranslateSenseEditorData) || {};
+  const isRetranslate = Boolean(config.isRetranslate);
+  const proUrl = config.proUrl || '';
+  const [translateFullPage, setTranslateFullPage] = useState(false);
+  const [selectedScopes, setSelectedScopes] = useState({
+    title: false,
+    custom_fields: false,
+    content: false,
+  });
 
   const translation = usePageTranslation(config);
 
   const {
     loadProviders,
+    checkRetranslateStatus,
+    retranslateStatus,
     setIsProviderModalOpen,
     isProviderModalOpen,
     isReviewModalOpen,
@@ -31,13 +40,35 @@ export function PageApp() {
   } = translation;
   const isProgressOpen = Boolean(translation.progress?.isOpen);
 
+  // Sync preview scope selection with detected counts only when a valid manifest exists.
+  useEffect(() => {
+    if (!isRetranslate || !retranslateStatus?.loaded || !retranslateStatus?.hasManifest) return;
+    const counts = retranslateStatus.counts || { title: 0, custom_fields: 0, content: 0 };
+    setSelectedScopes({
+      title: counts.title > 0,
+      custom_fields: counts.custom_fields > 0,
+      content: counts.content > 0,
+    });
+  }, [isRetranslate, retranslateStatus]);
+
+  const handleToggleScope = useCallback((scopeKey) => {
+    setSelectedScopes((prev) => ({
+      ...prev,
+      [scopeKey]: !prev[scopeKey],
+    }));
+  }, []);
+
   const handleOpenProvider = useCallback(() => {
     if (config.postId) {
       dismissInitialPrompt(config.postId);
     }
+    setTranslateFullPage(false);
     loadProviders();
+    if (isRetranslate) {
+      checkRetranslateStatus();
+    }
     setIsProviderModalOpen(true);
-  }, [loadProviders, setIsProviderModalOpen, config.postId]);
+  }, [loadProviders, checkRetranslateStatus, isRetranslate, setIsProviderModalOpen, config.postId]);
 
   const handleShowInitialPrompt = useCallback(() => {
     if (
@@ -65,6 +96,9 @@ export function PageApp() {
   });
 
   const handleStartTranslation = async () => {
+    if (isRetranslate) {
+      return;
+    }
     translation.setIsProviderModalOpen(false);
     await translation.extractAndTranslate(translation.selectedProvider);
   };
@@ -120,14 +154,6 @@ export function PageApp() {
     translation.isSourcePromptOpen
   );
 
-  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
-
-  useEffect(() => {
-    if (!isAnyModalOpen) {
-      setShowCloseConfirm(false);
-    }
-  }, [isAnyModalOpen]);
-
   const handleCloseSourcePrompt = useCallback(() => {
     if (config.postId) {
       dismissInitialPrompt(config.postId);
@@ -137,8 +163,8 @@ export function PageApp() {
 
   const handleOverlayClick = (e) => {
     if (e.target !== e.currentTarget) return;
-    if (showCloseConfirm) return;
 
+    // Only allow overlay click when ErrorModal is open, returning to the previous modal.
     if (translation.errorModal?.isOpen) {
       translation.setErrorModal({
         isOpen: false,
@@ -147,65 +173,8 @@ export function PageApp() {
         errorObj: null,
         reasonHTML: '',
       });
-      return;
-    }
-    if (translation.progress?.isOpen) {
-      return; // Do not close while translation is actively processing
-    }
-    if (
-      translation.isReviewModalOpen ||
-      translation.isProviderModalOpen ||
-      translation.isSourcePromptOpen
-    ) {
-      setShowCloseConfirm(true);
     }
   };
-
-  const handleConfirmClose = () => {
-    setShowCloseConfirm(false);
-
-    if (translation.isReviewModalOpen) {
-      translation.setIsReviewModalOpen(false);
-      return;
-    }
-    if (translation.isProviderModalOpen) {
-      translation.setIsProviderModalOpen(false);
-      return;
-    }
-    if (translation.isSourcePromptOpen) {
-      handleCloseSourcePrompt();
-    }
-  };
-
-  const getCloseConfirmCopy = () => {
-    if (translation.isReviewModalOpen) {
-      return {
-        cancelText: __('Continue Reviewing', 'translatesense'),
-        description: __(
-          'If you close now, your translated and edited strings will not be applied to the page, and any unapplied edits will be lost.',
-          'translatesense'
-        ),
-      };
-    }
-    if (translation.isProviderModalOpen) {
-      return {
-        cancelText: __('Continue Choosing Provider', 'translatesense'),
-        description: __(
-          'If you close now, your AI provider selection will be canceled and page translation will not start.',
-          'translatesense'
-        ),
-      };
-    }
-    return {
-      cancelText: __('Continue Translation Setup', 'translatesense'),
-      description: __(
-        'If you close now, this automatic translation guide will be dismissed for this page. You can still start translation later from the Auto Translate button.',
-        'translatesense'
-      ),
-    };
-  };
-
-  const closeConfirmCopy = getCloseConfirmCopy();
 
   return (
     <div className="translatesense-page-app">
@@ -215,10 +184,7 @@ export function PageApp() {
           onClick={handleOverlayClick}
           role="presentation"
         >
-          <div
-            className={`ts-modal-content-slot ${showCloseConfirm ? 'is-hidden' : 'is-visible'}`}
-            aria-hidden={showCloseConfirm}
-          >
+          <div className="ts-modal-content-slot is-visible">
             {/* 1. Error Modal (highest priority) */}
             {translation.errorModal?.isOpen ? (
               <ErrorModal
@@ -279,6 +245,13 @@ export function PageApp() {
                 selectedProvider={translation.selectedProvider}
                 onSelectProvider={translation.setSelectedProvider}
                 onStartTranslation={handleStartTranslation}
+                isRetranslate={isRetranslate}
+                proUrl={proUrl}
+                retranslateStatus={retranslateStatus}
+                selectedScopes={selectedScopes}
+                onToggleScope={handleToggleScope}
+                translateFullPage={translateFullPage}
+                onToggleFullPage={setTranslateFullPage}
                 onViewError={(p) =>
                   translation.setErrorModal({
                     isOpen: true,
@@ -306,16 +279,6 @@ export function PageApp() {
               />
             ) : null}
           </div>
-
-          <AlertPopup
-            isOpen={showCloseConfirm}
-            title={__('Close Modal?', 'translatesense')}
-            description={closeConfirmCopy.description}
-            okText={__('Close', 'translatesense')}
-            cancelText={closeConfirmCopy.cancelText}
-            onConfirm={handleConfirmClose}
-            onCancel={() => setShowCloseConfirm(false)}
-          />
         </div>
       )}
     </div>

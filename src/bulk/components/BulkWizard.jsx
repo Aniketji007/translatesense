@@ -129,23 +129,10 @@ export function BulkWizard({
     if (e.target !== e.currentTarget) return;
     if (showCloseConfirm) return;
 
-    if (skipModal?.isOpen) {
-      setSkipModal({ isOpen: false, postId: null, batchId: null });
-      return;
-    }
+    // Only allow overlay click when ErrorModal is open, returning to the previous modal.
     if (errorModal?.isOpen) {
       setErrorModal({ isOpen: false, title: '', message: '', errorObj: null, reasonHTML: '' });
-      return;
     }
-    if (currentStep === 2) {
-      if (isTranslating && isBrowserAiSession) {
-        setShowCloseConfirm(true);
-        return;
-      }
-      handleModalClose();
-      return;
-    }
-    setShowCloseConfirm(true);
   };
 
   const getCloseConfirmCopy = () => {
