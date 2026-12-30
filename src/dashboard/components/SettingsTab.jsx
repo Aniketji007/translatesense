@@ -118,7 +118,7 @@ export function SettingsTab({
   const claudeStatus = getProviderStatus('claude');
 
   const defaultOpenAiModels = [
-    { id: 'gpt-4o-mini', name: sprintf('%s ( %s )', 'gpt-4o-mini', __('Fast & Cost-Effective', 'translatesense')) },
+    { id: 'gpt-6-luna', name: sprintf('%s ( %s )', 'gpt-6-luna', __('Fast & Cost-Effective', 'translatesense')) },
     { id: 'gpt-4o', name: sprintf('%s ( %s )', 'gpt-4o', __('Flagship Reasoning', 'translatesense')) },
     { id: 'gpt-3.5-turbo', name: sprintf('%s ( %s )', 'gpt-3.5-turbo', __('Legacy', 'translatesense')) },
   ];
@@ -238,11 +238,11 @@ export function SettingsTab({
     },
     {
       id: 'openai',
-      name: 'OpenAI (ChatGPT)',
+      name: 'OpenAI',
       fallbackText: 'AI',
       keyField: 'openai_api_key',
       modelField: 'openai_model',
-      defaultModel: (openAiModels[0] && openAiModels[0].id) || 'gpt-4o-mini',
+      defaultModel: 'gpt-6-luna',
       models: openAiModels,
       placeholder: __('Enter OpenAI API Key', 'translatesense'),
       getKeyUrl: 'https://platform.openai.com/api-keys',
@@ -674,11 +674,21 @@ export function SettingsTab({
                           disabled={!isEnabled}
                           onChange={(e) => setSettings({ ...settings, [provider.modelField]: e.target.value })}
                         >
-                          {provider.models.map((m) => (
-                            <option key={m.id} value={m.id}>
-                              {m.name ? (m.name === m.id ? m.id : m.name) : m.id}
-                            </option>
-                          ))}
+                          {(() => {
+                            const selectedModel = settings[provider.modelField] || provider.defaultModel;
+                            const hasSelectedModel = provider.models.some((m) => m.id === selectedModel);
+                            const options = hasSelectedModel
+                              ? provider.models
+                              : [
+                                { id: selectedModel, name: sprintf('%s ( %s )', selectedModel, __('Current', 'translatesense')) },
+                                ...provider.models,
+                              ];
+                            return options.map((m) => (
+                              <option key={m.id} value={m.id}>
+                                {m.name ? (m.name === m.id ? m.id : m.name) : m.id}
+                              </option>
+                            ));
+                          })()}
                         </select>
                       </div>
                     </div>

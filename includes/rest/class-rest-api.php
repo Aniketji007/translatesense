@@ -3465,7 +3465,7 @@ class Rest_Api {
 		$defaults = array(
 			'provider'                    => '',
 			'openai_api_key'              => '',
-			'openai_model'                => 'gpt-4o-mini',
+			'openai_model'                => 'gpt-6-luna',
 			'gemini_api_key'              => '',
 			'gemini_model'                => 'gemini-3.5-flash-lite',
 			'deepseek_api_key'            => '',

@@ -23,7 +23,7 @@ export function useDashboardData() {
   const noticeTimerRef = useRef(null);
   const [settings, setSettings] = useState({
     openai_api_key: '',
-    openai_model: 'gpt-4o-mini',
+    openai_model: 'gpt-6-luna',
     gemini_api_key: '',
     gemini_model: 'gemini-2.0-flash',
     deepseek_api_key: '',

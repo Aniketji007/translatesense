@@ -997,7 +997,7 @@ class Translate {
 		$bridge_settings['target_lang'] = $target_lang;
 		$model                          = '';
 		if ( 'openai' === $provider ) {
-			$model = $settings['openai_model'] ?? 'gpt-4o-mini';
+			$model = ! empty( $settings['openai_model'] ) ? trim( (string) $settings['openai_model'] ) : 'gpt-6-luna';
 		} elseif ( 'gemini' === $provider ) {
 			$model = $settings['gemini_model'] ?? 'gemini-3.5-flash-lite';
 		} elseif ( 'deepseek' === $provider ) {
