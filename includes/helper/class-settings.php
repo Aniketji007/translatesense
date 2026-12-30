@@ -77,7 +77,7 @@ class Settings {
 			'provider'                    => 'openai',
 			'enabled_providers'           => Utils::get_default_enabled_providers_map(),
 			'openai_api_key'              => '',
-			'openai_model'                => 'gpt-4o-mini',
+			'openai_model'                => 'gpt-6-luna',
 			'gemini_api_key'              => '',
 			'gemini_model'                => 'gemini-3.5-flash-lite',
 			'deepseek_api_key'            => '',

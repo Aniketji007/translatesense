@@ -6,6 +6,7 @@
 import { Modal, ModalHeader, ModalFooter } from '../Modal';
 import { Button } from '../Button';
 import { LanguageSelector } from './LanguageSelector';
+import { DocsLink } from '../../utils/DocsLink';
 import { __ } from '@wordpress/i18n';
 
 export function LanguageSelection({
@@ -20,6 +21,8 @@ export function LanguageSelection({
   nextLabel = __('Next: Choose Provider →', 'translatesense'),
   notices = null,
   infoBanner = null,
+  docsName = 'bulk-translation-jobs',
+  docsCampaign = 'bulk_translation',
 }) {
   return (
     <Modal
@@ -33,6 +36,11 @@ export function LanguageSelection({
           subtitle={subtitle}
           onClose={onClose}
           closeClass="ts-bulk-close"
+          actions={
+            docsName ? (
+              <DocsLink docsName={docsName} utmCampaign={docsCampaign} />
+            ) : null
+          }
         />
       }
       footer={

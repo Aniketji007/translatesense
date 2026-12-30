@@ -446,6 +446,37 @@ class Rest_Api {
 		);
 
 		/*
+		 * 6b. Get cached/lazy re-translation change counts for a translated target post.
+		 *
+		 * Returns counts and manifest state only (never source strings).
+		 */
+		register_rest_route(
+			self::NAMESPACE,
+			'/re-translate-status',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( __CLASS__, 'get_re_translate_status' ),
+				'permission_callback' => array( __CLASS__, 'permission_re_translate_status' ),
+				'args'                => array(
+					'target_post_id' => array(
+						'required'          => true,
+						'type'              => 'integer',
+						'sanitize_callback' => 'absint',
+						'validate_callback' => static function ( $value ) {
+							return absint( $value ) > 0;
+						},
+					),
+					'source_post_id' => array(
+						'required'          => false,
+						'type'              => 'integer',
+						'default'           => 0,
+						'sanitize_callback' => 'absint',
+					),
+				),
+			)
+		);
+
+		/*
 		 * 7. Translate batch of strings.
 		 *
 		 * Translating arbitrary strings without a post context requires 'manage_options'.
@@ -1453,6 +1484,50 @@ class Rest_Api {
 		}
 
 		return $job_type;
+	}
+
+	/**
+	 * Permission: GET /re-translate-status.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return true|WP_Error
+	 */
+	public static function permission_re_translate_status( WP_REST_Request $request ) {
+		if ( ! is_user_logged_in() ) {
+			return self::permission_error( __( 'You must be logged in to check re-translation status.', 'translatesense' ), 'rest_forbidden', 401 );
+		}
+
+		$target_post_id = absint( $request->get_param( 'target_post_id' ) );
+		if ( $target_post_id <= 0 ) {
+			return self::permission_error( __( 'A valid target post ID is required.', 'translatesense' ), 'rest_invalid_post', 400 );
+		}
+
+		if ( ! get_post( $target_post_id ) instanceof \WP_Post ) {
+			return self::permission_error( __( 'The selected target post could not be found.', 'translatesense' ), 'rest_post_not_found', 404 );
+		}
+
+		if ( ! current_user_can( 'edit_post', $target_post_id ) ) {
+			return self::permission_error( __( 'You are not allowed to check re-translation status for this post.', 'translatesense' ) );
+		}
+
+		$source_post_id = absint( $request->get_param( 'source_post_id' ) );
+		if ( $source_post_id <= 0 ) {
+			$source_post_id = absint( get_post_meta( $target_post_id, '_translatesense_source_id', true ) );
+			if ( $source_post_id <= 0 ) {
+				$source_post_id = Editor_Integration::get_source_post_id( $target_post_id );
+			}
+		}
+
+		if ( $source_post_id > 0 ) {
+			if ( ! get_post( $source_post_id ) instanceof \WP_Post ) {
+				return self::permission_error( __( 'The source post could not be found.', 'translatesense' ), 'rest_post_not_found', 404 );
+			}
+			if ( ! current_user_can( 'edit_post', $source_post_id ) ) {
+				return self::permission_error( __( 'You are not allowed to access the source post for this translation.', 'translatesense' ) );
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -3390,7 +3465,7 @@ class Rest_Api {
 		$defaults = array(
 			'provider'                    => '',
 			'openai_api_key'              => '',
-			'openai_model'                => 'gpt-4o-mini',
+			'openai_model'                => 'gpt-6-luna',
 			'gemini_api_key'              => '',
 			'gemini_model'                => 'gemini-3.5-flash-lite',
 			'deepseek_api_key'            => '',
@@ -4033,6 +4108,100 @@ class Rest_Api {
 				'strings'                     => $package_strings,
 				'custom_fields_sync_enabled'  => $is_sync_enabled,
 				'skipped_custom_fields_count' => $skipped_cf_count,
+			)
+		);
+	}
+
+	/**
+	 * Return re-translation change counts and manifest state without extracting or returning strings.
+	 *
+	 * @param WP_REST_Request $request REST request.
+	 * @return \WP_REST_Response
+	 */
+	public static function get_re_translate_status( WP_REST_Request $request ) {
+		$target_post_id = absint( $request->get_param( 'target_post_id' ) );
+		$source_post_id = absint( $request->get_param( 'source_post_id' ) );
+		$empty_counts   = array(
+			'title'         => 0,
+			'excerpt'       => 0,
+			'post_name'     => 0,
+			'custom_fields' => 0,
+			'content'       => 0,
+			'blocks'        => 0,
+			'modified'      => 0,
+			'added'         => 0,
+			'removed'       => 0,
+			'total'         => 0,
+		);
+
+		$re_manager = \TranslateSense\Includes\Re_Translate\Re_Translate::manager();
+		if (
+			! $re_manager->is_target_translated( $target_post_id )
+			|| ! metadata_exists( 'post', $target_post_id, \TranslateSense\Includes\Re_Translate\Re_Translate_Manifest::META_KEY )
+		) {
+			return rest_ensure_response(
+				array(
+					'success'        => true,
+					'has_manifest'   => false,
+					'manifest_state' => 'missing',
+					'is_outdated'    => false,
+					'counts'         => $empty_counts,
+				)
+			);
+		}
+
+		$linked_source = absint( get_post_meta( $target_post_id, '_translatesense_source_id', true ) );
+		if ( $linked_source <= 0 ) {
+			$linked_source = Editor_Integration::get_source_post_id( $target_post_id );
+		}
+
+		if ( $linked_source <= 0 || ( $source_post_id > 0 && $linked_source !== $source_post_id ) ) {
+			return rest_ensure_response(
+				array(
+					'success'        => true,
+					'has_manifest'   => false,
+					'manifest_state' => 'invalid',
+					'is_outdated'    => false,
+					'counts'         => $empty_counts,
+				)
+			);
+		}
+
+		$details       = $re_manager->get_or_update_outdated_details( $target_post_id, $linked_source );
+		$has_cache_key = metadata_exists( 'post', $target_post_id, \TranslateSense\Includes\Re_Translate\Re_Translate_Manager::OUTDATED_META_KEY );
+
+		if ( ! $has_cache_key ) {
+			return rest_ensure_response(
+				array(
+					'success'        => true,
+					'has_manifest'   => false,
+					'manifest_state' => 'invalid',
+					'is_outdated'    => false,
+					'counts'         => $empty_counts,
+				)
+			);
+		}
+
+		$content_changes = (int) $details['modified'] + (int) $details['added'] + (int) $details['removed'];
+
+		return rest_ensure_response(
+			array(
+				'success'        => true,
+				'has_manifest'   => true,
+				'manifest_state' => 'valid',
+				'is_outdated'    => ! empty( $details['is_outdated'] ),
+				'counts'         => array(
+					'title'         => (int) $details['title'],
+					'excerpt'       => (int) $details['excerpt'],
+					'post_name'     => (int) $details['post_name'],
+					'custom_fields' => (int) $details['meta_fields'],
+					'content'       => $content_changes,
+					'blocks'        => $content_changes,
+					'modified'      => (int) $details['modified'],
+					'added'         => (int) $details['added'],
+					'removed'       => (int) $details['removed'],
+					'total'         => (int) $details['total'],
+				),
 			)
 		);
 	}

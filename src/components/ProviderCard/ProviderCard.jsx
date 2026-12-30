@@ -1,4 +1,6 @@
 import { __ } from '@wordpress/i18n';
+import { DocsLink } from '../../utils/DocsLink';
+import { getProviderDocsName } from '../../utils/docs';
 /**
  * Reusable ProviderCard Component
  */
@@ -87,7 +89,16 @@ export function ProviderCard({
           {logo && <img src={logo} alt={title} className="ts-provider-logo-img" />}
         </div>
         <div className="ts-provider-header-content">
-          <div className="ts-provider-name">{title}</div>
+          <div className="ts-provider-name-row">
+            <div className="ts-provider-name">{title}</div>
+            <DocsLink
+              docsName={getProviderDocsName(id)}
+              utmCampaign="provider_card"
+              className="ts-docs-link-card"
+              size={13}
+              stopPropagation={true}
+            />
+          </div>
           <div className="ts-provider-badge-wrap">
             {hasError ? (
               <button

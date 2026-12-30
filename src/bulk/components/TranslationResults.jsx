@@ -33,6 +33,7 @@ export function TranslationResults({
   onSkipPost,
   onErrorDetail,
   itemMeta = {},
+  proUrl = '',
 }) {
   const activeFilters = Array.isArray(selectedFilters) ? selectedFilters : [];
   const postIdsList =
@@ -85,6 +86,7 @@ export function TranslationResults({
               onSkipPost={onSkipPost}
               onErrorDetail={onErrorDetail}
               itemMeta={itemMeta}
+              proUrl={proUrl}
             />
           );
         })}

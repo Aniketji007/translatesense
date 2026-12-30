@@ -13,6 +13,7 @@ import { TranslationResults } from './TranslationResults';
 import { BulkProgressSkeleton } from './BulkProgressSkeleton';
 import { getBulkItemLabels } from '../utils/bulkFormatters';
 import { isBrowserAiProvider } from '../../services/providers/providerService';
+import { DocsLink } from '../../utils/DocsLink';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function BulkProgressModal({
@@ -62,6 +63,8 @@ export function BulkProgressModal({
   const skipExistCount =
     (Number(statsSummary?.alreadyExists) || 0) + (Number(statsSummary?.skipped) || 0);
 
+  const bulkConfig = (typeof window !== 'undefined' && window.TranslateSenseBulkData) || {};
+  const proUrl = bulkConfig.proUrl || '';
   const hasFailedItems = useMemo(() => {
     if (!postResultsMap) return false;
     return Object.values(postResultsMap).some((post) =>
@@ -114,6 +117,12 @@ export function BulkProgressModal({
           subtitle={__('Monitor translation progress', 'translatesense')}
           onClose={onClose}
           closeClass="ts-bulk-close"
+          actions={
+            <DocsLink
+              docsName="monitor-bulk-progress"
+              utmCampaign="bulk_translation"
+            />
+          }
         />
       }
       footer={
@@ -297,6 +306,7 @@ export function BulkProgressModal({
               onSkipPost={onSkipPost}
               onErrorDetail={onErrorDetail}
               itemMeta={itemMeta}
+              proUrl={proUrl}
             />
           </>
         )}

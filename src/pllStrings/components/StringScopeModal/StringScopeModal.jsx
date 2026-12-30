@@ -6,6 +6,7 @@
 import { __ } from '@wordpress/i18n';
 import { Modal, ModalHeader, ModalFooter } from '../../../components/Modal';
 import { Button } from '../../../components/Button';
+import { DocsLink } from '../../../utils/DocsLink';
 
 export function StringScopeModal({
   isOpen = true,
@@ -26,6 +27,12 @@ export function StringScopeModal({
           title={__('Translate Polylang Strings', 'translatesense')}
           subtitle={__('Choose which strings you want to translate.', 'translatesense')}
           onClose={onClose}
+          actions={
+            <DocsLink
+              docsName="translate-registered-plugin-theme-strings"
+              utmCampaign="string_translation"
+            />
+          }
         />
       }
       footer={

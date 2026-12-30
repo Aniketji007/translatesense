@@ -27,6 +27,7 @@ use TranslateSense\Includes\Integrations\WC\WC_Integration;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Strings;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_String_Discovery;
 use TranslateSense\Includes\Integrations\Polylang\Polylang_Gettext_Translator;
+use TranslateSense\Includes\Re_Translate\Re_Translate;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -78,6 +79,7 @@ class Plugin {
 		Bulk_Process::init();
 		Editor_Integration::init();
 		Content_Parser::init();
+		Re_Translate::init();
 		Cron::init();
 		WC_Integration::init();
 

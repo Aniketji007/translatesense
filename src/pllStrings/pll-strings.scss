@@ -40,20 +40,70 @@
 }
 
 .ts-pll-progress-bar-bg {
+  position: relative;
   width: 100%;
   height: 10px;
   background: #e2e8f0;
   border-radius: 999px;
   overflow: hidden;
+
+  &.is-scanning::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(56, 88, 233, 0.22) 50%,
+      transparent 100%
+    );
+    animation: ts-pll-progress-sheen 1.4s ease-in-out infinite;
+  }
 }
 
 .ts-pll-progress-bar-fill {
+  position: relative;
+  z-index: 1;
   height: 100%;
   background: #3858e9;
-  transition: width 0.25s ease;
+  border-radius: 999px;
+  transition: width 0.35s ease;
+
+  &.is-scanning {
+    background-image: linear-gradient(
+      45deg,
+      rgba(255, 255, 255, 0.25) 25%,
+      transparent 25%,
+      transparent 50%,
+      rgba(255, 255, 255, 0.25) 50%,
+      rgba(255, 255, 255, 0.25) 75%,
+      transparent 75%,
+      transparent
+    );
+    background-size: 24px 24px;
+    animation: ts-pll-progress-stripes 0.9s linear infinite;
+  }
 
   &.has-errors {
     background: #d97706;
+  }
+}
+
+@keyframes ts-pll-progress-stripes {
+  from {
+    background-position: 24px 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@keyframes ts-pll-progress-sheen {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
   }
 }
 
@@ -169,6 +219,77 @@
   text-align: center;
   padding: 36px 20px;
   color: #64748b;
+}
+
+.ts-pll-loading-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 132px;
+}
+
+.ts-pll-loading-spinner {
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid #e2e8f0;
+  border-top-color: #3858e9;
+  border-radius: 50%;
+  animation: ts-pll-spin 0.75s linear infinite;
+}
+
+.ts-pll-loading-text {
+  display: inline-flex;
+  align-items: center;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #475569;
+  animation: ts-pll-pulse 1.5s ease-in-out infinite;
+}
+
+.ts-pll-loading-dots {
+  display: inline-flex;
+  margin-left: 1px;
+
+  span {
+    animation: ts-pll-dot 1.4s infinite both;
+
+    &:nth-child(2) {
+      animation-delay: 0.2s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.4s;
+    }
+  }
+}
+
+@keyframes ts-pll-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ts-pll-pulse {
+  0%,
+  100% {
+    opacity: 0.65;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes ts-pll-dot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.2;
+  }
+  40% {
+    opacity: 1;
+  }
 }
 
 .ts-pll-accordion-card {

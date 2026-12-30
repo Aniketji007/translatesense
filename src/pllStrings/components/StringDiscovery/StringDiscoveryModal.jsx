@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from '@wordpress/el
 import { __, sprintf } from '@wordpress/i18n';
 import { Modal, ModalHeader, ModalFooter } from '../../../components/Modal';
 import { Button } from '../../../components/Button';
+import { DocsLink } from '../../../utils/DocsLink';
 import {
   fetchDiscoverySources,
   scanDiscoverySource,
@@ -34,6 +35,7 @@ export function StringDiscoveryModal({ isOpen = true, onClose }) {
 
   // Scan progress state (results held purely in memory — no scan transient).
   const [scanIndex, setScanIndex] = useState(0);
+  const [scanCompleted, setScanCompleted] = useState(0);
   const [scanTotal, setScanTotal] = useState(0);
   const [currentSourceName, setCurrentSourceName] = useState('');
   const [scanWarnings, setScanWarnings] = useState([]);
@@ -225,6 +227,7 @@ export function StringDiscoveryModal({ isOpen = true, onClose }) {
     setError('');
     setScanWarnings([]);
     setScanIndex(0);
+    setScanCompleted(0);
     setScanTotal(selectedSources.length);
     setAllItems([]);
     setSelectedCandidateIds([]);
@@ -254,6 +257,8 @@ export function StringDiscoveryModal({ isOpen = true, onClose }) {
           { sourceId },
           controller.signal
         );
+
+        setScanCompleted(i + 1);
 
         if (Array.isArray(res.items) && res.items.length > 0) {
           res.items.forEach((item) => collectedItems.push(item));
@@ -321,7 +326,7 @@ export function StringDiscoveryModal({ isOpen = true, onClose }) {
   }, [cancelOngoing, onClose]);
 
   const progressPercent =
-    scanTotal > 0 ? Math.min(100, Math.round((scanIndex / scanTotal) * 100)) : 0;
+    scanTotal > 0 ? Math.min(100, Math.round((scanCompleted / scanTotal) * 100)) : 0;
 
   const modalTitle =
     step === 'select'
@@ -462,6 +467,12 @@ export function StringDiscoveryModal({ isOpen = true, onClose }) {
           title={modalTitle}
           subtitle={modalSubtitle}
           onClose={handleClose}
+          actions={
+            <DocsLink
+              docsName="discover-and-register-plugin-theme-strings"
+              utmCampaign="string_discovery"
+            />
+          }
         />
       }
       footer={footer}
@@ -492,9 +503,9 @@ export function StringDiscoveryModal({ isOpen = true, onClose }) {
             </span>
             <strong className="ts-pll-progress-pct">{progressPercent}%</strong>
           </div>
-          <div className="ts-pll-progress-bar-bg">
+          <div className="ts-pll-progress-bar-bg is-scanning">
             <div
-              className="ts-pll-progress-bar-fill"
+              className="ts-pll-progress-bar-fill is-scanning"
               style={{ width: `${progressPercent}%` }}
             />
           </div>

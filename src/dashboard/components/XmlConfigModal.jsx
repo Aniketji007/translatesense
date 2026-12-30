@@ -4,7 +4,7 @@
 
 import { useState, useEffect } from '@wordpress/element';
 import { DashboardIcons } from './DashboardIcons';
-import { AlertPopup } from '../../components/AlertPopup';
+import { DocsLink } from '../../utils/DocsLink';
 import { __, sprintf } from '@wordpress/i18n';
 
 function injectXpathsIntoXml(xmlStr, xpathsText, builderType) {
@@ -48,7 +48,6 @@ function injectXpathsIntoXml(xmlStr, xpathsText, builderType) {
 export function XmlConfigModal({ widget, builder = 'gutenberg', xmlCode = '', onClose, onSave }) {
   const isGutenberg = builder === 'gutenberg';
   const [editorCode, setEditorCode] = useState(xmlCode || '');
-  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
 
   const getInitialXpaths = () => {
     if (widget && widget.xpaths && widget.xpaths.length > 0) {
@@ -95,43 +94,9 @@ export function XmlConfigModal({ widget, builder = 'gutenberg', xmlCode = '', on
     setEditorCode(initialCode);
   }, [widget, builder, xmlCode, isGutenberg]);
 
-  const handleOverlayClick = (e) => {
-    if (e.target !== e.currentTarget) return;
-    if (showCloseConfirm) return;
-    setShowCloseConfirm(true);
-  };
-
-  const handleConfirmClose = () => {
-    setShowCloseConfirm(false);
-    if (onClose) {
-      onClose();
-    }
-  };
-
-  const closeConfirmDescription = widget
-    ? sprintf(
-        /* translators: %s: Widget or block name. */
-        __(
-          'If you close now, any unsaved XML rule changes for %s will be lost and will not update your active configuration.',
-          'translatesense'
-        ),
-        widget.name || builder.toUpperCase()
-      )
-    : sprintf(
-        /* translators: %s: Builder name. */
-        __(
-          'If you close now, any unsaved %s custom XML configuration changes will be lost and will not be saved.',
-          'translatesense'
-        ),
-        builder.toUpperCase()
-      );
-
   return (
-    <div className="ts-modal-overlay" onClick={handleOverlayClick} role="presentation">
-      <div
-        className={`ts-modal-content-slot ${showCloseConfirm ? 'is-hidden' : 'is-visible'}`}
-        aria-hidden={showCloseConfirm}
-      >
+    <div className="ts-modal-overlay" role="presentation">
+      <div className="ts-modal-content-slot is-visible">
         <div className="ts-modal-container" onClick={(e) => e.stopPropagation()}>
         <div className="ts-modal-header">
           <h3>
@@ -139,9 +104,19 @@ export function XmlConfigModal({ widget, builder = 'gutenberg', xmlCode = '', on
               ? sprintf( /* translators: %1$s: Name, %2$s: Dynamic value. */ __( 'Configure %1$s (%2$s)', 'translatesense' ), 'XML: '+widget.name, builder.toUpperCase() )
               : sprintf( /* translators: 1: Builder name, 2: Format name. */ __( 'Edit %1$s Custom %2$s Configuration', 'translatesense' ), builder.toUpperCase(), 'XML' )}
           </h3>
-          <button className="ts-modal-close" onClick={onClose} aria-label={ __( 'Close', 'translatesense' ) }>
-            {DashboardIcons.close({ size: 16 })}
-          </button>
+          <div className="ts-modal-header-actions">
+            <DocsLink
+              docsName={
+                isGutenberg
+                  ? (widget ? 'understand-content-field-mapping' : 'understand-xml-configuration')
+                  : (widget ? 'update-elementor-xml-rules' : 'generate-elementor-xml-rules')
+              }
+              utmCampaign="xml_configuration"
+            />
+            <button className="ts-modal-close" onClick={onClose} aria-label={ __( 'Close', 'translatesense' ) }>
+              {DashboardIcons.close({ size: 16 })}
+            </button>
+          </div>
         </div>
 
         <div className="ts-modal-body">
@@ -173,16 +148,6 @@ export function XmlConfigModal({ widget, builder = 'gutenberg', xmlCode = '', on
         </div>
       </div>
       </div>
-
-      <AlertPopup
-        isOpen={showCloseConfirm}
-        title={__('Close Modal?', 'translatesense')}
-        description={closeConfirmDescription}
-        okText={__('Close', 'translatesense')}
-        cancelText={__('Continue Editing XML', 'translatesense')}
-        onConfirm={handleConfirmClose}
-        onCancel={() => setShowCloseConfirm(false)}
-      />
     </div>
   );
 }

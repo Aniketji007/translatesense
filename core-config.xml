@@ -634,6 +634,15 @@
         <gutenberg-block type="essential-blocks/popup">
             <key name="btnText" />
         </gutenberg-block>
+        <gutenberg-block type="essential-blocks/timeline" translate="1">
+            <key name="timelines">
+                <key name="*">
+                <key name="title" type="title" editor_type="LINE"/>
+                <key name="richContent" type="title" editor_type="VISUAL"/>
+                <key name="date" type="title" editor_type="LINE"/>
+                </key>
+            </key>
+        </gutenberg-block>
         <gutenberg-block type="essential-blocks/form">
             <key name="buttonText" />
             <key name="formTitle" />
