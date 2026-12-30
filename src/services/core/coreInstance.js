@@ -103,35 +103,6 @@ class TranslateSenseCore {
         return entry;
     }
 
-    /**
-     * Get all registered source and translated strings.
-     * 
-     * @returns {{ source: Array<Object>, translated: Array<Object>, all: Array<Object> }}
-     */
-    getAllStrings() {
-        const sourceList = Array.from(new Set(this.sourceStrings.values()));
-        const translatedList = Array.from(new Set(this.translatedStrings.values()));
-
-        // Composite list linking source with available translations
-        const all = sourceList.map((src) => {
-            const trans = this.getTranslatedString(src.id, src.source, null, src.widget_id);
-            const translatedText =
-                trans && typeof trans === 'object'
-                    ? (trans.translate || '')
-                    : (typeof trans === 'string' ? trans : '');
-            return {
-                ...src,
-                translated: translatedText,
-            };
-        });
-
-        return {
-            source: sourceList,
-            translated: translatedList,
-            all: all,
-        };
-    }
-
     /** 
     * Get all translated strings
     */
@@ -188,20 +159,6 @@ class TranslateSenseCore {
     }
 
     /**
-     * Get source string record by ID or hash.
-     * 
-     * @param {string} id
-     * @param {string} [sourceValue='']
-     * @param {string} [widgetOrBlockName='']
-     * @returns {Object|null}
-     */
-    getSourceString(id, sourceValue = '', widgetOrBlockName = '') {
-        const widget = widgetOrBlockName || id || '';
-        const hash = this.generateHash(widget, sourceValue);
-        return this.sourceStrings.get(hash) || this.sourceStrings.get(id) || null;
-    }
-
-    /**
      * Sync enabled providers from localized WordPress global configurations.
      */
     syncEnabledProviders() {
@@ -254,24 +211,6 @@ class TranslateSenseCore {
     }
 
     /**
-     * Enable a provider by ID.
-     * @param {string} id
-     */
-    enableProvider(id) {
-        if (!this.enabledProviders.includes(id)) {
-            this.enabledProviders.push(id);
-        }
-    }
-
-    /**
-     * Disable a provider by ID.
-     * @param {string} id
-     */
-    disableProvider(id) {
-        this.enabledProviders = this.enabledProviders.filter((p) => p !== id);
-    }
-
-    /**
      * Check if a provider is enabled in plugin settings.
      * @param {string} id
      * @returns {boolean}
@@ -314,50 +253,6 @@ class TranslateSenseCore {
     }
 
     /**
-     * Validate a provider for the given language pair and environment.
-     * 
-     * @param {string} providerId
-     * @param {string} [sourceLang='en']
-     * @param {string} [targetLang='es']
-     * @param {boolean} [bypassCache=false]
-     * @returns {Promise<{ available: boolean, reason?: string, noticeType?: string }>}
-     */
-    async validateProvider(providerId, sourceLang = 'en', targetLang = 'es', bypassCache = false) {
-        const provider = this.getProvider(providerId);
-        if (!provider) {
-            return { available: false, reason: sprintf( /* translators: %s: Provider id. */ __('Provider "%s" is not registered.', 'translatesense'), providerId), noticeType: 'error' };
-        }
-
-        if (!this.isProviderEnabled(providerId)) {
-            return { available: false, reason: sprintf( /* translators: %s: Title. */ __('Provider "%s" is disabled in settings.', 'translatesense'), provider.title), noticeType: 'warning' };
-        }
-
-        // Check language support definition
-        if (typeof provider.checkAvailability === 'function') {
-            const supported = await provider.checkAvailability(sourceLang, targetLang);
-
-            if (supported.available === false) {
-                return {
-                    available: false,
-                    reason: supported.reason || sprintf( /* translators: 1: Source language code, 2: Target language code, 3: AI provider name. */ __('Language pair (%1$s → %2$s) is not supported by %3$s.', 'translatesense'), sourceLang.toUpperCase(), targetLang.toUpperCase(), provider.title),
-                    reasonHTML: supported.reasonHTML || false,
-                    reasonTitle: supported.reasonTitle || false,
-                    actionHtml: supported.actionHtml || false,
-                    noticeType: 'warning',
-                };
-            }
-        }
-
-        // Run provider-specific availability check (e.g. browser on-device AI check, API key presence)
-        try {
-            const check = await provider.checkAvailability(sourceLang, targetLang, bypassCache);
-            return check || { available: true };
-        } catch (err) {
-            return { available: false, reason: err.message || __('Provider availability check failed.', 'translatesense'), noticeType: 'error' };
-        }
-    }
-
-    /**
      * Create an AbortController for tracking active requests.
      * @returns {AbortController}
      */
@@ -373,23 +268,6 @@ class TranslateSenseCore {
      */
     releaseAbortController(controller) {
         this.activeControllers.delete(controller);
-    }
-
-    /**
-     * Abort all active translation requests across providers.
-     * @param {string} [reason='Translation cancelled by user']
-     */
-    abortAll(reason = 'Translation cancelled by user') {
-        this.activeControllers.forEach((controller) => {
-            try {
-                if (!controller.signal.aborted) {
-                    controller.abort(reason);
-                }
-            } catch (e) {
-                console.warn('[TranslateSense] Error aborting controller:', e);
-            }
-        });
-        this.activeControllers.clear();
     }
 
     /**

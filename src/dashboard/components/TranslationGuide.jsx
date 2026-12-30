@@ -12,7 +12,7 @@ const hl = (text) =>
     strong: <strong className="ts-guide-highlight" />,
   });
 
-export const GUIDES_DATA = {
+const GUIDES_DATA = {
   live: {
     id: 'live',
     title: __('Live Editor Translation', 'translatesense'),

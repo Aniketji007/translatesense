@@ -20,23 +20,6 @@ export function formatNumber(num) {
 }
 
 /**
- * Format seconds into mm:ss or Xm Ys
- * @param {number} seconds
- * @param {boolean} humanReadable
- * @returns {string}
- */
-export function formatDuration(seconds, humanReadable = false) {
-  const total = Math.max(0, Math.floor(seconds || 0));
-  const m = Math.floor(total / 60);
-  const s = total % 60;
-
-  if (humanReadable) {
-    return m > 0 ? `${m}m ${s}s` : `${s}s`;
-  }
-  return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-/**
  * Format elapsed milliseconds into human time
  * @param {number} ms
  * @returns {string}
