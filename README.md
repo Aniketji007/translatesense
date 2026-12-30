@@ -1,12 +1,12 @@
 # TranslateSense – AI Translation for Polylang
 
-Translate your WordPress website with AI and Polylang. **TranslateSense** makes it easier to translate multiple posts, pages, custom post types, WooCommerce products, and taxonomy terms into different languages.
+Translate your WordPress website with AI and Polylang. **TranslateSense** brings your main translation workflows together in one plugin. Translate posts, pages, custom post types, WooCommerce products, taxonomy terms, media, custom fields, plugin and theme strings, and menus into multiple languages.
 
-Its powerful **Bulk Translation** feature lets you translate multiple items in one workflow using your preferred AI provider. You can also use Page Editor Translation to translate and review individual strings directly inside Gutenberg, Elementor, or Classic Editor.
+Choose from OpenAI, Google Gemini, DeepSeek, Google Translate, Claude (Anthropic), and supported browser-based AI. Translate individual content in Gutenberg, Elementor, or Classic Editor, or process larger sets with background bulk translation. Review and edit translations before applying them, reuse saved translations with Translation Memory, and keep supported menus and product relationships synchronized across languages.
 
-Choose from OpenAI, Google Gemini, or Built-in Browser AI, and manage your translations while keeping control over your content.
+Polylang continues to manage your site languages and translated content relationships.
 
-[Documentation](https://docs.dragwyb.com/ai-automatic-translation-addon-for-polylang/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense) | [TranslateSense Pro](https://dragwyb.com/product/ai-automatic-translation-addon-for-polylang/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense)
+[Documentation](https://docs.dragwyb.com/ai-automatic-translation-addon-for-polylang/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense) | [TranslateSense](https://dragwyb.com/product/ai-automatic-translation-addon-for-polylang/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense)
 
 ---
 
@@ -18,7 +18,12 @@ Choose from OpenAI, Google Gemini, or Built-in Browser AI, and manage your trans
 - [Translation Tools](#translation-tools)
   - [Bulk Translation](#bulk-translation)
   - [Page Editor Translation](#page-editor-translation)
-  - [Translation Memory and Automatic Cache Cleanup](#translation-memory-and-automatic-cache-cleanup)
+  - [Polylang String Translation](#polylang-string-translation)
+  - [Frontend and Admin String Translation](#frontend-and-admin-string-translation)
+  - [Menu Synchronization](#menu-synchronization)
+  - [Taxonomy Translation](#taxonomy-translation)
+  - [Media Translation](#media-translation)
+  - [Translation Memory](#translation-memory)
 - [Plugin Settings](#plugin-settings)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -31,235 +36,292 @@ Choose from OpenAI, Google Gemini, or Built-in Browser AI, and manage your trans
 
 ## Key Features
 
-- **Bulk Translation:** Translate multiple WordPress posts, pages, custom post types, and taxonomy terms into one or more languages in a single workflow.
-- **Background Translation:** Process OpenAI and Google Gemini post translation batches in the background using WP-Cron, with progress monitoring, batch management, and pending job controls.
-- **Multiple AI Providers:** Choose OpenAI, Google Gemini, or Built-in Browser AI. WordPress 7.0+ users can also connect supported providers through WordPress AI Connectors.
-- **Automatic Taxonomy Translation:** Translate categories, tags, and supported custom taxonomy terms. Translate and assign related terms automatically during supported post translation workflows.
-- **Page Editor Translation:** Translate individual posts directly inside Gutenberg, Elementor, and Classic Editor. Search, edit, reset, and retry individual translated strings before applying them.
-- **Gutenberg and Elementor Support:** Translate supported blocks and widgets while preserving their content structure and layout.
-- **ACF and Custom Fields:** Translate supported Advanced Custom Fields (ACF), including Repeater, Flexible Content, Group, and supported relationship fields.
-- **WooCommerce Translation:** Translate supported product content, product taxonomies, and configured custom fields.
-- **SEO Metadata and Slugs:** Translate supported SEO titles, meta descriptions, and post slugs for Yoast SEO, Rank Math, and SEOPress.
-- **Internal Links and Media:** Update supported internal links and media references to use existing Polylang translations.
-- **Translation Memory:** Reuse saved translations to reduce repeated AI requests.
-- **XML Configuration:** Customize translation rules for additional Gutenberg blocks, Elementor widgets, and custom fields.
+- **All-in-One WordPress Translation:** Translate website content, WooCommerce products, taxonomies, media, custom fields, plugin and theme strings, and menus from one plugin.
+- **Multiple AI Translation Providers:** Choose OpenAI, Google Gemini, DeepSeek, Google Translate, Claude (Anthropic), or supported browser-based AI.
+- **Bulk Translation:** Select multiple posts, pages, custom post types, WooCommerce products, media items, or taxonomy terms and translate them into one or more languages.
+- **Background Bulk Translation:** Process supported large post and product translation batches in the background, with progress tracking and batch management.
+- **Automatic Retry and Manual Recovery:** Automatically retry failed translation jobs up to five times, then manually retry items that remain unsuccessful.
+- **Polylang String Translation:** Discover and register supported plugin and theme strings with Polylang, then translate registered strings using AI.
+- **Frontend and Admin String Translation:** Configure automatic translation of registered plugin and theme strings separately for the website frontend and WordPress admin area.
+- **Automatic Menu Synchronization:** Synchronize supported WordPress menus and menu items across Polylang languages.
+- **WooCommerce Product Translation:** Translate product titles, slugs, descriptions, attributes, variations, purchase notes, downloadable file names, featured images, and galleries.
+- **WooCommerce Product Synchronization:** Keep supported upsells, cross-sells, and grouped product relationships connected between translated products.
+- **Media Library Translation:** Select and bulk translate supported media items into target languages.
+- **Automatic Taxonomy Translation:** Translate categories, tags, and supported custom taxonomy terms, including terms linked to translated posts and products.
+- **Supported Editors:** Translate content in Gutenberg, Elementor, and the Classic Editor while preserving supported content structures.
+- **ACF and Custom Fields:** Translate supported Advanced Custom Fields, including Repeater, Flexible Content, Group, and supported relationship and media fields.
+- **SEO Translation:** Translate supported SEO titles, meta descriptions, and metadata from Yoast SEO, Rank Math, and SEOPress.
+- **Internal Link Translation:** Update supported internal links and media references to their available translated versions.
+- **Translation Memory:** Reuse saved translations to reduce repeated AI requests and help maintain translation consistency.
+- **XML Configuration:** Configure additional translation mappings for supported Gutenberg blocks, Elementor widgets, and custom fields.
+
+The availability of individual fields and integrations depends on the active plugins, configured fields, provider capabilities, and supported translation mappings.
 
 ## AI Providers
 
-TranslateSense supports the following AI translation providers:
+TranslateSense supports the following translation options:
 
 ### OpenAI
 
-- Connect using an OpenAI API key or a supported WordPress AI Connector.
-- Supports background WP-Cron bulk translation.
-- Supports retrying individual failed strings in Page Editor Translation.
+- Connect using an OpenAI API key.
+- Use OpenAI for page editor and supported bulk translation workflows.
+- Provider models, usage limits, and charges are determined by OpenAI.
+
+[OpenAI Terms](https://openai.com/policies/terms-of-use/) | [OpenAI Privacy](https://openai.com/policies/privacy-policy/)
 
 ### Google Gemini
 
-- Connect using a Google Gemini API key or a supported WordPress AI Connector.
-- Supports background WP-Cron bulk translation.
-- Supports retrying individual failed strings in Page Editor Translation.
+- Connect using a Google Gemini API key.
+- Use Gemini for page editor and supported bulk translation workflows.
+- Provider models, usage limits, and charges are determined by Google.
+
+[Google Gemini Terms](https://ai.google.dev/gemini-api/terms) | [Google Privacy](https://policies.google.com/privacy)
+
+### DeepSeek
+
+- Connect using a DeepSeek API key.
+- Use DeepSeek in supported translation workflows.
+- Provider usage limits and charges are determined by DeepSeek.
+
+[DeepSeek](https://www.deepseek.com/)
+
+### Google Translate
+
+- Use the Google Translate integration in supported page, bulk, and string translation workflows.
+- Text submitted for translation is processed by Google's translation service.
+- Availability and usage are subject to Google's service terms.
+
+[Google Terms](https://policies.google.com/terms) | [Google Privacy](https://policies.google.com/privacy)
+
+### Claude (Anthropic)
+
+- Available through WordPress AI Connectors.
+- Requires WordPress 7.0 or later and a compatible connector configured on the site.
+- Selected translation content is sent to Anthropic through the configured WordPress connector.
+
+[Anthropic Terms](https://www.anthropic.com/legal/consumer-terms) | [Anthropic Privacy](https://www.anthropic.com/legal/privacy)
 
 ### Built-in Browser AI
 
-- Uses the browser's on-device Translator API.
-- Supported in Google Chrome and Microsoft Edge (version 131+).
-- Does not require an external AI provider API key.
-- Processes translations locally inside the active browser tab.
+- Uses supported browser-based AI capabilities in Google Chrome and Microsoft Edge.
+- Does not require an external OpenAI or Gemini API key.
+- Translation is performed using the browser's built-in AI capability.
+- The active browser tab must remain open while a browser-based translation is running.
 
-Built-in Browser AI supports 39 language codes through Chromium's Translator API, depending on browser availability and the selected language pair.
+Browser AI availability depends on browser support, device capabilities, and the selected language pair.
 
 ## Supported Editors and Integrations
 
 ### Gutenberg (Block Editor)
 
-Includes 225 preconfigured block rules covering:
-
-- WordPress Core blocks and Core Embeds.
-- TinyMCE Advanced.
-- Spectra.
-- Essential Blocks.
-- Kadence Blocks.
-- Otter Blocks.
-- Stackable.
-- Gutenverse.
-- Ultimate Blocks.
-- Qi Blocks.
-- Rank Math Table of Contents.
-
-Also includes fallback text extraction for supported unmapped blocks and automatic block recovery after bulk translation.
+- Supports WordPress Core blocks and supported third-party blocks.
+- Includes preconfigured rules for supported blocks and integrations.
+- Supports nested blocks and translatable content in supported block attributes.
+- Includes fallback extraction for supported unmapped block content.
 
 ### Elementor
 
-- Supports 8 core Elementor widgets.
-- Supports nested repeater lists.
-- Supports Elementor v4 atomic controls.
-- Supports page settings.
-- Includes automatic schema discovery for unmapped widgets.
+- Supports Elementor core widgets and supported widget content.
+- Supports nested widgets, repeater content, and supported Elementor controls.
+- Includes cross-editor protection to help avoid unintended changes to content from another editor.
 
 ### Classic Editor
 
-- Translates post titles, slugs, excerpts, content, and supported accessibility and UI attributes.
-- Preserves HTML markup during translation.
-
-### Cross-Editor Protection
-
-Detects when a post was built with Elementor and prompts you to open the translation in Elementor if you try to use Gutenberg or Classic Editor.
+- Supports post titles, slugs, excerpts, and content.
+- Extracts supported HTML content and accessibility or interface attributes while preserving markup.
 
 ### Advanced Custom Fields (ACF)
 
-Supports:
+Supports common ACF field types where configured and supported, including:
 
 - Text and Textarea.
 - WYSIWYG.
-- Select, Checkbox, Radio, and Button Group.
-- Link titles.
 - Repeater.
 - Flexible Content.
-- Group fields.
-
-Also supports translated ID mapping for supported image, file, gallery, relationship, post object, page link, and taxonomy fields.
+- Group.
+- Supported Select, Checkbox, Radio, and Button Group fields.
+- Supported relationship, post object, page link, image, file, gallery, and taxonomy fields with translated ID mapping where applicable.
 
 ### SEO Plugins
 
-Supports SEO metadata from:
+Translate supported SEO metadata from:
 
 - Yoast SEO.
 - Rank Math.
 - SEOPress.
 
-Additional field extraction can be configured through XML rules.
-
 ### WooCommerce
 
-Supports WooCommerce products and product taxonomies when enabled for translation in Polylang, including internal product and category link resolution.
+Translate supported WooCommerce product data, including:
+
+- Product titles, slugs, descriptions, and short descriptions.
+- Product attributes, including global product attributes.
+- Product variations and supported variation content.
+- Purchase notes and downloadable file names.
+- Featured images and product gallery images.
+- Upsells, cross-sells, and grouped product relationships.
+
+Media and product relationship synchronization depends on the related content being available and supported by the connected translation setup.
 
 ### Polylang
 
-Uses Polylang for:
+TranslateSense works with Polylang for:
 
-- Language management.
-- Linked translations.
-- Taxonomy assignments.
-- Sticky post status.
-- Media synchronization.
-- Custom field synchronization detection.
+- Language management and translated content relationships.
+- Translation of supported posts, pages, products, and taxonomy terms.
+- Supported taxonomy and media translation workflows.
+- Synchronization of supported menus and menu items.
+- Registration and translation of supported plugin and theme strings through Polylang String Translation.
 
-Additional Gutenberg block, Elementor widget, and custom field rules can be configured using XML Configuration.
+Additional Gutenberg block, Elementor widget, and custom field mappings can be configured through supported XML configuration.
 
 ## Translation Tools
 
 ### Bulk Translation
 
-Translate multiple WordPress posts, pages, custom post types, or taxonomy terms into different languages directly from your WordPress admin list screens.
+Translate multiple supported WordPress posts, pages, custom post types, WooCommerce products, media items, or taxonomy terms into one or more languages.
 
-Select the content you want to translate, choose your target languages, select an AI provider, and start the translation process.
+1. Open a supported WordPress admin list screen.
+2. Select the items you want to translate and click **Bulk Translate**.
+3. Choose one or more target languages and a translation provider.
+4. Start translation and follow progress in the progress window.
+5. Review failed, completed, skipped, and existing translation results. Retry failed items when needed.
 
-**Bulk Translation features:**
+Bulk Translation features:
 
-- Select multiple posts, pages, custom post types, or taxonomy terms.
+- Select multiple supported content items.
 - Choose one or more target languages.
-- Select your preferred AI provider.
-- Start translation and monitor progress through the progress modal.
-- Review completed, failed, skipped, and existing translation results.
-- Manage pending translations and skip items that are waiting in the queue.
+- Select an available translation provider.
+- Monitor translation progress.
+- Review failed, completed, skipped, and existing translation results.
+- Retry unsuccessful items.
 
-#### Background Processing (OpenAI and Google Gemini)
+#### Background Processing
 
-Post translation batches run through WP-Cron.
+Supported large post and product translation batches can continue processing in the background.
 
-Background processing includes:
+- Background job processing and progress tracking.
+- Automatic retry of failed translation jobs up to five times.
+- Manual retry for items that remain unsuccessful.
+- Recovery and handling of interrupted or failed jobs.
 
-- Memory-limit protection to help prevent server memory issues.
-- Time budgeting for translation batches.
-- Active batch switching and queue management.
-- Live translation progress monitoring.
-- Status filters for completed, failed, and skipped or existing translations.
-- Options to skip pending translations.
-
-#### Browser Processing (Built-in Browser AI and Taxonomy Terms)
-
-Browser AI and taxonomy term translation run sequentially in the active browser tab.
-
-**Keep the browser tab open until the process is complete.**
+Processing behavior depends on the selected provider and translation workflow. Browser-based AI requires the active browser tab to remain open.
 
 ### Page Editor Translation
 
-Translate individual posts directly inside Gutenberg, Elementor, or Classic Editor using the TranslateSense metabox or toolbar button.
+Translate individual posts directly inside Gutenberg, Elementor, or the Classic Editor.
+
+1. Open a post or page in a supported editor.
+2. Click the **Auto Translate** button.
+3. Choose the target language and provider.
+4. Review, search, and edit the translated content.
+5. Apply the translation, then save the post in your editor.
 
 Features include:
 
-- Choose an enabled AI provider and monitor translation progress.
-- Search and filter strings to find the content you want to review.
-- View translation statistics, including character, string, and processing time information.
-- Edit translated strings directly in the translation list.
-- Reset edited strings to their original AI-generated translations.
-- Retry empty or failed strings using OpenAI or Google Gemini.
-- Click **Apply to Page** to add translations to your editor.
+- Review translated strings before applying them.
+- Search and edit translated content.
+- Retry supported failed or empty translations.
+- Apply the reviewed translation to the editor.
 
-Your content is not saved until you review and save the post yourself.
+**Applying a translation does not automatically save the post.** Review the result and save the post from your editor.
 
-### Translation Memory and Automatic Cache Cleanup
+### Polylang String Translation
 
-TranslateSense stores source strings, translation packages, and translated strings in custom WordPress database tables.
+Discover and register supported plugin and theme strings with Polylang, then translate registered strings using TranslateSense.
 
-When the same source text is encountered again, TranslateSense can reuse a previously saved translation instead of sending another request to the AI provider.
+1. Open the **Polylang Strings** page in WordPress.
+2. Click **Discovery Strings** and choose the plugin or theme to scan.
+3. Start string discovery.
+4. Review the discovered strings and select the strings you want to register.
+5. Register the selected strings with Polylang.
+6. Click **Translate Strings**, choose target languages and a translation provider, and start translation.
 
-A scheduled WP-Cron task:
+You can work with all registered strings or focus on strings that are missing translations. Discovery is limited to strings made available by supported plugins and themes.
 
-- Runs every three days.
-- Removes unused cached translations older than 30 days.
-- Removes unused package mappings older than 10 days.
+### Frontend and Admin String Translation
 
-You can also clear cached data manually from the Cache tab.
+Configure automatic translation of registered plugin and theme strings separately for the website frontend and WordPress admin area.
+
+- Enable or disable frontend string translation.
+- Enable or disable WordPress admin string translation.
+- Configure string discovery and string translation independently.
+- Choose the areas where registered strings should be translated automatically.
+
+These controls are separate, allowing you to enable frontend translation, admin translation, or both.
+
+### Menu Synchronization
+
+Synchronize supported WordPress menus and menu items across Polylang languages.
+
+1. Open **Languages → TranslateSense** settings.
+2. Find **Menu Synchronization**.
+3. Enable the option to synchronize supported menus and menu items, or disable it if you prefer to manage translated menus manually.
+4. Save your settings.
+
+### Taxonomy Translation
+
+Translate categories, tags, and supported custom taxonomy terms.
+
+1. Open a supported taxonomy list in WordPress.
+2. Select the terms you want to translate.
+3. Click **Bulk Translate**.
+4. Choose the target language and provider, then start translation.
+
+TranslateSense can also translate supported taxonomy terms associated with posts and products during bulk translation.
+
+### Media Translation
+
+Translate supported media items from the WordPress Media Library.
+
+1. Open the Media Library.
+2. Select the supported media items.
+3. Choose the TranslateSense bulk translation option, target language, and provider.
+4. Start translation and follow the progress.
+
+Supported featured images and product gallery images can also be translated during supported post and product translation workflows.
+
+### Translation Memory
+
+TranslateSense stores source strings, translated strings, and package mappings in your WordPress database.
+
+When matching source text is encountered again, TranslateSense can reuse a saved translation instead of sending another request to the AI provider. This helps reduce repeated requests and maintain translation consistency.
 
 ## Plugin Settings
 
 Manage TranslateSense from **Languages → TranslateSense** in your WordPress dashboard.
 
-### Home Tab
+### AI Provider
 
-- View quick-start guides for supported editors and Bulk Translation.
-- View translation statistics and provider usage.
+- Select your preferred translation provider.
+- Configure required API credentials or connect a supported provider.
+- Claude is available through WordPress AI Connectors on WordPress 7.0 or later.
+- Provider charges, quotas, and rate limits are determined by the selected provider.
 
-### General Settings Tab
+### Translation Context
 
-| Setting                     | Description                                                                                                          |
-| --------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| Default AI Engine           | Choose the AI provider selected by default.                                                                          |
-| Enable or Disable Providers | Enable or disable OpenAI, Google Gemini, and Chrome Built-in AI.                                                     |
-| API Keys and AI Connectors  | Configure provider API credentials or connect supported providers through WordPress AI Connectors on WordPress 7.0+. |
-| Model Selection             | Choose from the available models provided by your connected AI provider.                                             |
-| Batch Size                  | Configure how many strings are sent in each AI request.                                                              |
-| Response Timeout            | Set the maximum time allowed for an AI request.                                                                      |
-| Max Tokens                  | Configure the maximum output tokens for AI responses.                                                                |
-| Temperature                 | Adjust how consistent or creative AI-generated translations should be.                                               |
-| Bulk Post Status            | Choose whether newly created bulk translations are saved as Draft or Publish.                                        |
-| Slug Translation            | Translate slugs, generate slugs from translated titles, or keep original slugs.                                      |
-| Custom AI Prompt            | Customize the translation prompt using the available language and content placeholders.                              |
+Configure Translation Context Awareness and the available translation preferences to help guide translation output.
 
-### Gutenberg Blocks and Elementor Widgets Tabs
+### Menu Synchronization
 
-- Search and filter supported, custom, and unsupported block or widget XML rules.
-- Customize translation rules for supported blocks and widgets.
+Enable or disable automatic synchronization of supported menus and menu items across Polylang languages.
 
-### Cache Tab
+### Plugin and Theme String Translation
 
-- View database cache counts.
-- Clear translated strings.
-- Clear source strings.
-- Clear package logs.
-- Clear all cached data.
+Configure string discovery and registration options. Choose whether registered strings should be translated automatically on the frontend, in the WordPress admin area, or both. Frontend and admin controls are separate.
+
+Save your settings after making changes.
 
 ## Requirements
 
-| Requirement       | Minimum Version |
-| ----------------- | --------------- |
-| WordPress         | 5.8 or later    |
-| PHP               | 7.4 or later    |
-| Polylang          | Required        |
-| PHP `mbstring`    | Recommended     |
-| PHP `DOMDocument` | Recommended     |
+| Requirement | Minimum Version |
+| --- | --- |
+| WordPress | 5.8 or later |
+| PHP | 7.4 or later |
+| Polylang | Required |
+| WordPress AI Connectors for Claude | WordPress 7.0 or later, with a compatible connector |
+| PHP `mbstring` | Recommended |
+| PHP `DOMDocument` | Recommended |
 
 Configure at least two languages in Polylang before starting translations.
 
@@ -268,106 +330,72 @@ Configure at least two languages in Polylang before starting translations.
 1. Install and activate **Polylang** or **Polylang Pro**.
 2. Configure at least two languages in Polylang.
 3. Install and activate **TranslateSense**.
-4. Go to **Languages → TranslateSense → General Settings** to choose your AI provider.
-5. Configure an OpenAI or Google Gemini API key, connect a supported WordPress AI Connector, or use Built-in Browser AI in a compatible browser.
-6. Open a supported editor to translate an individual post, or select multiple posts or terms from the WordPress admin list screens and click **Bulk Translate**.
+4. Go to **Languages → TranslateSense** in your WordPress dashboard.
+5. Choose your preferred translation provider and configure the required credentials or connection.
+6. Open a supported editor to translate an individual post, or select supported items from a WordPress admin list screen and click **Bulk Translate**.
 
 ## Frequently Asked Questions
 
 <details>
 <summary>What is TranslateSense?</summary>
 
-TranslateSense is an AI translation plugin for WordPress that works with Polylang. Its Bulk Translation feature helps you translate multiple posts, pages, custom post types, and taxonomy terms into different languages using AI.
+TranslateSense is an all-in-one AI translation addon for WordPress that works with Polylang. It helps translate website content, WooCommerce products, taxonomy terms, media, custom fields, and supported plugin and theme strings. It also includes menu synchronization for supported menus.
 
 </details>
 
 <details>
 <summary>Do I need Polylang to use TranslateSense?</summary>
 
-Yes. TranslateSense uses Polylang to manage site languages, assign languages to posts and taxonomy terms, and connect translated content.
-
-</details>
-
-<details>
-<summary>How can I bulk translate WordPress posts with Polylang?</summary>
-
-Open a supported WordPress admin list screen, select the posts you want to translate, and click **Bulk Translate**.
-
-Choose one or more target languages and an AI provider to start translating multiple posts in one workflow.
-
-</details>
-
-<details>
-<summary>Can I translate multiple posts into different languages at once?</summary>
-
-Yes. Bulk Translation lets you select multiple posts, pages, or supported custom post types and choose one or more target languages.
-
-</details>
-
-<details>
-<summary>Does Bulk Translation run in the background?</summary>
-
-OpenAI and Google Gemini post translation batches can run in the background through WP-Cron. You can leave the page and check translation progress later.
-
-Built-in Browser AI and taxonomy term translation run in the active browser tab, which must remain open until processing is complete.
+Yes. TranslateSense is an addon for Polylang. Polylang manages your site languages and translated content relationships.
 
 </details>
 
 <details>
 <summary>Which AI providers does TranslateSense support?</summary>
 
-TranslateSense supports:
-
-- OpenAI.
-- Google Gemini.
-- Built-in Browser AI in compatible Google Chrome and Microsoft Edge browsers.
-
-WordPress 7.0+ users can also connect supported AI providers through WordPress AI Connectors.
+TranslateSense supports OpenAI, Google Gemini, DeepSeek, Google Translate, Claude (Anthropic), and supported browser-based AI. Claude is available through WordPress AI Connectors and requires WordPress 7.0 or later with a compatible connector configured.
 
 </details>
 
 <details>
-<summary>Can I translate WordPress content without an API key?</summary>
+<summary>Do I need an API key to translate content?</summary>
 
-Yes. You can use supported Chrome or Microsoft Edge Built-in Browser AI features without an external AI provider API key.
-
-Availability depends on your browser, configuration, and selected language pair.
+API credentials are required for providers such as OpenAI, Google Gemini, and DeepSeek. Google Translate and Claude use their respective integrations. Supported browser-based AI does not require an OpenAI or Gemini API key.
 
 </details>
 
 <details>
-<summary>What is Page Editor Translation?</summary>
+<summary>Does TranslateSense require a paid upgrade?</summary>
 
-Page Editor Translation lets you translate individual posts directly inside Gutenberg, Elementor, or Classic Editor.
-
-You can review, search, and edit translated strings before applying them to your content.
+No paid TranslateSense upgrade is required for the features described here, and TranslateSense does not impose an artificial translation quota. External providers may charge for API usage and apply their own quotas and rate limits. Browser-based translation depends on browser and device support.
 
 </details>
 
 <details>
-<summary>Can I review translations before publishing?</summary>
+<summary>Can I bulk translate large WordPress websites?</summary>
 
-Yes. Page Editor Translation applies the translated content to your editor only after you click **Apply to Page**. You can review and save it yourself.
-
-Bulk Translation creates translated posts as Draft by default, unless you choose Publish in the plugin settings.
+Yes. Select multiple supported posts, pages, custom post types, WooCommerce products, media items, or taxonomy terms and choose one or more target languages. Supported large post and product batches can run in the background with progress tracking.
 
 </details>
 
 <details>
-<summary>Does TranslateSense support Gutenberg and Elementor?</summary>
+<summary>What happens when a translation job fails?</summary>
 
-Yes. TranslateSense supports Gutenberg, Elementor, and Classic Editor.
+TranslateSense automatically retries failed translation jobs up to five times. If an item remains unsuccessful, you can manually retry it.
 
-It includes built-in rules for supported blocks and widgets and allows you to configure additional mappings through XML Configuration.
+</details>
+
+<details>
+<summary>Which editors are supported?</summary>
+
+TranslateSense supports Gutenberg, Elementor, and the Classic Editor. It also supports configured ACF fields and supported SEO integrations.
 
 </details>
 
 <details>
 <summary>Can I translate WooCommerce products?</summary>
 
-Yes. TranslateSense supports WooCommerce products and product taxonomies when they are enabled for translation in Polylang.
-
-Product content and supported custom fields can be translated through the supported editor workflow.
+Yes. TranslateSense supports product titles, slugs, descriptions, attributes, variations, purchase notes, downloadable file names, featured images, and gallery images where supported. It can also synchronize supported upsells, cross-sells, and grouped product relationships.
 
 </details>
 
@@ -379,127 +407,126 @@ Yes. TranslateSense supports configured ACF fields, including Repeater, Flexible
 </details>
 
 <details>
-<summary>Can I translate SEO titles and meta descriptions?</summary>
+<summary>Which SEO plugins are supported?</summary>
 
-Yes. TranslateSense supports SEO metadata from Yoast SEO, Rank Math, and SEOPress.
-
-Additional metadata fields can be configured through XML rules.
+TranslateSense supports translation of configured SEO metadata from Yoast SEO, Rank Math, and SEOPress.
 
 </details>
 
 <details>
-<summary>Can TranslateSense translate categories and tags?</summary>
+<summary>Can I translate categories and tags?</summary>
 
-Yes. You can translate categories, tags, and supported custom taxonomy terms from taxonomy list screens.
-
-TranslateSense can also translate and assign related terms during supported post translation workflows.
+Yes. You can translate categories, tags, and supported custom taxonomy terms from taxonomy list screens. TranslateSense can also translate supported taxonomy terms associated with posts and products during bulk translation.
 
 </details>
 
 <details>
-<summary>Does TranslateSense update internal links?</summary>
+<summary>How do I discover and register plugin and theme strings?</summary>
 
-Yes. When a corresponding translated post, page, taxonomy term, or supported media item is available, TranslateSense can update internal references to point to the translated version.
-
-</details>
-
-<details>
-<summary>Why does the browser tab need to stay open for some translations?</summary>
-
-Built-in Browser AI runs inside your browser rather than on the WordPress server.
-
-Taxonomy term translation also runs in the active browser tab. Keep the tab open until these operations finish.
-
-OpenAI and Google Gemini post batches use background processing.
+Open the Polylang Strings page, choose the plugin or theme you want to scan, and start string discovery. Review the results, select the strings you want, and register them with Polylang. You can then translate registered strings using the **Translate Strings** option.
 
 </details>
 
 <details>
-<summary>Can I customize the translation rules?</summary>
+<summary>Can I translate plugin and theme strings on the frontend and in the admin area?</summary>
 
-Yes. TranslateSense supports XML Configuration for Gutenberg blocks, Elementor widgets, and custom fields.
+Yes. TranslateSense provides separate settings for automatic translation of registered plugin and theme strings on the website frontend and in the WordPress admin area. You can enable either area or both.
 
-It can also use supported `wpml-config.xml` files from active plugins and themes.
+</details>
+
+<details>
+<summary>How do I enable menu synchronization?</summary>
+
+Open **Languages → TranslateSense**, find **Menu Synchronization**, enable the option, and save your settings. Supported menus and menu items are then synchronized across Polylang languages.
+
+</details>
+
+<details>
+<summary>Can I review translations before saving?</summary>
+
+Yes. Page Editor Translation lets you review and edit translated strings before applying them. Applying translations does not automatically save the post; save it from your editor. Bulk Translation follows the publishing workflow configured for the plugin.
+
+</details>
+
+<details>
+<summary>Does browser-based AI work when I close the tab?</summary>
+
+No. Browser-based translation requires the relevant browser tab to remain open while the translation is running.
 
 </details>
 
 <details>
 <summary>How does Translation Memory work?</summary>
 
-TranslateSense saves translated strings and package mappings in your WordPress database.
-
-When the same source text is encountered again, it can reuse a saved translation instead of sending another request to the AI provider.
-
-</details>
-
-<details>
-<summary>Which languages work with Built-in Browser AI?</summary>
-
-Built-in Browser AI supports 39 language codes through Chromium's on-device Translator API when the browser supports the selected language pair.
-
-If a language pair is unavailable, you can use OpenAI or Google Gemini instead.
+TranslateSense saves translated strings and package mappings in your WordPress database. When matching source text is encountered again, it can reuse a saved translation instead of sending another request to the AI provider.
 
 </details>
 
 <details>
 <summary>Which WordPress and PHP versions are required?</summary>
 
-TranslateSense requires:
-
-- WordPress 5.8 or later.
-- PHP 7.4 or later.
-
-PHP `mbstring` and `DOMDocument` extensions are recommended for string measurement and Classic Editor HTML parsing.
-
-</details>
-
-<details>
-<summary>Who can access TranslateSense settings?</summary>
-
-Dashboard settings, XML configuration, and cache controls require the `manage_options` capability by default.
-
-Translation actions also check the relevant WordPress post and taxonomy capabilities.
+TranslateSense requires WordPress 5.8 or later and PHP 7.4 or later. PHP `mbstring` and `DOMDocument` are recommended.
 
 </details>
 
 ## External Services
 
-TranslateSense connects to external services when you choose an AI provider or voluntarily submit feedback and diagnostic information.
+TranslateSense connects to external services when you use a translation provider or voluntarily submit feedback. When you request a translation, selected source text and relevant language or prompt information are sent to the provider you choose.
 
-When you request an AI translation, the selected source text and relevant language or prompt information are sent to the provider you choose.
+### OpenAI API
 
-### OpenAI
+- **Service:** [OpenAI API](https://api.openai.com)
+- **Purpose:** Translate selected content using OpenAI models.
+- **Data sent:** Text submitted for translation and related language and prompt information. This may include post content, titles, excerpts, supported custom fields, and selected strings.
+- **When:** When you use OpenAI for translation.
+- [Terms of Use](https://openai.com/policies/terms-of-use/) | [Privacy Policy](https://openai.com/policies/privacy-policy/)
 
-- **Service:** https://api.openai.com
-- **Purpose:** AI translation and model information retrieval.
+### Google Gemini API
+
+- **Service:** [Google Gemini API](https://generativelanguage.googleapis.com)
+- **Purpose:** Translate selected content using Gemini models.
+- **Data sent:** Text submitted for translation and related language and prompt information. This may include post content, titles, excerpts, supported custom fields, and selected strings.
+- **When:** When you use Google Gemini for translation.
+- [Terms](https://ai.google.dev/gemini-api/terms) | [Privacy Policy](https://policies.google.com/privacy)
+
+### DeepSeek API
+
+- **Service:** [DeepSeek](https://www.deepseek.com/)
+- **Purpose:** Translate selected content using DeepSeek.
 - **Data sent:** Text submitted for translation and related language and prompt information.
-- **When:** When you use OpenAI for translation or validate credentials and load available models.
-- [Privacy Policy](https://openai.com/policies/privacy-policy)
-- [Terms of Use](https://openai.com/policies/terms-of-use)
+- **When:** When you use DeepSeek for translation.
+- [DeepSeek Terms and Privacy](https://www.deepseek.com/)
 
-### Google Gemini
+### Google Translate
 
-- **Service:** https://generativelanguage.googleapis.com
-- **Purpose:** AI translation and model information retrieval.
-- **Data sent:** Text submitted for translation and related language and prompt information.
-- **When:** When you use Google Gemini for translation or validate credentials and load available models.
-- [Privacy Policy](https://policies.google.com/privacy)
-- [Terms of Service](https://policies.google.com/terms)
+- **Service:** [Google Translate](https://translate.google.com/)
+- **Purpose:** Translate selected page content or strings.
+- **Data sent:** Text submitted through the Google Translate integration.
+- **When:** When you use Google Translate for translation.
+- [Terms](https://policies.google.com/terms) | [Privacy Policy](https://policies.google.com/privacy)
 
-### Dragwyb Deactivation Feedback
+### Claude (Anthropic) through WordPress AI Connectors
 
-- **Service:** https://feedback.dragwyb.com
-- **Purpose:** Receive optional plugin deactivation feedback and diagnostic information.
-- **Data sent:** Selected reason, optional comment, and plugin information. Additional site and environment information may be included if diagnostics are enabled.
-- **When:** When you voluntarily submit the optional deactivation feedback form.
-- [Privacy Policy](https://dragwyb.com/privacy-policy/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense)
-- [Terms](https://dragwyb.com/terms/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense)
+- **Service:** Anthropic, accessed through the configured WordPress AI Connector.
+- **Purpose:** Translate selected content using Claude.
+- **Data sent:** Selected content submitted for translation and relevant language or prompt information.
+- **When:** When you select Claude through a compatible WordPress AI Connector.
+- **Requirement:** WordPress 7.0 or later and a compatible connector.
+- [Terms](https://www.anthropic.com/legal/consumer-terms) | [Privacy Policy](https://www.anthropic.com/legal/privacy)
 
-### Built-in Browser AI (Chrome / Microsoft Edge)
+### Built-in Browser AI
 
-- **Purpose:** Translate selected website content using the browser's Translator API.
-- **Data handling:** Translation text is processed locally using the browser's built-in AI features.
-- **External AI providers:** TranslateSense does not send that text to OpenAI or Google Gemini when you use this option.
+- **Purpose:** Translate selected content using the supported browser's built-in AI capability.
+- **Data handling:** Translation is performed using the browser feature.
+- **External AI providers:** TranslateSense does not send that browser-based translation text to the OpenAI or Gemini APIs.
+
+### Dragwyb Feedback Service
+
+- **Service:** [Dragwyb Feedback Service](https://feedback.dragwyb.com)
+- **Purpose:** Receive feedback submitted voluntarily through the plugin.
+- **Data sent:** Information included in the feedback submission.
+- **When:** When you choose to submit feedback through the plugin.
+- [Privacy Policy](https://dragwyb.com/privacy-policy/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense) | [Terms](https://dragwyb.com/terms/?utm_source=wpplugin&utm_medium=readme&utm_campaign=translatesense)
 
 ## Special Thanks
 
@@ -507,9 +534,25 @@ Special thanks to the team behind [Polylang](https://wordpress.org/plugins/polyl
 
 ## Source Code and Contributions
 
-TranslateSense is open source under the GPLv2 or later license.
+TranslateSense is open source under the GPLv2 or later license. Contributions, bug reports, and suggestions are welcome.
 
-Contributions, suggestions, and bug reports are welcome. You can open an issue or submit a pull request directly in this repository.
+- **GitHub repository:** [Dragwyb/TranslateSense](https://github.com/Dragwyb/translatesense)
+- **Bug reports and feature requests:** Open an issue in the GitHub repository.
+- **Code contributions:** Submit a pull request with a clear description of the changes.
+
+### Pull Request Guidelines
+
+To keep contributions easy to review and integrate, please follow this workflow:
+
+1. Create your feature or fix branch from the latest `main` branch.
+2. Make your changes in that branch. Use a clear branch name, such as `feature/string-translation-fix` or `fix/menu-sync`.
+3. Test your changes and check that they do not introduce regressions.
+4. Push your branch to your fork or repository.
+5. **If the `dev` branch is available, open your pull request against `dev` rather than `main`.** This allows the changes to be reviewed and tested before they are merged into the main development workflow.
+6. If `dev` is not available or the maintainers request otherwise, open the pull request against the branch specified by the maintainers.
+7. Include a clear summary, the reason for the change, relevant testing details, and screenshots where UI changes are involved.
+
+**Important:** Always create your contribution branch from `main`. When opening a pull request, target `dev` whenever that branch is available and suitable for the change. Do not target `main` unless the maintainers ask you to or the repository workflow requires it.
 
 ## License
 
@@ -517,34 +560,8 @@ TranslateSense is licensed under the [GNU General Public License v2.0 or later](
 
 ## Changelog
 
-### 0.2.0
+For the latest TranslateSense updates, version history, release dates, new features, improvements, and bug fixes, see:
 
-- Added a Bulk Translate button to Polylang-supported taxonomy pages so you can translate taxonomy terms directly.
-- Added automatic translation of taxonomy terms linked to posts during posts bulk translation.
-- Added Failed, Completed, and Skipped filters to the Bulk Translation progress modal.
-- Added a Translate Again button to retry posts that failed during bulk translation.
-- Added review notices to the TranslateSense dashboard, Bulk Translation progress modal, and Editor String Translation modal.
-- Fixed an issue that created duplicate translated posts when an existing translation was in the trash.
-- Fixed an issue that prevented Elementor pages from translating correctly during bulk translation.
-- Fixed an issue where posts without an assigned language were translated but not linked to their translations. Added a notice with a direct Edit link so you can assign a language to the post or term.
-- Improved error handling and messages to make bulk translation issues easier to understand.
+**[View TranslateSense Release History](https://docs.dragwyb.com/translatesense-release-history/?utm_source=github&utm_medium=readme&utm_campaign=translatesense)**
 
-### 0.1.0
-
-- Added default ACF field translation support in Bulk Translation and the Page Editor.
-- Added SEO metadata translation support for Yoast SEO, Rank Math SEO, and SEOPress.
-- Added support for custom fields configured through plugin `wpml-config.xml` files.
-- Improved post translation completion checks.
-- Improved API key validation in the TranslateSense dashboard.
-
-### 0.0.9
-
-- Initial public release.
-- Added OpenAI, Google Gemini, and browser-based AI translation.
-- Added Gutenberg, Elementor, and Classic Editor support.
-- Added bulk translation and background processing.
-- Added slug and internal link translation.
-- Added taxonomy, custom field, and media reference synchronization.
-- Added ACF repeater and flexible content support.
-- Added SEO metadata support.
-- Added XML Configuration and Translation Memory.
+See what's new in every release and explore the complete changelog.
