@@ -11,7 +11,6 @@ import { SourcePrompt } from './components/SourcePrompt';
 import { ProviderModal } from './components/ProviderModal';
 import { ReviewModal } from './components/ReviewModal';
 import { ErrorModal } from '../components/ErrorModal';
-import { AlertPopup } from '../components/AlertPopup';
 import { dismissInitialPrompt } from '../services/api/promptService';
 import { __, sprintf } from '@wordpress/i18n';
 
@@ -155,14 +154,6 @@ export function PageApp() {
     translation.isSourcePromptOpen
   );
 
-  const [showCloseConfirm, setShowCloseConfirm] = useState(false);
-
-  useEffect(() => {
-    if (!isAnyModalOpen) {
-      setShowCloseConfirm(false);
-    }
-  }, [isAnyModalOpen]);
-
   const handleCloseSourcePrompt = useCallback(() => {
     if (config.postId) {
       dismissInitialPrompt(config.postId);
@@ -172,8 +163,8 @@ export function PageApp() {
 
   const handleOverlayClick = (e) => {
     if (e.target !== e.currentTarget) return;
-    if (showCloseConfirm) return;
 
+    // Only allow overlay click when ErrorModal is open, returning to the previous modal.
     if (translation.errorModal?.isOpen) {
       translation.setErrorModal({
         isOpen: false,
@@ -182,65 +173,8 @@ export function PageApp() {
         errorObj: null,
         reasonHTML: '',
       });
-      return;
-    }
-    if (translation.progress?.isOpen) {
-      return; // Do not close while translation is actively processing
-    }
-    if (
-      translation.isReviewModalOpen ||
-      translation.isProviderModalOpen ||
-      translation.isSourcePromptOpen
-    ) {
-      setShowCloseConfirm(true);
     }
   };
-
-  const handleConfirmClose = () => {
-    setShowCloseConfirm(false);
-
-    if (translation.isReviewModalOpen) {
-      translation.setIsReviewModalOpen(false);
-      return;
-    }
-    if (translation.isProviderModalOpen) {
-      translation.setIsProviderModalOpen(false);
-      return;
-    }
-    if (translation.isSourcePromptOpen) {
-      handleCloseSourcePrompt();
-    }
-  };
-
-  const getCloseConfirmCopy = () => {
-    if (translation.isReviewModalOpen) {
-      return {
-        cancelText: __('Continue Reviewing', 'translatesense'),
-        description: __(
-          'If you close now, your translated and edited strings will not be applied to the page, and any unapplied edits will be lost.',
-          'translatesense'
-        ),
-      };
-    }
-    if (translation.isProviderModalOpen) {
-      return {
-        cancelText: __('Continue Choosing Provider', 'translatesense'),
-        description: __(
-          'If you close now, your AI provider selection will be canceled and page translation will not start.',
-          'translatesense'
-        ),
-      };
-    }
-    return {
-      cancelText: __('Continue Translation Setup', 'translatesense'),
-      description: __(
-        'If you close now, this automatic translation guide will be dismissed for this page. You can still start translation later from the Auto Translate button.',
-        'translatesense'
-      ),
-    };
-  };
-
-  const closeConfirmCopy = getCloseConfirmCopy();
 
   return (
     <div className="translatesense-page-app">
@@ -250,10 +184,7 @@ export function PageApp() {
           onClick={handleOverlayClick}
           role="presentation"
         >
-          <div
-            className={`ts-modal-content-slot ${showCloseConfirm ? 'is-hidden' : 'is-visible'}`}
-            aria-hidden={showCloseConfirm}
-          >
+          <div className="ts-modal-content-slot is-visible">
             {/* 1. Error Modal (highest priority) */}
             {translation.errorModal?.isOpen ? (
               <ErrorModal
@@ -348,16 +279,6 @@ export function PageApp() {
               />
             ) : null}
           </div>
-
-          <AlertPopup
-            isOpen={showCloseConfirm}
-            title={__('Close Modal?', 'translatesense')}
-            description={closeConfirmCopy.description}
-            okText={__('Close', 'translatesense')}
-            cancelText={closeConfirmCopy.cancelText}
-            onConfirm={handleConfirmClose}
-            onCancel={() => setShowCloseConfirm(false)}
-          />
         </div>
       )}
     </div>
