@@ -140,8 +140,16 @@ export function SourceSelector({
 
   if (loading) {
     return (
-      <div className="ts-pll-empty-card">
-        {__('Loading installed plugins and themes…', 'translatesense')}
+      <div className="ts-pll-empty-card ts-pll-loading-card" role="status" aria-live="polite">
+        <span className="ts-pll-loading-spinner" aria-hidden="true" />
+        <span className="ts-pll-loading-text">
+          {__('Loading installed plugins and themes', 'translatesense')}
+          <span className="ts-pll-loading-dots" aria-hidden="true">
+            <span>.</span>
+            <span>.</span>
+            <span>.</span>
+          </span>
+        </span>
       </div>
     );
   }

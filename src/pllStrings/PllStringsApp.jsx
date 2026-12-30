@@ -190,18 +190,12 @@ export function PllStringsApp() {
       if (e.target !== e.currentTarget) {
         return;
       }
-      if (isDiscoverOpen) {
-        return;
-      }
+      // Only allow overlay click when ErrorModal is open, returning to the previous modal.
       if (providerError) {
         setProviderError(null);
-        return;
-      }
-      if (state.phase === 'scope' || state.phase === 'select' || state.phase === 'summary') {
-        state.closeModal();
       }
     },
-    [isDiscoverOpen, providerError, state]
+    [providerError]
   );
 
   if (state.phase === 'idle' && !isDiscoverOpen) {
