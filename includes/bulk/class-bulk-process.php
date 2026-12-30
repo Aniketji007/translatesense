@@ -1575,7 +1575,7 @@ class Bulk_Process {
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$update_count = $wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$table} SET status = %s, progress_status = %s, updated_at = %s WHERE batch_id = %s AND status != %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"UPDATE {$table} SET status = %s, progress_status = %s, updated_at = %s WHERE batch_id = %s AND status != %s", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 				$status,
 				$status_message,
 				$now,
@@ -1594,9 +1594,10 @@ class Bulk_Process {
 
 		// Check whether the batch exists if no rows were updated.
 		if ( 0 === (int) $update_count ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$batch_exists = $wpdb->get_var(
 				$wpdb->prepare(
-					"SELECT id FROM {$table} WHERE batch_id = %s LIMIT 1", // // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+					"SELECT id FROM {$table} WHERE batch_id = %s LIMIT 1", // // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
 					$batch_id
 				)
 			);
