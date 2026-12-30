@@ -17,6 +17,7 @@ export function ProviderModal({
   onStartTranslation,
   onViewError,
   isRetranslate = false,
+  editorType = 'classic',
   proUrl = '',
   retranslateStatus = null,
   selectedScopes = null,
@@ -56,28 +57,68 @@ export function ProviderModal({
   ];
 
   const getChangesSummaryText = () => {
-    const otherChanges = Math.max(0, (Number(counts.total) || 0) - (Number(counts.blocks) || 0));
-    if (counts.blocks > 0 && otherChanges > 0) {
+    const normalizedEditor = String(editorType || '').toLowerCase();
+    const isElementor = normalizedEditor === 'elementor';
+    const isGutenberg = normalizedEditor === 'gutenberg';
+    const blockCount = Number(counts.blocks) || 0;
+    const totalCount = Number(counts.total) || 0;
+    const otherChanges = Math.max(0, totalCount - blockCount);
+
+    if (blockCount > 0 && otherChanges > 0) {
+      if (isElementor) {
+        return sprintf(
+          /* translators: 1: Widgets count, 2: widget/widgets, 3: Other changes count, 4: change/changes. */
+          __('%1$d %2$s and %3$d other %4$s found for update.', 'translatesense'),
+          blockCount,
+          _n('widget', 'widgets', blockCount, 'translatesense'),
+          otherChanges,
+          _n('change', 'changes', otherChanges, 'translatesense')
+        );
+      }
+      if (isGutenberg) {
+        return sprintf(
+          /* translators: 1: Blocks count, 2: block/blocks, 3: Other changes count, 4: change/changes. */
+          __('%1$d %2$s and %3$d other %4$s found for update.', 'translatesense'),
+          blockCount,
+          _n('block', 'blocks', blockCount, 'translatesense'),
+          otherChanges,
+          _n('change', 'changes', otherChanges, 'translatesense')
+        );
+      }
       return sprintf(
-        /* translators: 1: Blocks count, 2: block/blocks, 3: Other changes count, 4: change/changes. */
+        /* translators: 1: Content changes count, 2: content change/content changes, 3: Other changes count, 4: change/changes. */
         __('%1$d %2$s and %3$d other %4$s found for update.', 'translatesense'),
-        counts.blocks,
-        _n('block', 'blocks', counts.blocks, 'translatesense'),
+        blockCount,
+        _n('content item', 'content items', blockCount, 'translatesense'),
         otherChanges,
         _n('change', 'changes', otherChanges, 'translatesense')
       );
     }
-    if (counts.blocks > 0) {
+    if (blockCount > 0) {
+      if (isElementor) {
+        return sprintf(
+          /* translators: %d: Number of outdated widgets found. */
+          _n('%d content widget found for update.', '%d content widgets found for update.', blockCount, 'translatesense'),
+          blockCount
+        );
+      }
+      if (isGutenberg) {
+        return sprintf(
+          /* translators: %d: Number of outdated blocks found. */
+          _n('%d content block found for update.', '%d content blocks found for update.', blockCount, 'translatesense'),
+          blockCount
+        );
+      }
       return sprintf(
-        /* translators: %d: Number of outdated blocks/widgets found. */
-        _n('%d content block found for update.', '%d content blocks found for update.', counts.blocks, 'translatesense'),
-        counts.blocks
+        /* translators: %d: Number of changed items found. */
+        _n('%d content change found for update.', '%d content changes found for update.', blockCount, 'translatesense'),
+        blockCount
       );
     }
     return sprintf(
       /* translators: %d: Number of changed items found. */
-      _n('%d content change found for update.', '%d content changes found for update.', counts.total, 'translatesense'),
-      counts.total
+      _n('%d content change found for update.', '%d content changes found for update.', totalCount, 'translatesense'),
+      totalCount
     );
   };
 

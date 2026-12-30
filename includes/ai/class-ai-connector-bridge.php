@@ -464,48 +464,6 @@ class Ai_Connector_Bridge {
 	}
 
 	/**
-	 * Check if a provider/model is registered in WordPress 7.0 Core AI Client.
-	 *
-	 * @param string $provider AI provider ID.
-	 * @param string $model AI model ID.
-	 * @return bool
-	 */
-	public function is_provider_registered_in_core( string $provider, string $model = '' ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter -- Required by the callback signature or kept for API compatibility.
-		if ( ! $this->has_wp_ai ) {
-			return false;
-		}
-
-		if ( function_exists( 'wp_ai_get_providers' ) ) {
-			$core_providers = (array) wp_ai_get_providers();
-			if ( isset( $core_providers[ $provider ] ) || in_array( $provider, $core_providers, true ) ) {
-				return true;
-			}
-		}
-
-		if ( function_exists( 'wp_get_ai_client' ) ) {
-			$client = wp_get_ai_client();
-			if ( is_object( $client ) ) {
-				if ( method_exists( $client, 'has_provider' ) && $client->has_provider( $provider ) ) {
-					return true;
-				}
-				if ( method_exists( $client, 'get_available_providers' ) ) {
-					$available = (array) $client->get_available_providers();
-					if ( isset( $available[ $provider ] ) || in_array( $provider, $available, true ) ) {
-						return true;
-					}
-				}
-			}
-		}
-
-		// If WP 7.0 general AI is available without provider restrictions.
-		if ( 'wp_core' === $provider || 'core' === $provider || 'WordPress' === $provider ) {
-			return true;
-		}
-
-		return false;
-	}
-
-	/**
 	 * Translate a batch of strings using the WordPress Core AI Client.
 	 *
 	 * @param array  $strings  Strings to translate.
@@ -1050,48 +1008,6 @@ class Ai_Connector_Bridge {
 	}
 
 	/**
-	 * Save or update custom API keys when the user is not relying on site-wide WP AI configuration.
-	 *
-	 * @param array<string, string> $keys List of API keys indexed by provider ID.
-	 * @return bool
-	 */
-	public function update_api_keys( array $keys ): bool {
-		$sanitized = array();
-
-		foreach ( $keys as $provider => $key_val ) {
-			$provider_clean = sanitize_key( (string) $provider );
-			// Claude credentials are managed exclusively by the WordPress AI Connector.
-			if ( empty( $provider_clean ) || in_array( $provider_clean, array( 'claude', 'anthropic' ), true ) ) {
-				continue;
-			}
-			$sanitized[ $provider_clean ] = sanitize_text_field( trim( (string) $key_val ) );
-		}
-
-		$updated = update_option( 'translatesense_api_keys', $sanitized );
-
-		// Synchronize with main plugin settings for backward compatibility.
-		$settings_manager = Utils::settings();
-		$main_settings    = $settings_manager->get_settings();
-
-		if ( isset( $sanitized['openai'] ) ) {
-			$main_settings['openai_api_key'] = $sanitized['openai'];
-		}
-		if ( isset( $sanitized['gemini'] ) ) {
-			$main_settings['gemini_api_key'] = $sanitized['gemini'];
-		}
-		if ( isset( $sanitized['deepseek'] ) ) {
-			$main_settings['deepseek_api_key'] = $sanitized['deepseek'];
-		}
-
-		$settings_manager->update_settings( $main_settings, null, true );
-
-		$this->legacy_keys      = $sanitized;
-		$this->active_providers = null; // Invalidate cached providers.
-
-		return $updated;
-	}
-
-	/**
 	 * Return a unified list of available providers for the TranslateSense settings & editor UI.
 	 *
 	 * @param bool         $refresh       Force cache refresh.
@@ -1250,24 +1166,6 @@ class Ai_Connector_Bridge {
 			$msg,
 			$payload_data
 		);
-	}
-
-	/**
-	 * Check if WP Core AI is active.
-	 *
-	 * @return bool
-	 */
-	public function has_wp_ai(): bool {
-		return $this->has_wp_ai;
-	}
-
-	/**
-	 * Get legacy custom API keys.
-	 *
-	 * @return array<string, string>
-	 */
-	public function get_legacy_keys(): array {
-		return $this->legacy_keys;
 	}
 
 	/**

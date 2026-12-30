@@ -581,11 +581,6 @@ class Content_Parser {
 		if ( $post_id === (int) $stored_translated ) {
 			$status                            = self::clean_pending_meta_key( true, $post_id );
 			self::$finalized_posts[ $post_id ] = $status;
-
-			if ( $status && $source_id > 0 && $source_post instanceof \WP_Post ) {
-				Re_Translate::handle_after_translate_post( $source_id, $post_id );
-			}
-
 			return $status;
 		}
 

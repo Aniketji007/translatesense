@@ -4764,8 +4764,10 @@ class Rest_Api {
 					$target_post_id
 				);
 
-				$target_post = get_post( $target_post_id );
-				if ( $target_post && function_exists( 'has_blocks' ) && has_blocks( $target_post->post_content ) ) {
+				$source_post_id = ! empty( $job->post_id ) ? absint( $job->post_id ) : 0;
+				$source_editor  = $source_post_id > 0 ? Editor_Integration::get_post_editor_type( $source_post_id ) : 'classic';
+				$target_editor  = Editor_Integration::get_post_editor_type( $target_post_id );
+				if ( 'gutenberg' === $source_editor || 'gutenberg' === $target_editor ) {
 					Block_Processor::mark_process_pending( $target_post_id );
 				}
 			}

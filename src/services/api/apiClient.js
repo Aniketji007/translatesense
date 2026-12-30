@@ -1,13 +1,10 @@
 import { __, sprintf } from '@wordpress/i18n';
-/**
- * Centralized API Client for TranslateSense
- */
 
 /**
  * Get localized configuration and nonce
  * @returns {{ restUrl: string, nonce: string }}
  */
-export function getApiConfig() {
+const getApiConfig = () => {
   if (typeof window === 'undefined') {
     return { restUrl: '/wp-json/translatesense/v1/', nonce: '' };
   }
@@ -26,12 +23,12 @@ export function getApiConfig() {
   const nonce = globalConfig.nonce || (window.wpApiSettings && window.wpApiSettings.nonce) || '';
 
   return { restUrl, nonce };
-}
+};
 
 /**
  * Standardized API error
  */
-export class ApiError extends Error {
+class ApiError extends Error {
   constructor(message, status = 500, data = null) {
     super(message);
     this.name = 'ApiError';
@@ -82,7 +79,7 @@ export async function apiRequest(endpoint, options = {}) {
       if (err && err.name === 'AbortError') {
         throw err;
       }
-      const message = err.message || err.code || __( 'API request failed', 'translatesense' );
+      const message = err.message || err.code || __('API request failed', 'translatesense');
       const status = err.status || (err.data && err.data.status) || 500;
       throw new ApiError(message, status, err);
     }
@@ -117,7 +114,7 @@ export async function apiRequest(endpoint, options = {}) {
     if (netErr && netErr.name === 'AbortError') {
       throw netErr;
     }
-    throw new ApiError(sprintf( /* translators: %s: Error message. */ __( 'Network error: %s', 'translatesense' ), netErr.message ), 0, netErr);
+    throw new ApiError(sprintf( /* translators: %s: Error message. */ __('Network error: %s', 'translatesense'), netErr.message), 0, netErr);
   }
 
   let resData;
@@ -130,7 +127,7 @@ export async function apiRequest(endpoint, options = {}) {
   if (!response.ok) {
     const errorMsg =
       (resData && (resData.message || resData.error)) ||
-      sprintf( /* translators: %1$s: Status, %2$s: Status text. */ __( 'HTTP Error %1$s: %2$s', 'translatesense' ), response.status, response.statusText );
+      sprintf( /* translators: %1$s: Status, %2$s: Status text. */ __('HTTP Error %1$s: %2$s', 'translatesense'), response.status, response.statusText);
     throw new ApiError(errorMsg, response.status, resData);
   }
 

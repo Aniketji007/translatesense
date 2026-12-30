@@ -10,7 +10,7 @@ const DEFAULT_DOCS_BASE_URL = 'https://docs.dragwyb.com/';
 /**
  * Documentation URL slugs for supported translation providers.
  */
-export const PROVIDER_DOCS_MAP = {
+const PROVIDER_DOCS_MAP = {
   openai: 'translatesense-connect-openai',
   gemini: 'translatesense-connect-google-gemini',
   google: 'translatesense-connect-google-gemini',

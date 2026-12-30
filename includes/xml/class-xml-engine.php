@@ -528,16 +528,6 @@ class Xml_Engine {
 	}
 
 	/**
-	 * Get raw XML string for a specific builder (Backward Compatibility Alias).
-	 *
-	 * @param string $builder 'gutenberg', 'elementor', 'classic', 'all', or 'core'.
-	 * @return string
-	 */
-	public static function get_builder_xml_raw( $builder = 'all' ) {
-		return self::get_config( (string) $builder );
-	}
-
-	/**
 	 * Default XML skeleton per builder.
 	 *
 	 * @param string $builder Builder name.

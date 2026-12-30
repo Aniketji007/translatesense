@@ -83,13 +83,48 @@ class Re_Translate_Manifest {
 	}
 
 	/**
+	 * Build the canonical hash context prefix from a block or widget name.
+	 *
+	 * - Gutenberg / Elementor: returns the block or widget name (e.g. `core/paragraph`, `heading`).
+	 * - Classic Editor (`classic_*`): returns empty string to match `main` branch content-only hashing
+	 *   and avoid breaking Classic Editor diffs on tag/node shifts.
+	 *
+	 * @param string $name Block, widget, or classic unit name.
+	 * @param string $key  Unused optional key kept for signature compatibility.
+	 * @return string Normalized context prefix, or empty string for Classic Editor / metadata.
+	 */
+	public static function build_hash_context( string $name = '', string $key = '' ): string {
+		unset( $key );
+
+		$name = trim( $name );
+		if ( '' === $name || 0 === strpos( $name, 'classic_' ) ) {
+			return '';
+		}
+
+		return $name;
+	}
+
+	/**
 	 * Compute the canonical MD5 hash for normalized content (without any suffix).
 	 *
+	 * When a Gutenberg block or Elementor widget name is supplied, it is prepended before
+	 * hashing so identical text in different blocks/widgets produces distinct hashes.
+	 * Classic Editor (`classic_*`) and metadata hash normalized content only (matching `main`).
+	 *
 	 * @param string $value Raw or filtered content string.
+	 * @param string $name  Optional block, widget, or classic unit name.
+	 * @param string $key   Unused optional key kept for signature compatibility.
 	 * @return string 32-char lowercase MD5 hex digest.
 	 */
-	public static function hash_content( string $value ): string {
-		return md5( trim( str_replace( array( "\r\n", "\r" ), "\n", $value ) ) );
+	public static function hash_content( string $value, string $name = '', string $key = '' ): string {
+		$normalized = trim( str_replace( array( "\r\n", "\r" ), "\n", $value ) );
+		$context    = self::build_hash_context( $name, $key );
+
+		if ( '' !== $context ) {
+			return md5( $context . '_' . $normalized );
+		}
+
+		return md5( $normalized );
 	}
 
 	/**
@@ -116,68 +151,6 @@ class Re_Translate_Manifest {
 	public static function strip_hash_suffix( string $hash_key ): string {
 		$pos = strpos( $hash_key, '_' );
 		return false === $pos ? $hash_key : substr( $hash_key, 0, $pos );
-	}
-
-	/**
-	 * Inspect manifest meta-key existence separately from its stored value.
-	 *
-	 * Distinguishes between:
-	 * 1. `missing`: meta key does not exist (zero `get_post_meta()` reads).
-	 * 2. `invalid`: meta key exists but value is empty, corrupt, wrong version, or has no tracked entries.
-	 * 3. `valid`: meta key exists and contains a valid manifest with tracked entries.
-	 *
-	 * @param int $target_post_id Translated post ID.
-	 * @return array{state: string, manifest: array|null, error: WP_Error|null}
-	 */
-	public function inspect( int $target_post_id ): array {
-		if ( $target_post_id <= 0 ) {
-			return array(
-				'state'    => self::STATE_INVALID,
-				'manifest' => null,
-				'error'    => new WP_Error( 'invalid_target_post_id', __( 'Invalid target post ID for manifest lookup.', 'translatesense' ) ),
-			);
-		}
-
-		if ( ! metadata_exists( 'post', $target_post_id, self::META_KEY ) ) {
-			return array(
-				'state'    => self::STATE_MISSING,
-				'manifest' => null,
-				'error'    => null,
-			);
-		}
-
-		$raw = get_post_meta( $target_post_id, self::META_KEY, true );
-		if ( '' === $raw || null === $raw ) {
-			$this->log_issue( $target_post_id, 'manifest_empty' );
-			return array(
-				'state'    => self::STATE_INVALID,
-				'manifest' => null,
-				'error'    => new WP_Error( 'empty_manifest', __( 'Translation manifest exists but is empty.', 'translatesense' ) ),
-			);
-		}
-
-		$validated = $this->validate_raw_manifest( $raw, $target_post_id );
-		if ( is_wp_error( $validated ) ) {
-			return array(
-				'state'    => self::STATE_INVALID,
-				'manifest' => null,
-				'error'    => $validated,
-			);
-		}
-
-		if ( ! $this->has_tracked_entries( $validated ) ) {
-			return array(
-				'state'    => self::STATE_INVALID,
-				'manifest' => null,
-				'error'    => new WP_Error( 'empty_manifest', __( 'Translation manifest contains no tracked entries.', 'translatesense' ) ),
-			);
-		}
-
-		return array(
-			'state'    => self::STATE_VALID,
-			'manifest' => $validated,
-			'error'    => null,
-		);
 	}
 
 	/**

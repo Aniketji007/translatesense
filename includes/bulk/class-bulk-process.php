@@ -1070,20 +1070,6 @@ class Bulk_Process {
 	}
 
 	/**
-	 * Check if table has active backend background jobs for eligible AI providers (OpenAI, Gemini).
-	 */
-	public static function has_active_background_jobs(): bool {
-		global $wpdb;
-		$table = self::get_table_name();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, PluginCheck.Security.DirectDB.UnescapedDBParameter
-		$count = (int) $wpdb->get_var(
-			"SELECT COUNT(id) FROM {$table} WHERE status IN ('pending', 'running', 'cancelling') AND item_type = 'post' AND provider IN ('openai', 'gemini', 'deepseek', 'claude')" // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		);
-
-		return $count > 0;
-	}
-
-	/**
 	 * Get list of active background batches (OpenAI / Gemini) with status.
 	 *
 	 * @return array

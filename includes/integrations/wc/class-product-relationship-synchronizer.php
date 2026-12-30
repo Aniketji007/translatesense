@@ -293,51 +293,6 @@ class Product_Relationship_Synchronizer extends WC_Base {
 	}
 
 	/**
-	 * Map a list of linked product IDs to their target-language translations.
-	 * Retains original ID if translation does not exist.
-	 * Preserves ordering and eliminates duplicates and self-references.
-	 *
-	 * @param int[]  $linked_ids     Source linked product IDs.
-	 * @param string $target_lang    Target language slug.
-	 * @param int    $target_post_id Target product ID to exclude self-reference.
-	 * @return int[] Mapped linked product IDs.
-	 */
-	public static function map_linked_ids( array $linked_ids, string $target_lang, int $target_post_id = 0 ): array {
-		if ( empty( $linked_ids ) || '' === $target_lang ) {
-			return array();
-		}
-
-		$mapped = array();
-		$seen   = array();
-
-		foreach ( $linked_ids as $source_id ) {
-			$source_id = absint( $source_id );
-			if ( $source_id <= 0 ) {
-				continue;
-			}
-
-			// Look up existing translation in target language using Polylang bridge.
-			$translated_id = Polylang_Bridge::get_existing_translation_post_id( $source_id, $target_lang );
-
-			// Only replace with translated ID if it exists and is a valid product.
-			if ( $translated_id > 0 && $translated_id !== $source_id ) {
-				$trans_post = get_post( $translated_id );
-				$final_id   = ( $trans_post && 'product' === $trans_post->post_type ) ? $translated_id : $source_id;
-			} else {
-				$final_id = $source_id;
-			}
-
-			// Prevent self-reference, invalid IDs, and duplicates while preserving ordering.
-			if ( $final_id > 0 && $final_id !== $target_post_id && ! isset( $seen[ $final_id ] ) ) {
-				$seen[ $final_id ] = true;
-				$mapped[]          = $final_id;
-			}
-		}
-
-		return $mapped;
-	}
-
-	/**
 	 * Reverse relationship synchronization:
 	 * When a product is translated, find other existing translated products in target language
 	 * that reference the source product, and update them to reference the newly translated product.

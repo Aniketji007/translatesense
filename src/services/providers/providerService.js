@@ -22,7 +22,7 @@ function getConfig() {
 /**
  * Check single provider status metadata
  */
-export function getProviderMeta(id, config = getConfig()) {
+const getProviderMeta = (id, config = getConfig()) => {
   const enabledProviders = config.enabledProviders || {};
   const settingsUrl = config.settingsUrl || 'admin.php?page=translatesense&tab=settings';
   const connectorsUrl = config.connectorsUrl || 'options-connectors.php';

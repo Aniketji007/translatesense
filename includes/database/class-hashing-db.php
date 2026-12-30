@@ -351,17 +351,6 @@ class Hashing_Db {
 	}
 
 	/**
-	 * Bulk fetch translations by string hashes and language.
-	 *
-	 * @param array  $string_hashes Array of string hashes.
-	 * @param string $language Language code.
-	 * @return array Hash => translated_string
-	 */
-	public static function get_translations_by_hashes( array $string_hashes, string $language ): array {
-		return self::get_cached_translations_batch( $string_hashes, $language );
-	}
-
-	/**
 	 * Batch get cached translations for multiple package hashes or string hashes.
 	 * Efficiently bulk-updates last_used_at for all matched translation and package records.
 	 *
@@ -378,7 +367,6 @@ class Hashing_Db {
 
 		$table_translations = self::get_translations_table();
 		$table_packages     = self::get_packages_table();
-		$table_strings      = self::get_strings_table();
 
 		$placeholders             = implode( ',', array_fill( 0, count( $hashes ), '%s' ) );
 		$cache_map                = array();

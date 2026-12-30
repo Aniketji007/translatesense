@@ -19,10 +19,3 @@ export function getCoreInstance() {
   coreInstance = new TranslateSenseCore();
   return coreInstance;
 }
-
-/**
- * Reset core instance (e.g. for testing)
- */
-export function resetCoreInstance() {
-  coreInstance = null;
-}

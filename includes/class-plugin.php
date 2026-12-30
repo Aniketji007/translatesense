@@ -79,7 +79,6 @@ class Plugin {
 		Bulk_Process::init();
 		Editor_Integration::init();
 		Content_Parser::init();
-		Re_Translate::init();
 		Cron::init();
 		WC_Integration::init();
 

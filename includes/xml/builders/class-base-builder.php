@@ -24,13 +24,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 abstract class Base_Builder {
 
 	/**
-	 * Builder slug identifier.
-	 *
-	 * @var string
-	 */
-	protected $builder_slug = '';
-
-	/**
 	 * Section tag name in WPML XML.
 	 *
 	 * @var string

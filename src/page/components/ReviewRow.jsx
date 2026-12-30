@@ -4,8 +4,12 @@
  */
 
 import { useRef, useLayoutEffect } from '@wordpress/element';
-import { cleanContentEditable } from '../../utils/html';
 import { __ } from '@wordpress/i18n';
+
+const cleanContentEditable = (str) => {
+  if (!str) return '';
+  return String(str).replace(/^\r?\n+|\r?\n+$/g, '');
+};
 
 export function ReviewRow({
   item,
@@ -112,14 +116,14 @@ export function ReviewRow({
               onInput={handleInput}
               onBlur={handleBlur}
               onPaste={handlePaste}
-              data-placeholder={ __( 'Enter translation...', 'translatesense' ) }
+              data-placeholder={__('Enter translation...', 'translatesense')}
             />
             {hasChanged && (
               <button
                 type="button"
                 className="ts-trans-reset-btn"
                 onClick={handleReset}
-                title={ __( 'Reset to provider translation', 'translatesense' ) }
+                title={__('Reset to provider translation', 'translatesense')}
               >
                 <svg
                   width="12"
@@ -141,7 +145,7 @@ export function ReviewRow({
             type="button"
             className="ts-row-edit-btn"
             onClick={handleFocusClick}
-            title={ __( 'Edit translation', 'translatesense' ) }
+            title={__('Edit translation', 'translatesense')}
           >
             <svg
               width="14"

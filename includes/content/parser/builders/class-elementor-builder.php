@@ -448,7 +448,7 @@ class Elementor_Builder extends Base_Builder {
 	}
 
 	/**
-	 * Extract text from Elementor atomic structure objects ($$type: 'html-v3' or 'string').
+	 * Extract text from Elementor atomic structure objects ($$type: 'html-v3', 'string', or 'escaped-html').
 	 *
 	 * @param mixed  $control_payload Elementor control payload.
 	 * @param string $attribute_key Key name.
@@ -474,7 +474,7 @@ class Elementor_Builder extends Base_Builder {
 					$resolved_map[ $path_prefix . '>value>content>value' ] = $inner_content['value'];
 				}
 			}
-		} elseif ( 'string' === $type_tag ) {
+		} elseif ( in_array( $type_tag, array( 'string', 'escaped-html' ), true ) ) {
 			if ( isset( $control_payload['value'] ) && is_string( $control_payload['value'] ) && '' !== trim( $control_payload['value'] ) ) {
 				$resolved_map[ $path_prefix . '>value' ] = $control_payload['value'];
 			}

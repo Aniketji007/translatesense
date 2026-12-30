@@ -23,13 +23,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Gutenberg_Builder extends Base_Builder {
 
 	/**
-	 * Builder slug.
-	 *
-	 * @var string
-	 */
-	protected $builder_slug = 'gutenberg';
-
-	/**
 	 * Section name.
 	 *
 	 * @var string
