@@ -285,7 +285,7 @@ class Re_Translate_Manifest_Collector {
 	 * @param string $filtered_source DOM-filtered source string.
 	 * @param string $translated_text Translated filtered text (or original on failure).
 	 * @param string $widget_id       Block, widget, or classic unit name.
-	 * @param string $manifest_key    Optional rule/attribute/XPath key (unused in compact map).
+	 * @param string $manifest_key    Optional rule/attribute/XPath key (used for Classic Editor node index position).
 	 * @param bool   $resolved        True when translation resolved, false on fallback/failure.
 	 * @param string $batch_key       Checkpoint batch key.
 	 */
@@ -298,8 +298,6 @@ class Re_Translate_Manifest_Collector {
 		bool $resolved = true,
 		string $batch_key = 'default'
 	): void {
-		unset( $manifest_key );
-
 		if ( isset( self::IGNORED_WIDGETS[ $widget_id ] ) ) {
 			return;
 		}
@@ -325,8 +323,8 @@ class Re_Translate_Manifest_Collector {
 			}
 		}
 
-		$source_hash = Re_Translate_Manifest::hash_content( $source_val );
-		$target_hash = $resolved ? Re_Translate_Manifest::hash_content( $target_val ) : '';
+		$source_hash = Re_Translate_Manifest::hash_content( $source_val, $widget_id, $manifest_key );
+		$target_hash = $resolved ? Re_Translate_Manifest::hash_content( $target_val, $widget_id, $manifest_key ) : '';
 
 		$this->record_hash_pair( $source_hash, $target_hash, $resolved, $batch_key );
 	}

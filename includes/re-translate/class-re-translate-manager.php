@@ -917,11 +917,13 @@ class Re_Translate_Manager {
 			if ( '' === trim( $value ) ) {
 				continue;
 			}
+			$name  = isset( $item['name'] ) ? (string) $item['name'] : '';
+			$key   = isset( $item['key'] ) ? (string) $item['key'] : '';
 			$entry = array(
 				'index' => $index,
-				'hash'  => $this->hash_value( $value ),
-				'name'  => isset( $item['name'] ) ? (string) $item['name'] : '',
-				'key'   => isset( $item['key'] ) ? (string) $item['key'] : '',
+				'hash'  => $this->hash_value( $value, $name, $key ),
+				'name'  => $name,
+				'key'   => $key,
 			);
 			if ( $include_payload ) {
 				$entry['package_hash'] = isset( $item['hash'] ) ? (string) $item['hash'] : '';
@@ -942,13 +944,17 @@ class Re_Translate_Manager {
 	 * @param string                     $source_hash_key      Associative source hash key (`<md5>` or `<md5>_<n>`).
 	 * @param string                     $current_target_value Current translated string content.
 	 * @param array<string, string>|null $hashes               Optional pre-loaded hashes map.
+	 * @param string                     $name                 Optional block, widget, or classic unit name.
+	 * @param string                     $key                  Optional node/attribute key (for Classic Editor node index position).
 	 * @return array{status: string, expected_hash: ?string, actual_hash: string}
 	 */
 	public function verify_target_occurrence(
 		int $target_post_id,
 		string $source_hash_key,
 		string $current_target_value,
-		?array $hashes = null
+		?array $hashes = null,
+		string $name = '',
+		string $key = ''
 	): array {
 		if ( null === $hashes ) {
 			$manifest = $this->manifest->read( $target_post_id );
@@ -957,7 +963,7 @@ class Re_Translate_Manager {
 
 		$expected = array_key_exists( $source_hash_key, $hashes ) ? (string) $hashes[ $source_hash_key ] : null;
 
-		return $this->detector->verify_target_hash( $expected, $current_target_value );
+		return $this->detector->verify_target_hash( $expected, $current_target_value, $name, $key );
 	}
 
 	/**
@@ -1160,7 +1166,8 @@ class Re_Translate_Manager {
 				continue;
 			}
 
-			$base_hash         = $this->hash_value( $value );
+			$key               = isset( $item['key'] ) ? (string) $item['key'] : '';
+			$base_hash         = $this->hash_value( $value, $name, $key );
 			$source_key        = Re_Translate_Manifest::next_hash_key( $base_hash, $source_counts );
 			$current_keys[]    = $source_key;
 			$content_entries[] = array(
@@ -1667,10 +1674,12 @@ class Re_Translate_Manager {
 	 * Compute the canonical MD5 hash consistent across extraction and diffing.
 	 *
 	 * @param string $value Raw or filtered string value.
+	 * @param string $name  Optional block, widget, or classic unit name.
+	 * @param string $key   Optional node/attribute key (for Classic Editor node index position).
 	 * @return string
 	 */
-	public function hash_value( string $value ): string {
-		return Re_Translate_Manifest::hash_content( $value );
+	public function hash_value( string $value, string $name = '', string $key = '' ): string {
+		return Re_Translate_Manifest::hash_content( $value, $name, $key );
 	}
 
 	/**
@@ -1724,7 +1733,9 @@ class Re_Translate_Manager {
 					if ( '' === trim( $value ) ) {
 						continue;
 					}
-					$base_hash           = $this->hash_value( $value );
+					$item_name           = ! empty( $item['name'] ) ? (string) $item['name'] : $block_name;
+					$item_key            = isset( $item['key'] ) ? (string) $item['key'] : '';
+					$base_hash           = $this->hash_value( $value, $item_name, $item_key );
 					$source_keys[]       = Re_Translate_Manifest::next_hash_key( $base_hash, $source_counts );
 					$map[ $base_hash ][] = array(
 						'group_id'    => 'gb_' . $block_index,
@@ -1771,7 +1782,9 @@ class Re_Translate_Manager {
 							if ( '' === trim( $value ) ) {
 								continue;
 							}
-							$base_hash           = $this->hash_value( $value );
+							$item_name           = ! empty( $item['name'] ) ? (string) $item['name'] : $widget_name;
+							$item_key            = isset( $item['key'] ) ? (string) $item['key'] : '';
+							$base_hash           = $this->hash_value( $value, $item_name, $item_key );
 							$source_keys[]       = Re_Translate_Manifest::next_hash_key( $base_hash, $source_counts );
 							$map[ $base_hash ][] = array(
 								'group_id'    => 'el_' . $widget_index,
@@ -1828,7 +1841,9 @@ class Re_Translate_Manager {
 					foreach ( $builder->parse( array( $block ), 0, '' ) as $item ) {
 						$val = isset( $item['value'] ) ? (string) $item['value'] : '';
 						if ( '' !== trim( $val ) ) {
-							$t_hashes[ $this->hash_value( $val ) ] = true;
+							$t_name = ! empty( $item['name'] ) ? (string) $item['name'] : (string) $block['blockName'];
+							$t_key  = isset( $item['key'] ) ? (string) $item['key'] : '';
+							$t_hashes[ $this->hash_value( $val, $t_name, $t_key ) ] = true;
 						}
 					}
 				}
@@ -1858,7 +1873,9 @@ class Re_Translate_Manager {
 							foreach ( $builder->parse( array( $node ), 0, '' ) as $item ) {
 								$val = isset( $item['value'] ) ? (string) $item['value'] : '';
 								if ( '' !== trim( $val ) ) {
-									$t_hashes[ $this->hash_value( $val ) ] = true;
+									$t_name = ! empty( $item['name'] ) ? (string) $item['name'] : ( isset( $node['widgetType'] ) ? (string) $node['widgetType'] : 'widget' );
+									$t_key  = isset( $item['key'] ) ? (string) $item['key'] : '';
+									$t_hashes[ $this->hash_value( $val, $t_name, $t_key ) ] = true;
 								}
 							}
 						}

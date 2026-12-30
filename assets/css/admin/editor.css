@@ -35,6 +35,7 @@
 .ts-open-translate-btn .dashicons{
   color: inherit !important;
   line-height: 1 !important;
+  vertical-align: middle !important;
 }
 
 /* Disabled translate button styling across all editors (Elementor, Block, Classic) */

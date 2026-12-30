@@ -83,13 +83,52 @@ class Re_Translate_Manifest {
 	}
 
 	/**
+	 * Build the canonical hash context prefix from a block, widget, or Classic unit.
+	 *
+	 * - Gutenberg / Elementor: uses block or widget name (e.g. `core/paragraph`, `heading`).
+	 * - Classic Editor (`classic_*`): appends the node index key when present
+	 *   (e.g. `classic_p|post_content>p[0]`).
+	 *
+	 * @param string $name Block, widget, or classic unit name.
+	 * @param string $key  Optional node/attribute key (used for Classic Editor node index position).
+	 * @return string Normalized context prefix, or empty string when none is supplied.
+	 */
+	public static function build_hash_context( string $name = '', string $key = '' ): string {
+		$name = trim( $name );
+		$key  = trim( $key );
+
+		if ( '' === $name ) {
+			return '';
+		}
+
+		if ( 0 === strpos( $name, 'classic_' ) && '' !== $key ) {
+			return $name . '|' . $key;
+		}
+
+		return $name;
+	}
+
+	/**
 	 * Compute the canonical MD5 hash for normalized content (without any suffix).
 	 *
+	 * When a block/widget/unit name (and for Classic Editor, node index key) is supplied,
+	 * it is prepended before hashing so identical text in different blocks, widgets,
+	 * or Classic nodes produces distinct hashes.
+	 *
 	 * @param string $value Raw or filtered content string.
+	 * @param string $name  Optional block, widget, or classic unit name.
+	 * @param string $key   Optional node/attribute key (used for Classic Editor node index position).
 	 * @return string 32-char lowercase MD5 hex digest.
 	 */
-	public static function hash_content( string $value ): string {
-		return md5( trim( str_replace( array( "\r\n", "\r" ), "\n", $value ) ) );
+	public static function hash_content( string $value, string $name = '', string $key = '' ): string {
+		$normalized = trim( str_replace( array( "\r\n", "\r" ), "\n", $value ) );
+		$context    = self::build_hash_context( $name, $key );
+
+		if ( '' !== $context ) {
+			return md5( $context . '_' . $normalized );
+		}
+
+		return md5( $normalized );
 	}
 
 	/**
