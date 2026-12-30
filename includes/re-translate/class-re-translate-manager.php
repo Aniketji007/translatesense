@@ -945,7 +945,7 @@ class Re_Translate_Manager {
 	 * @param string                     $current_target_value Current translated string content.
 	 * @param array<string, string>|null $hashes               Optional pre-loaded hashes map.
 	 * @param string                     $name                 Optional block, widget, or classic unit name.
-	 * @param string                     $key                  Optional node/attribute key (for Classic Editor node index position).
+	 * @param string                     $key                  Unused optional key kept for signature compatibility.
 	 * @return array{status: string, expected_hash: ?string, actual_hash: string}
 	 */
 	public function verify_target_occurrence(
@@ -1675,7 +1675,7 @@ class Re_Translate_Manager {
 	 *
 	 * @param string $value Raw or filtered string value.
 	 * @param string $name  Optional block, widget, or classic unit name.
-	 * @param string $key   Optional node/attribute key (for Classic Editor node index position).
+	 * @param string $key   Unused optional key kept for signature compatibility.
 	 * @return string
 	 */
 	public function hash_value( string $value, string $name = '', string $key = '' ): string {

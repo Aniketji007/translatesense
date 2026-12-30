@@ -285,7 +285,7 @@ class Re_Translate_Manifest_Collector {
 	 * @param string $filtered_source DOM-filtered source string.
 	 * @param string $translated_text Translated filtered text (or original on failure).
 	 * @param string $widget_id       Block, widget, or classic unit name.
-	 * @param string $manifest_key    Optional rule/attribute/XPath key (used for Classic Editor node index position).
+	 * @param string $manifest_key    Optional rule/attribute/XPath key (kept for signature compatibility).
 	 * @param bool   $resolved        True when translation resolved, false on fallback/failure.
 	 * @param string $batch_key       Checkpoint batch key.
 	 */

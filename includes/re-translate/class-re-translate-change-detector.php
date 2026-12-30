@@ -168,7 +168,7 @@ class Re_Translate_Change_Detector {
 	 * @param string|null $expected_hash        Expected MD5 target hash from baseline manifest.
 	 * @param string      $current_target_value Current translated block/widget string value.
 	 * @param string      $name                 Optional block, widget, or classic unit name.
-	 * @param string      $key                  Optional node/attribute key (for Classic Editor node index position).
+	 * @param string      $key                  Unused optional key kept for signature compatibility.
 	 * @return array{status: string, expected_hash: ?string, actual_hash: string}
 	 */
 	public function verify_target_hash( ?string $expected_hash, string $current_target_value, string $name = '', string $key = '' ): array {

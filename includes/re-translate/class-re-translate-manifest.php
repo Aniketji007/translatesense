@@ -83,26 +83,22 @@ class Re_Translate_Manifest {
 	}
 
 	/**
-	 * Build the canonical hash context prefix from a block, widget, or Classic unit.
+	 * Build the canonical hash context prefix from a block or widget name.
 	 *
-	 * - Gutenberg / Elementor: uses block or widget name (e.g. `core/paragraph`, `heading`).
-	 * - Classic Editor (`classic_*`): appends the node index key when present
-	 *   (e.g. `classic_p|post_content>p[0]`).
+	 * - Gutenberg / Elementor: returns the block or widget name (e.g. `core/paragraph`, `heading`).
+	 * - Classic Editor (`classic_*`): returns empty string to match `main` branch content-only hashing
+	 *   and avoid breaking Classic Editor diffs on tag/node shifts.
 	 *
 	 * @param string $name Block, widget, or classic unit name.
-	 * @param string $key  Optional node/attribute key (used for Classic Editor node index position).
-	 * @return string Normalized context prefix, or empty string when none is supplied.
+	 * @param string $key  Unused optional key kept for signature compatibility.
+	 * @return string Normalized context prefix, or empty string for Classic Editor / metadata.
 	 */
 	public static function build_hash_context( string $name = '', string $key = '' ): string {
+		unset( $key );
+
 		$name = trim( $name );
-		$key  = trim( $key );
-
-		if ( '' === $name ) {
+		if ( '' === $name || 0 === strpos( $name, 'classic_' ) ) {
 			return '';
-		}
-
-		if ( 0 === strpos( $name, 'classic_' ) && '' !== $key ) {
-			return $name . '|' . $key;
 		}
 
 		return $name;
@@ -111,13 +107,13 @@ class Re_Translate_Manifest {
 	/**
 	 * Compute the canonical MD5 hash for normalized content (without any suffix).
 	 *
-	 * When a block/widget/unit name (and for Classic Editor, node index key) is supplied,
-	 * it is prepended before hashing so identical text in different blocks, widgets,
-	 * or Classic nodes produces distinct hashes.
+	 * When a Gutenberg block or Elementor widget name is supplied, it is prepended before
+	 * hashing so identical text in different blocks/widgets produces distinct hashes.
+	 * Classic Editor (`classic_*`) and metadata hash normalized content only (matching `main`).
 	 *
 	 * @param string $value Raw or filtered content string.
 	 * @param string $name  Optional block, widget, or classic unit name.
-	 * @param string $key   Optional node/attribute key (used for Classic Editor node index position).
+	 * @param string $key   Unused optional key kept for signature compatibility.
 	 * @return string 32-char lowercase MD5 hex digest.
 	 */
 	public static function hash_content( string $value, string $name = '', string $key = '' ): string {
