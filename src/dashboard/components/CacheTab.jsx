@@ -5,6 +5,7 @@
 import { useState } from '@wordpress/element';
 import { CacheConfirmModal } from './CacheConfirmModal';
 import { DashboardIcons } from './DashboardIcons';
+import { DocsLink } from '../../utils/DocsLink';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function CacheTab({
@@ -83,7 +84,14 @@ export function CacheTab({
       {/* Summary Card */}
       <div className="ts-cache-summary-card">
         <div className="ts-cache-summary-main">
-          <div className="ts-cache-summary-label">{ __( 'TOTAL CACHED DATABASE RECORDS', 'translatesense' ) }</div>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            <div className="ts-cache-summary-label">{ __( 'TOTAL CACHED DATABASE RECORDS', 'translatesense' ) }</div>
+            <DocsLink
+              docsName="manage-translatesense-cache-dashboard"
+              utmCampaign="cache_dashboard"
+              label={__('Docs', 'translatesense')}
+            />
+          </div>
           <div className="ts-cache-summary-number">{totalCache.toLocaleString()}</div>
           <div className="ts-cache-summary-sub">
             { __( 'Across Translation Memory, Source Strings, Bulk Logs & Widget Packages', 'translatesense' ) }
