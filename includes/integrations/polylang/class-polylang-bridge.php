@@ -724,37 +724,6 @@ class Polylang_Bridge {
 	}
 
 	/**
-	 * Return base theme nav menu locations as `[ slug => label ]`.
-	 *
-	 * @return array<string, string>
-	 */
-	public static function get_nav_menu_locations(): array {
-		$has_snapshot = is_array( self::$base_menu_locations );
-		$source       = $has_snapshot
-			? self::$base_menu_locations
-			: ( function_exists( 'get_registered_nav_menus' ) ? get_registered_nav_menus() : array() );
-
-		if ( ! is_array( $source ) ) {
-			return array();
-		}
-
-		$clean = array();
-		foreach ( $source as $slug => $label ) {
-			$slug = (string) $slug;
-			if ( ! $has_snapshot ) {
-				$parts = explode( '___', $slug, 2 );
-				$slug  = $parts[0];
-			}
-
-			if ( '' !== $slug && ! isset( $clean[ $slug ] ) ) {
-				$clean[ $slug ] = (string) $label;
-			}
-		}
-
-		return $clean;
-	}
-
-	/**
 	 * Fetch Polylang's `nav_menus` map (`[ theme ][ location ][ lang ] => menu_id`)
 	 * across both legacy array options and Polylang 3.7+ `Options` objects.
 	 *

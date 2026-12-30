@@ -258,15 +258,6 @@ class Re_Translate_Manifest_Collector {
 	}
 
 	/**
-	 * Get bound target post ID.
-	 *
-	 * @return int
-	 */
-	public function get_target_post_id(): int {
-		return $this->target_post_id;
-	}
-
-	/**
 	 * Get bound source post ID.
 	 *
 	 * @return int
@@ -725,20 +716,6 @@ class Re_Translate_Manifest_Collector {
 		$this->rollback_batch( $batch_key );
 
 		return true;
-	}
-
-	/**
-	 * Return collector telemetry for diagnostics and automated tests.
-	 *
-	 * @return array{manifest_reads: int, manifest_writes: int, packages_recorded: int, staged_batches: int}
-	 */
-	public function get_stats(): array {
-		return array(
-			'manifest_reads'    => $this->manifest_reads,
-			'manifest_writes'   => $this->manifest_writes,
-			'packages_recorded' => $this->packages_recorded,
-			'staged_batches'    => count( $this->staged ),
-		);
 	}
 
 	/**

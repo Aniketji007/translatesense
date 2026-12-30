@@ -177,32 +177,6 @@ class Polylang_String_Registry {
 	private static $js_strings_cache = array();
 
 	/**
-	 * Reset all in-memory state (useful for testing or post-flush isolation).
-	 */
-	public static function reset(): void {
-		self::$groups              = null;
-		self::$group_id_to_value   = array();
-		self::$group_value_to_id   = array();
-		self::$domains             = null;
-		self::$domain_id_to_value  = array();
-		self::$domain_value_to_id  = array();
-		self::$sources             = null;
-		self::$source_id_to_value  = array();
-		self::$source_value_to_id  = array();
-		self::$store               = null;
-		self::$source_counts       = null;
-		self::$source_last_scanned = null;
-		self::$hash_to_domain      = null;
-		self::$js_strings_cache    = array();
-		self::$dirty               = array(
-			'group'  => false,
-			'domain' => false,
-			'source' => false,
-			'store'  => false,
-		);
-	}
-
-	/**
 	 * Invalidate lazy runtime indexes after store mutations.
 	 */
 	private static function invalidate_indexes(): void {
@@ -463,29 +437,6 @@ class Polylang_String_Registry {
 	}
 
 	/**
-	 * Look up an existing domain ID without registering it.
-	 *
-	 * @param string $domain Text domain.
-	 * @return int|null
-	 */
-	public static function get_domain_id( string $domain ): ?int {
-		self::ensure_domains_loaded();
-		$domain = trim( $domain );
-		return self::$domain_value_to_id[ $domain ] ?? null;
-	}
-
-	/**
-	 * Resolve a text domain name from its numeric ID in O(1).
-	 *
-	 * @param int $domain_id Domain ID.
-	 * @return string
-	 */
-	public static function get_domain_name( int $domain_id ): string {
-		self::ensure_domains_loaded();
-		return self::$domain_id_to_value[ $domain_id ] ?? '';
-	}
-
-	/**
 	 * Resolve or register a source identifier scoped under a domain ID.
 	 *
 	 * @param int    $domain_id Domain ID.
@@ -516,18 +467,6 @@ class Polylang_String_Registry {
 		self::$dirty['source']                             = true;
 
 		return $id;
-	}
-
-	/**
-	 * Resolve a source path from its domain ID and domain-scoped source ID in O(1).
-	 *
-	 * @param int $domain_id Domain ID.
-	 * @param int $source_id Source ID scoped to $domain_id.
-	 * @return string
-	 */
-	public static function get_source_path( int $domain_id, int $source_id ): string {
-		self::ensure_sources_loaded();
-		return self::$source_id_to_value[ $domain_id ][ $source_id ] ?? '';
 	}
 
 	/**
@@ -721,35 +660,6 @@ class Polylang_String_Registry {
 	public static function has_hash( string $hash ): bool {
 		self::ensure_hash_index();
 		return isset( self::$hash_to_domain[ $hash ] );
-	}
-
-	/**
-	 * Retrieve a single stored string resolved into Polylang's entry format in O(1).
-	 *
-	 * @param string $hash md5($text).
-	 * @return array{name:string, string:string, context:string, multiline:bool}|null
-	 */
-	public static function get_string_by_hash( string $hash ): ?array {
-		self::ensure_hash_index();
-		if ( ! isset( self::$hash_to_domain[ $hash ] ) ) {
-			return null;
-		}
-
-		$domain_key = self::$hash_to_domain[ $hash ];
-		$entry      = self::$store[ $domain_key ]['strings'][ $hash ] ?? null;
-		if ( ! is_array( $entry ) || empty( $entry['string'] ) || ! is_string( $entry['string'] ) ) {
-			return null;
-		}
-
-		self::ensure_groups_loaded();
-		$group_id = isset( $entry['group_id'] ) ? (int) $entry['group_id'] : 0;
-
-		return array(
-			'name'      => ! empty( $entry['name'] ) ? (string) $entry['name'] : 'ts_' . substr( $hash, 0, 12 ),
-			'string'    => $entry['string'],
-			'context'   => self::$group_id_to_value[ $group_id ] ?? 'TranslateSense',
-			'multiline' => ! empty( $entry['multiline'] ),
-		);
 	}
 
 	/**

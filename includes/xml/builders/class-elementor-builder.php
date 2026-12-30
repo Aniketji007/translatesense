@@ -23,13 +23,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Elementor_Builder extends Base_Builder {
 
 	/**
-	 * Builder slug.
-	 *
-	 * @var string
-	 */
-	protected $builder_slug = 'elementor';
-
-	/**
 	 * Section name.
 	 *
 	 * @var string

@@ -883,67 +883,6 @@ class Taxonomy_Translator {
 	}
 
 	/**
-	 * Complete taxonomy translation and term assignment for an existing editor translation.
-	 *
-	 * @param int    $source_post_id         Source post ID.
-	 * @param int    $target_post_id         Target post ID.
-	 * @param string $target_lang            Target language slug.
-	 * @param string $provider               Provider ID.
-	 * @param array  $in_memory_translations Browser translation map indexed by hash.
-	 * @param array  $options                Optional permission/taxonomy filter options.
-	 * @return array<string, int[]>|WP_Error Resolved taxonomy => term IDs map on success, or error.
-	 */
-	public static function apply_to_existing_translation(
-		int $source_post_id,
-		int $target_post_id,
-		string $target_lang,
-		string $provider,
-		array $in_memory_translations,
-		array $options = array()
-	) {
-		$user_id             = ( array_key_exists( 'user_id', $options ) && null !== $options['user_id'] ) ? (int) $options['user_id'] : null;
-		$enforce_permissions = array_key_exists( 'enforce_permissions', $options ) ? (bool) $options['enforce_permissions'] : true;
-
-		$source_post = get_post( $source_post_id );
-		$target_post = get_post( $target_post_id );
-		if (
-			! $source_post instanceof WP_Post
-			|| ! $target_post instanceof WP_Post
-			|| $source_post_id === $target_post_id
-			|| $source_post->post_type !== $target_post->post_type
-			|| ( $enforce_permissions && ( ! Utils::user_has_cap( $user_id, 'edit_post', $source_post_id ) || ! Utils::user_has_cap( $user_id, 'edit_post', $target_post_id ) ) )
-		) {
-			return new WP_Error( 'translatesense_invalid_taxonomy_post_pair', __( 'The source and translated posts are not a valid translation pair.', 'translatesense' ), array( 'status' => 403 ) );
-		}
-
-		$actual_target_lang = Polylang_Bridge::get_post_language( $target_post_id );
-		if ( $actual_target_lang && sanitize_key( (string) $actual_target_lang ) !== sanitize_key( $target_lang ) ) {
-			return new WP_Error( 'translatesense_taxonomy_target_language_mismatch', __( 'The translated post language does not match the requested taxonomy language.', 'translatesense' ), array( 'status' => 400 ) );
-		}
-
-		$source_lang      = Polylang_Bridge::get_post_language( $source_post_id );
-		$translated_terms = self::prepare_post_translation(
-			$source_post_id,
-			$target_lang,
-			(string) $source_lang,
-			$provider,
-			$in_memory_translations,
-			$options
-		);
-
-		if ( is_wp_error( $translated_terms ) ) {
-			return $translated_terms;
-		}
-
-		$assigned = self::assign_translated_terms( $target_post_id, $translated_terms, true, $source_post_id, $options );
-		if ( is_wp_error( $assigned ) ) {
-			return $assigned;
-		}
-
-		return $translated_terms;
-	}
-
-	/**
 	 * Copy non-translatable source term metadata unchanged when creating a target term.
 	 *
 	 * @param WP_Term $source_term    Source term.

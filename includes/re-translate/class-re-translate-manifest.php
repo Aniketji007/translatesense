@@ -154,68 +154,6 @@ class Re_Translate_Manifest {
 	}
 
 	/**
-	 * Inspect manifest meta-key existence separately from its stored value.
-	 *
-	 * Distinguishes between:
-	 * 1. `missing`: meta key does not exist (zero `get_post_meta()` reads).
-	 * 2. `invalid`: meta key exists but value is empty, corrupt, wrong version, or has no tracked entries.
-	 * 3. `valid`: meta key exists and contains a valid manifest with tracked entries.
-	 *
-	 * @param int $target_post_id Translated post ID.
-	 * @return array{state: string, manifest: array|null, error: WP_Error|null}
-	 */
-	public function inspect( int $target_post_id ): array {
-		if ( $target_post_id <= 0 ) {
-			return array(
-				'state'    => self::STATE_INVALID,
-				'manifest' => null,
-				'error'    => new WP_Error( 'invalid_target_post_id', __( 'Invalid target post ID for manifest lookup.', 'translatesense' ) ),
-			);
-		}
-
-		if ( ! metadata_exists( 'post', $target_post_id, self::META_KEY ) ) {
-			return array(
-				'state'    => self::STATE_MISSING,
-				'manifest' => null,
-				'error'    => null,
-			);
-		}
-
-		$raw = get_post_meta( $target_post_id, self::META_KEY, true );
-		if ( '' === $raw || null === $raw ) {
-			$this->log_issue( $target_post_id, 'manifest_empty' );
-			return array(
-				'state'    => self::STATE_INVALID,
-				'manifest' => null,
-				'error'    => new WP_Error( 'empty_manifest', __( 'Translation manifest exists but is empty.', 'translatesense' ) ),
-			);
-		}
-
-		$validated = $this->validate_raw_manifest( $raw, $target_post_id );
-		if ( is_wp_error( $validated ) ) {
-			return array(
-				'state'    => self::STATE_INVALID,
-				'manifest' => null,
-				'error'    => $validated,
-			);
-		}
-
-		if ( ! $this->has_tracked_entries( $validated ) ) {
-			return array(
-				'state'    => self::STATE_INVALID,
-				'manifest' => null,
-				'error'    => new WP_Error( 'empty_manifest', __( 'Translation manifest contains no tracked entries.', 'translatesense' ) ),
-			);
-		}
-
-		return array(
-			'state'    => self::STATE_VALID,
-			'manifest' => $validated,
-			'error'    => null,
-		);
-	}
-
-	/**
 	 * Whether a validated manifest contains at least one tracked hash entry.
 	 *
 	 * @param array $manifest Validated manifest array.

@@ -219,15 +219,4 @@ class Reference_Cache {
 	public function set_media_url( string $url, string $lang, ?string $translated_url ): void {
 		$this->media_url_cache[ $url . ':' . $lang ] = ( null !== $translated_url && '' !== $translated_url ) ? $translated_url : false;
 	}
-
-	/**
-	 * Clear all in-memory caches.
-	 */
-	public function clear(): void {
-		$this->url_cache       = array();
-		$this->post_cache      = array();
-		$this->term_cache      = array();
-		$this->media_cache     = array();
-		$this->media_url_cache = array();
-	}
 }
