@@ -246,6 +246,7 @@ export function PageApp() {
                 onSelectProvider={translation.setSelectedProvider}
                 onStartTranslation={handleStartTranslation}
                 isRetranslate={isRetranslate}
+                editorType={config.editorType || 'classic'}
                 proUrl={proUrl}
                 retranslateStatus={retranslateStatus}
                 selectedScopes={selectedScopes}

@@ -16,8 +16,12 @@ const escapeHtml = (str) =>
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
 
-const buildOutdatedDetailsHtml = (details, itemProUrl) => {
+const buildOutdatedDetailsHtml = (details, itemProUrl, editorType = '') => {
   const safeProUrl = itemProUrl ? escapeHtml(itemProUrl) : '';
+  const normalizedEditor = String(editorType || '').toLowerCase();
+  const isElementor = normalizedEditor === 'elementor';
+  const isGutenberg = normalizedEditor === 'gutenberg';
+
   const proPhrase = safeProUrl
     ? `<a href="${safeProUrl}" target="_blank" rel="noopener noreferrer" class="ts-outdated-modal-link">${escapeHtml(__('Pro version', 'translatesense'))}</a>`
     : `<strong>${escapeHtml(__('Pro version', 'translatesense'))}</strong>`;
@@ -32,9 +36,30 @@ const buildOutdatedDetailsHtml = (details, itemProUrl) => {
   const rows = [];
   if (d) {
     const typeDefs = [
-      { key: 'modified', label: __('Content Updated', 'translatesense') },
-      { key: 'added', label: __('Content Added', 'translatesense') },
-      { key: 'removed', label: __('Content Removed', 'translatesense') },
+      {
+        key: 'modified',
+        label: isElementor
+          ? __('Widgets Updated', 'translatesense')
+          : isGutenberg
+            ? __('Blocks Updated', 'translatesense')
+            : __('Content Updated', 'translatesense'),
+      },
+      {
+        key: 'added',
+        label: isElementor
+          ? __('Widgets Added', 'translatesense')
+          : isGutenberg
+            ? __('Blocks Added', 'translatesense')
+            : __('Content Added', 'translatesense'),
+      },
+      {
+        key: 'removed',
+        label: isElementor
+          ? __('Widgets Removed', 'translatesense')
+          : isGutenberg
+            ? __('Blocks Removed', 'translatesense')
+            : __('Content Removed', 'translatesense'),
+      },
       { key: 'title', label: __('Title', 'translatesense') },
       { key: 'excerpt', label: __('Excerpt', 'translatesense') },
       { key: 'post_name', label: __('Slug', 'translatesense') },
@@ -51,17 +76,34 @@ const buildOutdatedDetailsHtml = (details, itemProUrl) => {
   }
 
   const totalCount = d ? Number(d.total) || 0 : 0;
+  const contentCount = d
+    ? (Number(d.modified) || 0) + (Number(d.added) || 0) + (Number(d.removed) || 0)
+    : 0;
+  const isContentOnly = contentCount > 0 && contentCount === totalCount;
+  const summaryHeadText =
+    isContentOnly && isElementor
+      ? sprintf(
+          /* translators: %d: Number of outdated widgets found. */
+          _n('%d content widget found for update', '%d content widgets found for update', contentCount, 'translatesense'),
+          contentCount
+        )
+      : isContentOnly && isGutenberg
+        ? sprintf(
+            /* translators: %d: Number of outdated blocks found. */
+            _n('%d content block found for update', '%d content blocks found for update', contentCount, 'translatesense'),
+            contentCount
+          )
+        : sprintf(
+            /* translators: %d: Total outdated changes count. */
+            _n('%d outdated change detected', '%d outdated changes detected', totalCount, 'translatesense'),
+            totalCount
+          );
+
   const summaryHtml =
     rows.length > 0
       ? `<div class="ts-outdated-modal-summary">
           <div class="ts-outdated-modal-summary-head">
-            <span>${escapeHtml(
-              sprintf(
-                /* translators: %d: Total outdated changes count. */
-                _n('%d outdated change detected', '%d outdated changes detected', totalCount, 'translatesense'),
-                totalCount
-              )
-            )}</span>
+            <span>${escapeHtml(summaryHeadText)}</span>
           </div>
           <div class="ts-outdated-modal-list">${rows.join('')}</div>
         </div>`
@@ -277,7 +319,7 @@ export function PostResultItem({
                               flagInfo.code
                             ),
                             subtitle: displayTitle || postTitle,
-                            reasonHTML: buildOutdatedDetailsHtml(trans.outdatedDetails, trans.proUrl || proUrl),
+                            reasonHTML: buildOutdatedDetailsHtml(trans.outdatedDetails, trans.proUrl || proUrl, trans.editorType || ''),
                             actionUrl: trans.proUrl || proUrl,
                             actionLabel: __('Buy Pro', 'translatesense'),
                             icon: flagInfo.hasFlag ? (
