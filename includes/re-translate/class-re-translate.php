@@ -29,13 +29,6 @@ class Re_Translate {
 	private static $manager = null;
 
 	/**
-	 * Register post-translated manifest commit hook.
-	 */
-	public static function init(): void {
-		add_action( 'translatesense_after_translate_post', array( __CLASS__, 'handle_after_translate_post' ), 10, 2 );
-	}
-
-	/**
 	 * Get the shared manager instance.
 	 *
 	 * @return Re_Translate_Manager

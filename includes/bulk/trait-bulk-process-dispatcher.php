@@ -22,7 +22,6 @@ use TranslateSense\Includes\Translation\Statics;
 use TranslateSense\Includes\Content\Processor\Block_Processor;
 use TranslateSense\Includes\Helper\Utils;
 use TranslateSense\Includes\Integrations\WC\Product_Attribute_Translator;
-use TranslateSense\Includes\Re_Translate\Re_Translate;
 
 use WP_Error;
 
@@ -1424,10 +1423,6 @@ trait Bulk_Process_Dispatcher_Trait {
 
 			$source_lang = Polylang_Bridge::get_post_language( $post_id );
 			$editor_type = Editor_Integration::get_post_editor_type( $post_id );
-			// Capture source revision fingerprint before extraction/AI request to guard against stale commits.
-			$initial_source_fp = class_exists( Re_Translate::class )
-				? Re_Translate::manager()->capture_source_fingerprint( $post_id, $editor_type )
-				: '';
 
 			$package_options = array();
 			if ( Polylang_Bridge::is_custom_fields_sync_enabled() ) {
@@ -1650,10 +1645,9 @@ trait Bulk_Process_Dispatcher_Trait {
 				$provider,
 				$in_memory_translations,
 				array(
-					'user_id'                     => $perm_context['user_id'],
-					'enforce_permissions'         => $perm_context['enforce_permissions'],
-					'skip_unauthorized'           => false,
-					'expected_source_fingerprint' => $initial_source_fp,
+					'user_id'             => $perm_context['user_id'],
+					'enforce_permissions' => $perm_context['enforce_permissions'],
+					'skip_unauthorized'   => false,
 				)
 			);
 
@@ -1675,10 +1669,10 @@ trait Bulk_Process_Dispatcher_Trait {
 				$completed_label = __( 'Translation completed with synchronization warnings. Review the target post.', 'translatesense' );
 			}
 
-			// If target post contains Gutenberg blocks, mark for block processor check.
+			// Only mark posts for block processor check when source or target editor is Gutenberg.
 			if ( $target_post_id > 0 ) {
-				$target_post = get_post( $target_post_id );
-				if ( $target_post && function_exists( 'has_blocks' ) && has_blocks( $target_post->post_content ) ) {
+				$target_editor = Editor_Integration::get_post_editor_type( $target_post_id );
+				if ( 'gutenberg' === $editor_type || 'gutenberg' === $target_editor ) {
 					Block_Processor::mark_process_pending( $target_post_id );
 				}
 			}
