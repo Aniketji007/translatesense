@@ -7,6 +7,7 @@ import { useState, useEffect, useCallback, useMemo, useRef } from '@wordpress/el
 import { __, sprintf } from '@wordpress/i18n';
 import { Modal, ModalHeader, ModalFooter } from '../../../components/Modal';
 import { Button } from '../../../components/Button';
+import { DocsLink } from '../../../utils/DocsLink';
 import {
   fetchDiscoverySources,
   scanDiscoverySource,
@@ -466,6 +467,12 @@ export function StringDiscoveryModal({ isOpen = true, onClose }) {
           title={modalTitle}
           subtitle={modalSubtitle}
           onClose={handleClose}
+          actions={
+            <DocsLink
+              docsName="discover-and-register-plugin-theme-strings"
+              utmCampaign="string_discovery"
+            />
+          }
         />
       }
       footer={footer}

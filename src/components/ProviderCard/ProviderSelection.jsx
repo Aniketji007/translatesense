@@ -6,6 +6,7 @@
 import { Modal, ModalHeader, ModalFooter } from '../Modal';
 import { Button } from '../Button';
 import { ProviderCard } from './ProviderCard';
+import { DocsLink } from '../../utils/DocsLink';
 import { __ } from '@wordpress/i18n';
 
 export function ProviderSelection({
@@ -24,6 +25,8 @@ export function ProviderSelection({
   notices = null,
   radioName = 'ts_bulk_provider',
   isTranslating = false,
+  docsName = 'bulk-translation-jobs',
+  docsCampaign = 'bulk_translation',
 }) {
   const selectedProviderObj = providers.find((p) => p.id === selectedProvider);
   const isProviderAvailable = Boolean(selectedProviderObj?.isAvailable);
@@ -55,6 +58,11 @@ export function ProviderSelection({
           subtitle={subtitle}
           onClose={onClose}
           closeClass="ts-bulk-close"
+          actions={
+            docsName ? (
+              <DocsLink docsName={docsName} utmCampaign={docsCampaign} />
+            ) : null
+          }
         />
       }
       footer={

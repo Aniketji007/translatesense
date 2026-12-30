@@ -5,6 +5,7 @@
 import { Modal, ModalHeader, ModalFooter } from '../../components/Modal';
 import { ProviderCard } from '../../components/ProviderCard';
 import { Button } from '../../components/Button';
+import { DocsLink } from '../../utils/DocsLink';
 import { __, _n, sprintf } from '@wordpress/i18n';
 
 export function ProviderModal({
@@ -214,6 +215,16 @@ export function ProviderModal({
               : __('Choose a translation provider', 'translatesense')
           }
           onClose={onClose}
+          actions={
+            <DocsLink
+              docsName={
+                isRetranslate
+                  ? 'retranslate-updated-content-in-editor'
+                  : 'editor-translation'
+              }
+              utmCampaign="provider_modal"
+            />
+          }
         />
       }
       footer={

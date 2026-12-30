@@ -4,6 +4,7 @@
 
 import { useState, useEffect } from '@wordpress/element';
 import { DashboardIcons } from './DashboardIcons';
+import { DocsLink } from '../../utils/DocsLink';
 import { __, sprintf } from '@wordpress/i18n';
 
 function injectXpathsIntoXml(xmlStr, xpathsText, builderType) {
@@ -103,9 +104,19 @@ export function XmlConfigModal({ widget, builder = 'gutenberg', xmlCode = '', on
               ? sprintf( /* translators: %1$s: Name, %2$s: Dynamic value. */ __( 'Configure %1$s (%2$s)', 'translatesense' ), 'XML: '+widget.name, builder.toUpperCase() )
               : sprintf( /* translators: 1: Builder name, 2: Format name. */ __( 'Edit %1$s Custom %2$s Configuration', 'translatesense' ), builder.toUpperCase(), 'XML' )}
           </h3>
-          <button className="ts-modal-close" onClick={onClose} aria-label={ __( 'Close', 'translatesense' ) }>
-            {DashboardIcons.close({ size: 16 })}
-          </button>
+          <div className="ts-modal-header-actions">
+            <DocsLink
+              docsName={
+                isGutenberg
+                  ? (widget ? 'understand-content-field-mapping' : 'understand-xml-configuration')
+                  : (widget ? 'update-elementor-xml-rules' : 'generate-elementor-xml-rules')
+              }
+              utmCampaign="xml_configuration"
+            />
+            <button className="ts-modal-close" onClick={onClose} aria-label={ __( 'Close', 'translatesense' ) }>
+              {DashboardIcons.close({ size: 16 })}
+            </button>
+          </div>
         </div>
 
         <div className="ts-modal-body">

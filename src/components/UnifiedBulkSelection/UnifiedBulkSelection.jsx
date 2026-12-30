@@ -9,6 +9,7 @@ import { Modal, ModalHeader } from '../Modal';
 import { getLanguageFlag } from '../../utils/language';
 import { __, sprintf } from '@wordpress/i18n';
 import { ProviderCard } from '../ProviderCard';
+import { DocsLink } from '../../utils/DocsLink';
 
 function GlobeIcon({ size = 18, color = 'currentColor' }) {
   return (
@@ -163,6 +164,8 @@ export function UnifiedBulkSelection({
   notices = null,
   className = '',
   radioName = 'ts_bulk_provider',
+  docsName = 'bulk-translation-jobs',
+  docsCampaign = 'bulk_translation',
 }) {
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -267,6 +270,11 @@ export function UnifiedBulkSelection({
           subtitle={subtitle}
           onClose={onClose}
           closeClass="ts-bulk-close"
+          actions={
+            docsName ? (
+              <DocsLink docsName={docsName} utmCampaign={docsCampaign} />
+            ) : null
+          }
         />
       }
       footer={

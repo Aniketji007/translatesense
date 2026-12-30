@@ -13,6 +13,7 @@ import { TranslationResults } from './TranslationResults';
 import { BulkProgressSkeleton } from './BulkProgressSkeleton';
 import { getBulkItemLabels } from '../utils/bulkFormatters';
 import { isBrowserAiProvider } from '../../services/providers/providerService';
+import { DocsLink } from '../../utils/DocsLink';
 import { __, sprintf } from '@wordpress/i18n';
 
 export function BulkProgressModal({
@@ -116,6 +117,12 @@ export function BulkProgressModal({
           subtitle={__('Monitor translation progress', 'translatesense')}
           onClose={onClose}
           closeClass="ts-bulk-close"
+          actions={
+            <DocsLink
+              docsName="monitor-bulk-progress"
+              utmCampaign="bulk_translation"
+            />
+          }
         />
       }
       footer={

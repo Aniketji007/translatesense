@@ -4,6 +4,8 @@
 
 import { useState, useEffect } from '@wordpress/element';
 import { DashboardIcons } from './DashboardIcons';
+import { DocsLink } from '../../utils/DocsLink';
+import { getProviderDocsName } from '../../utils/docs';
 import { __, sprintf } from '@wordpress/i18n';
 
 const DEFAULT_PERFORMANCE_SETTINGS = {
@@ -396,6 +398,11 @@ export function SettingsTab({
               <p>{__('Configure active translation engines, API authentication keys, and target neural models.', 'translatesense')}</p>
             </div>
           </div>
+          <DocsLink
+            docsName="ai-providers-settings"
+            utmCampaign="provider_configuration"
+            label={__('Docs', 'translatesense')}
+          />
         </div>
 
         {/* Horizontal Provider Rows */}
@@ -459,7 +466,15 @@ export function SettingsTab({
                     />
                   </div>
                   <div className="ts-provider-meta">
-                    <h4 className="ts-provider-name">{provider.name}</h4>
+                    <div className="ts-provider-name-row">
+                      <h4 className="ts-provider-name">{provider.name}</h4>
+                      <DocsLink
+                        docsName={getProviderDocsName(provider.id)}
+                        utmCampaign="provider_configuration"
+                        className="ts-docs-link-card"
+                        size={13}
+                      />
+                    </div>
                     <span className={`ts-provider-tag ${provider.tagClass}`}>{provider.tagText}</span>
                   </div>
                 </div>
@@ -727,16 +742,23 @@ export function SettingsTab({
             <h3>{__('AI Performance & Execution Controls', 'translatesense')}</h3>
             <p>{__('Tune batching concurrency, token allocation, timeouts, and translation creativity.', 'translatesense')}</p>
           </div>
-          <button
-            type="button"
-            className="ts-btn ts-btn-secondary ts-btn-sm ts-reset-defaults-btn"
-            disabled={!hasPerformanceChanges}
-            onClick={handleResetPerformance}
-            title={__('Reset Timeout Wait, Max Tokens, and Temperature to default values', 'translatesense')}
-          >
-            {DashboardIcons.refresh({ size: 13 })}
-            <span>{__('Reset to Defaults', 'translatesense')}</span>
-          </button>
+          <div className="ts-settings-card-header-actions">
+            <DocsLink
+              docsName="improve-translation-performance"
+              utmCampaign="general_settings"
+              label={__('Docs', 'translatesense')}
+            />
+            <button
+              type="button"
+              className="ts-btn ts-btn-secondary ts-btn-sm ts-reset-defaults-btn"
+              disabled={!hasPerformanceChanges}
+              onClick={handleResetPerformance}
+              title={__('Reset Timeout Wait, Max Tokens, and Temperature to default values', 'translatesense')}
+            >
+              {DashboardIcons.refresh({ size: 13 })}
+              <span>{__('Reset to Defaults', 'translatesense')}</span>
+            </button>
+          </div>
         </div>
         <div className="ts-params-grid">
           {/* Max Tokens */}
@@ -824,6 +846,11 @@ export function SettingsTab({
             <h3>{__('Translation Context', 'translatesense')}</h3>
             <p>{sprintf( /* translators: 1: First provider name, 2: Second provider name, 3: Third provider name, 4: Fourth provider name. */ __('Provide brand details, preferred tone, audience, or terminology instructions to make %1$s, %2$s, %3$s, and %4$s translations context-aware. Leave empty to use default behavior.', 'translatesense'), 'OpenAI', 'Gemini', 'DeepSeek', 'Anthropic Claude')}</p>
           </div>
+          <DocsLink
+            docsName="configure-translatesense-settings"
+            utmCampaign="general_settings"
+            label={__('Docs', 'translatesense')}
+          />
         </div>
         <div className="ts-context-studio">
           <div className="ts-context-editor-wrap">
@@ -866,6 +893,11 @@ export function SettingsTab({
             <h3>{__('Create Post Settings', 'translatesense')}</h3>
             <p>{__('Configure default post status and URL slug handling applied during bulk translation.', 'translatesense')}</p>
           </div>
+          <DocsLink
+            docsName="configure-translatesense-settings"
+            utmCampaign="general_settings"
+            label={__('Docs', 'translatesense')}
+          />
         </div>
         <div className="ts-params-grid">
           {/* Post Status */}
@@ -931,18 +963,25 @@ export function SettingsTab({
             <h3>{__('String Translation (Themes & Plugins)', 'translatesense')}</h3>
             <p>{__('Control where discovered and registered theme and plugin strings are automatically translated.', 'translatesense')}</p>
           </div>
-          <label
-            className="ts-modern-switch"
-            title={__('Enable/Disable String Translation (Themes & Plugins)', 'translatesense')}
-          >
-            <input
-              type="checkbox"
-              checked={settings.enable_string_translation !== false}
-              aria-label={__('Enable String Translation (Themes & Plugins)', 'translatesense')}
-              onChange={(e) => setSettings({ ...settings, enable_string_translation: e.target.checked })}
+          <div className="ts-settings-card-header-actions">
+            <DocsLink
+              docsName="polylang-string-translation"
+              utmCampaign="general_settings"
+              label={__('Docs', 'translatesense')}
             />
-            <span className="ts-modern-slider" />
-          </label>
+            <label
+              className="ts-modern-switch"
+              title={__('Enable/Disable String Translation (Themes & Plugins)', 'translatesense')}
+            >
+              <input
+                type="checkbox"
+                checked={settings.enable_string_translation !== false}
+                aria-label={__('Enable String Translation (Themes & Plugins)', 'translatesense')}
+                onChange={(e) => setSettings({ ...settings, enable_string_translation: e.target.checked })}
+              />
+              <span className="ts-modern-slider" />
+            </label>
+          </div>
         </div>
         {settings.enable_string_translation !== false && (
           <div className="ts-params-grid">
@@ -999,18 +1038,25 @@ export function SettingsTab({
             <h3>{__('Navigation Menu Sync', 'translatesense')}</h3>
             <p>{__('Automatically mirror navigation menu structure to other Polylang languages when saving a menu under Appearance → Menus.', 'translatesense')}</p>
           </div>
-          <label
-            className="ts-modern-switch"
-            title={__('Enable/Disable Navigation Menu Sync', 'translatesense')}
-          >
-            <input
-              type="checkbox"
-              checked={Boolean(settings.menu_sync)}
-              aria-label={__('Enable Navigation Menu Sync', 'translatesense')}
-              onChange={(e) => setSettings({ ...settings, menu_sync: e.target.checked })}
+          <div className="ts-settings-card-header-actions">
+            <DocsLink
+              docsName="synchronize-navigation-menus-across-languages"
+              utmCampaign="general_settings"
+              label={__('Docs', 'translatesense')}
             />
-            <span className="ts-modern-slider" />
-          </label>
+            <label
+              className="ts-modern-switch"
+              title={__('Enable/Disable Navigation Menu Sync', 'translatesense')}
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(settings.menu_sync)}
+                aria-label={__('Enable Navigation Menu Sync', 'translatesense')}
+                onChange={(e) => setSettings({ ...settings, menu_sync: e.target.checked })}
+              />
+              <span className="ts-modern-slider" />
+            </label>
+          </div>
         </div>
       </div>
 
@@ -1022,9 +1068,16 @@ export function SettingsTab({
               <h3>{sprintf( /* translators: %s: Plugin brand name. */ __('Multilingual Setup (%s)', 'translatesense'), 'Polylang')}</h3>
               <p>{sprintf( /* translators: %s: Plugin brand name. */ __('Active languages detected from %s integration for full-site automatic and editor translations.', 'translatesense'), 'Polylang')}</p>
             </div>
-            <a href="admin.php?page=mlang" className="ts-btn ts-btn-secondary ts-btn-md">
-              {__('Manage Languages ↗', 'translatesense')}
-            </a>
+            <div className="ts-settings-card-header-actions">
+              <DocsLink
+                docsName="configure-polylang-languages"
+                utmCampaign="general_settings"
+                label={__('Docs', 'translatesense')}
+              />
+              <a href="admin.php?page=mlang" className="ts-btn ts-btn-secondary ts-btn-md">
+                {__('Manage Languages ↗', 'translatesense')}
+              </a>
+            </div>
           </div>
           <div className="ts-lang-tags-container">
             {Object.keys(languages).map((key) => (

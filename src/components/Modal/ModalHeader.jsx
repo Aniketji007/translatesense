@@ -12,6 +12,7 @@ export function ModalHeader({
   className = '',
   closeId = '',
   closeClass = '',
+  actions = null,
 }) {
   if (!icon || icon === '') {
     const config = window.TranslateSenseEditorData || window.TranslateSenseBulkData || {};
@@ -39,17 +40,22 @@ export function ModalHeader({
           {subtitle && <p className="ts-modal-subtitle ts-common-subtitle">{subtitle}</p>}
         </div>
       </div>
-      {showClose && onClose && (
-        <button
-          type="button"
-          id={closeId || undefined}
-          className={`ts-modal-close-btn ts-bulk-close ${closeClass}`}
-          onClick={onClose}
-          aria-label={ __( 'Close modal', 'translatesense' ) }
-          title={ __( 'Close modal', 'translatesense' ) }
-        >
-          &times;
-        </button>
+      {(actions || (showClose && onClose)) && (
+        <div className="ts-modal-header-actions">
+          {actions}
+          {showClose && onClose && (
+            <button
+              type="button"
+              id={closeId || undefined}
+              className={`ts-modal-close-btn ts-bulk-close ${closeClass}`}
+              onClick={onClose}
+              aria-label={ __( 'Close modal', 'translatesense' ) }
+              title={ __( 'Close modal', 'translatesense' ) }
+            >
+              &times;
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
