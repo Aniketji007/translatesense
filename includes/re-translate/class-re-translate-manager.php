@@ -318,9 +318,8 @@ class Re_Translate_Manager {
 			$removed_count  = count( $diff['removed'] );
 		}
 
-		$title_changed     = $this->has_source_hash_changed( $manifest['title'], $this->extract_title_hash( $source_post_id ) ) ? 1 : 0;
-		$excerpt_changed   = $this->has_source_hash_changed( $manifest['excerpt'], $this->extract_excerpt_hash( $source_post_id ) ) ? 1 : 0;
-		$post_name_changed = $this->has_source_hash_changed( $manifest['post_name'], $this->extract_post_name_hash( $source_post_id ) ) ? 1 : 0;
+		$title_changed   = $this->has_source_hash_changed( $manifest['title'], $this->extract_title_hash( $source_post_id ) ) ? 1 : 0;
+		$excerpt_changed = $this->has_source_hash_changed( $manifest['excerpt'], $this->extract_excerpt_hash( $source_post_id ) ) ? 1 : 0;
 
 		$meta_changed = 0;
 		if ( ! empty( $manifest['meta_fields'] ) ) {
@@ -337,7 +336,9 @@ class Re_Translate_Manager {
 			}
 		}
 
-		$total   = $modified_count + $added_count + $removed_count + $title_changed + $excerpt_changed + $post_name_changed + $meta_changed;
+		// `post_name` stays saved in the manifest for Pro, but is excluded from Free
+		// outdated counts and UI in both bulk and editor re-translation.
+		$total   = $modified_count + $added_count + $removed_count + $title_changed + $excerpt_changed + $meta_changed;
 		$details = array(
 			'is_outdated' => $total > 0,
 			'total'       => $total,
@@ -346,7 +347,7 @@ class Re_Translate_Manager {
 			'removed'     => $removed_count,
 			'title'       => $title_changed,
 			'excerpt'     => $excerpt_changed,
-			'post_name'   => $post_name_changed,
+			'post_name'   => 0,
 			'meta_fields' => $meta_changed,
 		);
 
@@ -381,19 +382,24 @@ class Re_Translate_Manager {
 		}
 
 		$cached = get_post_meta( $target_post_id, self::OUTDATED_META_KEY, true );
-		if ( ! is_array( $cached ) || empty( $cached['is_outdated'] ) || (int) ( $cached['total'] ?? 0 ) <= 0 ) {
+		if ( ! is_array( $cached ) || empty( $cached['is_outdated'] ) ) {
+			return $empty;
+		}
+
+		$total = max( 0, absint( $cached['total'] ?? 0 ) - absint( $cached['post_name'] ?? 0 ) );
+		if ( $total <= 0 ) {
 			return $empty;
 		}
 
 		return array(
 			'is_outdated' => true,
-			'total'       => absint( $cached['total'] ?? 0 ),
+			'total'       => $total,
 			'modified'    => absint( $cached['modified'] ?? 0 ),
 			'added'       => absint( $cached['added'] ?? 0 ),
 			'removed'     => absint( $cached['removed'] ?? 0 ),
 			'title'       => absint( $cached['title'] ?? 0 ),
 			'excerpt'     => absint( $cached['excerpt'] ?? 0 ),
-			'post_name'   => absint( $cached['post_name'] ?? 0 ),
+			'post_name'   => 0,
 			'meta_fields' => absint( $cached['meta_fields'] ?? 0 ),
 		);
 	}

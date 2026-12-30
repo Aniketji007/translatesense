@@ -62,7 +62,6 @@ const buildOutdatedDetailsHtml = (details, itemProUrl, editorType = '') => {
       },
       { key: 'title', label: __('Title', 'translatesense') },
       { key: 'excerpt', label: __('Excerpt', 'translatesense') },
-      { key: 'post_name', label: __('Slug', 'translatesense') },
       { key: 'meta_fields', label: __('Custom Fields', 'translatesense') },
     ];
     typeDefs.forEach(({ key, label }) => {
