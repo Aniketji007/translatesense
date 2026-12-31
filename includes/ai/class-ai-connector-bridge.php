@@ -1187,18 +1187,10 @@ class Ai_Connector_Bridge {
 		if ( ! empty( $provider_options['connectors'] ) && ! empty( $provider_options['isProviderInstall'] ) ) {
 
 			if ( empty( $provider_options['isConnected'] ) ) {
-				if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-					// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-					error_log( sprintf( '[TranslateSense] Provider %s is not connected or configured in WordPress AI Connectors.', $provider_id ) );
-				}
 				return array();
 			}
 
 			if ( empty( $provider_options['isProviderActive'] ) ) {
-				if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
-					// phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
-					error_log( sprintf( '[TranslateSense] Provider connector plugin for %s is not active.', $provider_id ) );
-				}
 				return array();
 			}
 
